@@ -1,0 +1,63 @@
+{
+  "id": "decoy-loader-lab",
+  "name": "Decoy Loader Lab",
+  "category": "Red Team Labs",
+  "subcategory": "Loaders and decoy programs",
+  "verification": "verified",
+  "last_verified": "2026-12-06",
+  "developer": "jennie-cyber",
+  "description": "A small builder that creates a 64-bit Windows program looking like a notepad, a text editor or a spreadsheet. While the window is open and works, a shellcode payload runs in its own thread. The included demo payload only opens Calculator. It is made for learning how a loader works and how a program can hide that it is one, in an isolated lab only.",
+  "use_cases": [
+    "Learn how a shellcode loader works: allocate memory, copy the payload, make it executable and run it in a thread",
+    "See how a program can show a normal window while a payload runs in the background",
+    "Show in an isolated lab why users should not run programs from unknown sources"
+  ],
+  "when_suitable": "You are learning red team techniques in your own isolated lab, or you teach how decoy programs work. The demo payload is harmless and only opens Calculator.",
+  "when_not_suitable": "The system is not yours or you have no written permission, the lab is not isolated, or you need to stay undetected by antivirus. The tool does not hide from antivirus and is not meant to.",
+  "difficulty": "beginner",
+  "platforms": [
+    "windows",
+    "linux"
+  ],
+  "interfaces": [
+    "gui",
+    "cli"
+  ],
+  "license": "No licence chosen yet; all rights reserved until the owner decides",
+  "license_kind": "unknown",
+  "pricing": "free",
+  "website": "https://github.com/jennie-cyber/decoy-loader-lab",
+  "documentation": "https://github.com/jennie-cyber/decoy-loader-lab/blob/main/README.md",
+  "download": "https://github.com/jennie-cyber/decoy-loader-lab/releases",
+  "installation_requirements": "Building needs Python 3.11 or newer and MinGW-w64 (gcc-mingw-w64-x86-64 on Debian, Ubuntu and Kali; w64devkit or MSYS2 on Windows). Running a built file needs nothing on 64-bit Windows 10 or newer.",
+  "limitations": [
+    "Microsoft Defender detects the demo payload as Trojan:Win64/Meterpreter.E and may remove or block the file",
+    "No icon is included, so Windows shows its default icon",
+    "Building on Windows and macOS is untested; running on Windows is expected to work but is untested",
+    "The spreadsheet skin shows sample rows and does not calculate",
+    "A custom payload must end its own thread (EXITFUNC=thread), otherwise the window closes when the payload is done",
+    "No licence has been chosen"
+  ],
+  "prerequisites": [
+    "Written permission from the owner of every system you test",
+    "An isolated lab virtual machine",
+    "An antivirus exception for the folder you test in"
+  ],
+  "assignments": [
+    "training"
+  ],
+  "sources": [
+    {
+      "url": "https://github.com/jennie-cyber/decoy-loader-lab/blob/main/README.md",
+      "covers": [
+        "website",
+        "documentation",
+        "download",
+        "platforms",
+        "interfaces",
+        "license",
+        "pricing"
+      ]
+    }
+  ]
+}

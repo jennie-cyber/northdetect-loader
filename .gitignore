@@ -1,0 +1,10 @@
+# Byggda filer och tillfälliga mappar
+*.exe
+*.o
+dist/
+build/
+
+# Python
+__pycache__/
+*.pyc
+.pytest_cache/
