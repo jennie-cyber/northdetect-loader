@@ -1,7 +1,7 @@
 /*
  * endpoint_decode.h – NorthDetect Loader: lasten ur endpointens JSON.
  *
- * Två funktioner i rent C utan Windows-anrop, så att de kan testas även på
+ * Tre funktioner i rent C utan Windows-anrop, så att de kan testas även på
  * Linux (tests/decode_probe.c). De används bara av ett program byggt med
  * build_loader.py --endpoint.
  */
@@ -185,6 +185,44 @@ static unsigned char *base64_decode(const char *text, size_t length, size_t *out
     }
     *out_length = n;
     return out;
+}
+
+/* Adressen i filen endpoint.txt: texten när dess byteordningsmärke (EF BB BF)
+ * och blanksteg och radbrytningar runt omkring tas bort. Den måste vara en
+ * http://- eller https://-adress av bara ASCII från ! till ~, högst 2047
+ * tecken: inget blanksteg, inget styrtecken och ingen andra rad. Returnerar en
+ * pekare inuti text och ställer *out_length på dess längd, eller NULL om
+ * texten inte är en sådan adress. */
+#define ENDPOINT_MAX_LENGTH 2047
+static const char *endpoint_address(const char *text, size_t length, size_t *out_length)
+{
+    if (length >= 3 && (unsigned char)text[0] == 0xEF && (unsigned char)text[1] == 0xBB
+        && (unsigned char)text[2] == 0xBF) {
+        text += 3;
+        length -= 3;
+    }
+    while (length > 0 && (unsigned char)*text <= ' ') {
+        text++;
+        length--;
+    }
+    while (length > 0 && (unsigned char)text[length - 1] <= ' ') {
+        length--;
+    }
+    if (length == 0 || length > ENDPOINT_MAX_LENGTH) {
+        return NULL;
+    }
+    int http = length > 7 && memcmp(text, "http://", 7) == 0;
+    int https = length > 8 && memcmp(text, "https://", 8) == 0;
+    if (!http && !https) {
+        return NULL;
+    }
+    for (size_t i = 0; i < length; i++) {
+        if ((unsigned char)text[i] <= ' ' || (unsigned char)text[i] > '~') {
+            return NULL; /* ett blanksteg, ett styrtecken eller något annat än ASCII */
+        }
+    }
+    *out_length = length;
+    return text;
 }
 
 #endif
