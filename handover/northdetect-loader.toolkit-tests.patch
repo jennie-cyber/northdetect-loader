@@ -1,0 +1,94 @@
+--- a/tests/test_external_catalog.py
++++ b/tests/test_external_catalog.py
+@@ -50,7 +50,7 @@
+         e.published and e.sources and e.last_verified for e in shipped.published
+     )
+     assert {e.id for e in shipped.published} == {
+-        "burp-suite", "zap", "mitmproxy", "firefox-developer-tools",
++        "burp-suite", "zap", "mitmproxy", "firefox-developer-tools", "northdetect-loader",
+     }
+ 
+ 
+--- a/tests/test_ext002b.py
++++ b/tests/test_ext002b.py
+@@ -91,9 +91,12 @@
+     entries = catalogue.load().published
+     by = lambda **kw: {e.id for e in catalogue.search(entries, **kw)}  # noqa: E731
+ 
+-    assert by(platform="Cross-platform") == {e.id for e in entries}
+-    assert by(platform="Windows") == by(platform="macOS") == by(platform="Linux")
+-    assert by(license_kind="proprietary") == {"burp-suite"}
++    # The loader runs on Windows and Linux only; the four web programs run on every system.
++    assert by(platform="Cross-platform") == {e.id for e in entries} - {"northdetect-loader"}
++    assert by(platform="Windows") == by(platform="Linux") == {e.id for e in entries}
++    assert by(platform="macOS") == {e.id for e in entries} - {"northdetect-loader"}
++    assert by(license_kind="proprietary") == {"burp-suite", "northdetect-loader"}
++    assert by(difficulty="advanced") == {"northdetect-loader"}
+     assert by(pricing="free", license_kind="open_source") == {"zap", "mitmproxy"}
+     assert by(difficulty="beginner") == {"zap", "firefox-developer-tools"}
+     assert by(platform="Compatible with my system") == by(platform="All platforms")
+--- a/tests/test_external_web_security.py
++++ b/tests/test_external_web_security.py
+@@ -31,7 +31,13 @@
+                   "raw.githubusercontent.com"},
+     "firefox-developer-tools": {"www.firefox.com", "www.mozilla.org",
+                                 "firefox-source-docs.mozilla.org"},
++    "northdetect-loader": {"github.com"},
+ }
++
++#: The four web programs, verified on TODAY, and the training tool with its own date.
++WEB = ("burp-suite", "zap", "mitmproxy", "firefox-developer-tools")
++LOADER = "northdetect-loader"
++LOADER_VERIFIED = date(2026, 12, 8)
+ #: Facts the owner asked for in every entry.
+ REQUESTED = (
+     "name", "developer", "description", "category", "use_cases", "when_suitable",
+@@ -50,7 +56,7 @@
+ 
+ 
+ def load():
+-    return catalogue.load(DRAFT, today=TODAY, own_tools={t.id for t in TOOLS})
++    return catalogue.load(DRAFT, today=max(TODAY, LOADER_VERIFIED), own_tools={t.id for t in TOOLS})
+ 
+ 
+ @pytest.fixture(scope="module")
+@@ -64,8 +70,9 @@
+ def test_the_four_programs_are_valid_verified_and_complete(entries):
+     assert set(entries) == set(OFFICIAL_HOSTS)
+ 
++    verified = {name: TODAY for name in WEB} | {LOADER: LOADER_VERIFIED}
+     for entry in entries.values():
+-        assert entry.published and entry.last_verified == TODAY, entry.id
++        assert entry.published and entry.last_verified == verified[entry.id], entry.id
+         assert entry.installation_status == "unknown"
+         for field in REQUESTED:
+             assert getattr(entry, field) not in ("", (), "unknown", None), (entry.id, field)
+@@ -98,7 +105,8 @@
+         assert entry.assignments and entry.phases and entry.own_tools
+         assert set(entry.complements) <= set(entries) - {entry.id}
+         assert set(entry.own_tools) <= own
+-        assert entry.complements, entry.id
++        # Each web program complements another one. The loader complements none, and must not be given one.
++        assert bool(entry.complements) == (entry.id != LOADER), entry.id
+ 
+     # A complement is mutual: whoever lists a program is listed by it.
+     for entry in entries.values():
+@@ -163,7 +171,8 @@
+     assert ids("traffic interception") == {"burp-suite", "zap", "mitmproxy"}
+     assert ids("client-side") == {"firefox-developer-tools"}
+     assert ids("mobile app test") == {"mitmproxy"}
+-    assert ids("", "Web Application Security") == set(entries)
++    assert ids("", "Web Application Security") == set(WEB)
++    assert ids("", "Malware Analysis & Research") == {LOADER}
+ 
+     labels = {e.id: e.name for e in everything} | {t.id: t.name for t in TOOLS}
+     text = catalogue.describe(entries["zap"], today=TODAY, labels=labels)
+@@ -230,7 +239,7 @@
+     library = window.library
+     shown = lambda: sorted(c.tool.id for c in library.grid.cards if c.isVisible())  # noqa: E731
+ 
+-    # All four are listed, apart from the 13 own tools, with no tool actions.
++    # All five are listed, apart from the 13 own tools, with no tool actions.
+     assert shown() == sorted(OFFICIAL_HOSTS)
+     texts = {b.text() for b in window.content.findChildren(QPushButton)}
+     assert not {"Download ZIP", "Download all tools", "Open tool →"} & texts

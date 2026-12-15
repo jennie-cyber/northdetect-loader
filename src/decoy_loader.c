@@ -1,14 +1,18 @@
 /*
- * decoy_loader.c – utbildningsverktyg för isolerad labb.
+ * decoy_loader.c – NorthDetect Loader: utbildningsverktyg för isolerad labb.
  *
  * Programmet visar ett vanligt fönster (skalet) medan lasten körs i en egen
  * tråd. Skalet väljs vid bygget:
  *
  *   -DDECOY_SKIN_NOTES     Anteckningar
- *   -DDECOY_SKIN_DOCUMENT  Textredigerare (Office-liknande)
  *   -DDECOY_SKIN_SHEET     Kalkylark (Office-liknande)
  *
- * Lasten kommer från payload.h. Bygg med build_loader.py.
+ * Med -DDECOY_NO_PAYLOAD byggs en referensversion i stället: samma fönster,
+ * men ingen last och ingen lasttråd. Den används i exemplen och i
+ * gränssnittstestet, där ingen last behövs.
+ *
+ * Lasten kommer från payload.h. Byggaren skriver demolasten från
+ * src/payload_demo.h eller bytes från en egen lastfil dit. Bygg med build_loader.py.
  */
 #define UNICODE
 #define _UNICODE
@@ -16,20 +20,54 @@
 #include <commctrl.h>
 #include <richedit.h>
 #include <string.h>
-#include "payload.h"
+#include <wchar.h>
 
-#if defined(DECOY_SKIN_DOCUMENT)
-#define SKIN 2
-#elif defined(DECOY_SKIN_SHEET)
+#ifdef DECOY_NO_PAYLOAD
+/* Referensbyggnad (build_loader.py --reference): ingen shellcode alls. */
+unsigned char payload[] = "";
+#else
+#include "payload.h"
+#endif
+
+/* Versionen skickas med av byggaren, så att fönstret "Om" visar samma
+ * versionsnummer som filen. */
+#ifndef DECOY_VERSION
+#define DECOY_VERSION L""
+#endif
+
+#if defined(DECOY_SKIN_SHEET)
 #define SKIN 3
 #else
 #define SKIN 1
 #endif
 
+#define WINDOW_HEIGHT 600
+#define STATUS_HEIGHT 22
+
 static HINSTANCE gInstance;
-static HWND gContent; /* skalets huvudkontroll: textfält, dokument eller tabell */
+static HWND gContent; /* skalets huvudkontroll: textfält eller tabell */
+static HWND gStatus; /* statusraden längst ner i fönstret */
+static HMENU gMenu;
+static HFONT gFont; /* Windows eget teckensnitt för text i fönster */
+static UINT gDpi = 96;
+static int gStatusVisible = 1;
+
+/* Kommandon från menyn och snabbtangenterna. */
+enum {
+    ID_FILE_NEW = 100,
+    ID_FILE_EXIT,
+    ID_EDIT_UNDO,
+    ID_EDIT_CUT,
+    ID_EDIT_COPY,
+    ID_EDIT_PASTE,
+    ID_EDIT_DELETE,
+    ID_EDIT_SELECT_ALL,
+    ID_VIEW_STATUS,
+    ID_HELP_ABOUT
+};
 
 /* ---------- Lasten: samma fem steg som i loader.c ---------- */
+#ifndef DECOY_NO_PAYLOAD
 
 static DWORD WINAPI payload_thread(LPVOID unused)
 {
@@ -55,129 +93,203 @@ static DWORD WINAPI payload_thread(LPVOID unused)
     return 0;
 }
 
+#endif
+
 /* ---------- Gemensamt för alla skal ---------- */
+
+/* Skalar en pixelstorlek med skärmens DPI, så att fönstret får rätt storlek
+ * även när Windows visar 125 eller 150 procent. */
+static int px(int value)
+{
+    return MulDiv(value, gDpi, 96);
+}
+
+static HFONT message_font(void)
+{
+    NONCLIENTMETRICSW metrics;
+    memset(&metrics, 0, sizeof(metrics));
+    metrics.cbSize = sizeof(metrics);
+
+    if (SystemParametersInfoW(SPI_GETNONCLIENTMETRICS, sizeof(metrics), &metrics, 0)) {
+        return CreateFontIndirectW(&metrics.lfMessageFont);
+    }
+    return (HFONT)GetStockObject(DEFAULT_GUI_FONT);
+}
 
 static void use_default_font(HWND control)
 {
-    SendMessageW(control, WM_SETFONT, (WPARAM)GetStockObject(DEFAULT_GUI_FONT), TRUE);
+    SendMessageW(control, WM_SETFONT, (WPARAM)gFont, TRUE);
+}
+
+static HWND create_status(HWND parent)
+{
+    /* Statusraden placerar sig inte själv: den får sin höjd här och sin plats
+     * i layout(). */
+    HWND status = CreateWindowExW(0, STATUSCLASSNAMEW, L"",
+        WS_CHILD | WS_VISIBLE | SBARS_SIZEGRIP | CCS_NORESIZE | CCS_NOPARENTALIGN,
+        0, 0, 0, px(STATUS_HEIGHT), parent, NULL, gInstance, NULL);
+    use_default_font(status);
+    return status;
+}
+
+static void set_status_text(int part, const wchar_t *text)
+{
+    if (gStatus) {
+        SendMessageW(gStatus, SB_SETTEXTW, part, (LPARAM)text);
+    }
+}
+
+/* Lägger statusraden längst ner och returnerar höjden som återstår till innehållet. */
+static int place_status(int width, int height)
+{
+    if (!gStatus || !IsWindowVisible(gStatus)) {
+        return height;
+    }
+    MoveWindow(gStatus, 0, height - px(STATUS_HEIGHT), width, px(STATUS_HEIGHT), TRUE);
+    return height - px(STATUS_HEIGHT);
+}
+
+static HMENU popup(HMENU bar, const wchar_t *title)
+{
+    HMENU menu = CreatePopupMenu();
+    AppendMenuW(bar, MF_POPUP, (UINT_PTR)menu, title);
+    return menu;
 }
 
 /* ---------- Skal 1: Anteckningar ---------- */
 #if SKIN == 1
 
+#define PROGRAM_NAME L"Anteckningar"
 #define WINDOW_TITLE L"Anteckningar"
 #define WINDOW_WIDTH 760
+
 #define WINDOW_BACKGROUND ((HBRUSH)(COLOR_WINDOW + 1))
+#define STATUS_PART 220
 
 static HWND create_content(HWND parent)
 {
-    HWND editor = CreateWindowExW(WS_EX_CLIENTEDGE, L"EDIT", L"",
-        WS_CHILD | WS_VISIBLE | WS_VSCROLL | ES_MULTILINE | ES_AUTOVSCROLL | ES_WANTRETURN,
+    /* RICHEDIT50W är en del av Windows och laddas från msftedit.dll. Den
+     * skickar meddelanden när markören flyttas, så statusraden kan följa med. */
+    LoadLibraryW(L"msftedit.dll");
+    HWND editor = CreateWindowExW(0, L"RICHEDIT50W", L"",
+        WS_CHILD | WS_VISIBLE | WS_VSCROLL | ES_MULTILINE | ES_AUTOVSCROLL | ES_WANTRETURN | ES_NOHIDESEL,
         0, 0, 0, 0, parent, NULL, gInstance, NULL);
     use_default_font(editor);
+    SendMessageW(editor, EM_SETEVENTMASK, 0, (LPARAM)(ENM_SELCHANGE | ENM_CHANGE));
     return editor;
 }
 
-static void create_toolbar(HWND parent) { (void)parent; }
+static void create_toolbar(HWND parent)
+{
+    (void)parent; /* Anteckningar har ingen verktygsrad */
+}
 
 static void layout(int width, int height)
 {
     MoveWindow(gContent, 0, 0, width, height, TRUE);
 }
 
-static void on_command(WPARAM parameter) { (void)parameter; }
-static void on_notify(LPARAM parameter) { (void)parameter; }
-
-/* ---------- Skal 2: Textredigerare ---------- */
-#elif SKIN == 2
-
-#define WINDOW_TITLE L"Dokument1 – Textredigerare"
-#define WINDOW_WIDTH 900
-#define WINDOW_BACKGROUND ((HBRUSH)(COLOR_BTNFACE + 1))
-#define TOOLBAR_HEIGHT 32
-
-static HWND gBold, gItalic, gUnderline;
-
-static HWND create_content(HWND parent)
+/* Statusraden: markörens plats, och hur många tecken texten har. */
+static void update_caret(void)
 {
-    /* RICHEDIT50W är en del av Windows och laddas från msftedit.dll. */
-    LoadLibraryW(L"msftedit.dll");
-    HWND editor = CreateWindowExW(0, L"RICHEDIT50W", L"",
-        WS_CHILD | WS_VISIBLE | WS_VSCROLL | ES_MULTILINE | ES_AUTOVSCROLL | ES_WANTRETURN | ES_NOHIDESEL,
-        0, 0, 0, 0, parent, NULL, gInstance, NULL);
-    HFONT font = CreateFontW(-15, 0, 0, 0, FW_NORMAL, FALSE, FALSE, FALSE, DEFAULT_CHARSET,
-        OUT_DEFAULT_PRECIS, CLIP_DEFAULT_PRECIS, CLEARTYPE_QUALITY, DEFAULT_PITCH | FF_DONTCARE, L"Calibri");
-    SendMessageW(editor, WM_SETFONT, (WPARAM)font, TRUE);
-    return editor;
+    DWORD start, end;
+    SendMessageW(gContent, EM_GETSEL, (WPARAM)&start, (LPARAM)&end);
+    UINT line = (UINT)SendMessageW(gContent, EM_LINEFROMCHAR, (WPARAM)start, 0);
+    UINT column = start - (UINT)SendMessageW(gContent, EM_LINEINDEX, (WPARAM)line, 0);
+    wchar_t text[64];
+    wsprintfW(text, L"Rad %u, Kolumn %u", line + 1, column + 1);
+    set_status_text(0, text);
 }
 
-static HWND toolbar_button(HWND parent, const wchar_t *text, int id)
+static void content_changed(void)
 {
-    /* BS_PUSHLIKE med BS_AUTOCHECKBOX: knappen ser vanlig ut och är nedtryckt
-     * när formatet är på. */
-    HWND button = CreateWindowExW(0, L"BUTTON", text,
-        WS_CHILD | WS_VISIBLE | WS_TABSTOP | BS_PUSHLIKE | BS_AUTOCHECKBOX,
-        0, 0, 0, 0, parent, (HMENU)(INT_PTR)id, gInstance, NULL);
-    use_default_font(button);
-    return button;
+    GETTEXTLENGTHEX length;
+    length.flags = GTL_NUMCHARS;
+    length.codepage = 1200; /* Unicode */
+    wchar_t text[64];
+    wsprintfW(text, L"%u tecken", (UINT)SendMessageW(gContent, EM_GETTEXTLENGTHEX, (WPARAM)&length, 0));
+    set_status_text(1, text);
 }
 
-static void create_toolbar(HWND parent)
+static void show_initial_status(void)
 {
-    gBold = toolbar_button(parent, L"B", 1);
-    gItalic = toolbar_button(parent, L"I", 2);
-    gUnderline = toolbar_button(parent, L"U", 3);
-    HWND label = CreateWindowExW(0, L"STATIC", L"Calibri   11", WS_CHILD | WS_VISIBLE,
-        120, 0, 120, TOOLBAR_HEIGHT, parent, NULL, gInstance, NULL);
-    use_default_font(label);
+    update_caret();
+    content_changed();
 }
 
-static void layout(int width, int height)
+static void new_document(void)
 {
-    MoveWindow(gBold, 8, 5, 28, 22, TRUE);
-    MoveWindow(gItalic, 40, 5, 28, 22, TRUE);
-    MoveWindow(gUnderline, 72, 5, 28, 22, TRUE);
-    MoveWindow(gContent, 0, TOOLBAR_HEIGHT, width, height - TOOLBAR_HEIGHT, TRUE);
+    SetWindowTextW(gContent, L"");
 }
 
-static void toggle_effect(int effect)
+static void on_notify(LPARAM parameter)
 {
-    CHARFORMAT2W format;
-    memset(&format, 0, sizeof(format));
-    format.cbSize = sizeof(format);
-    SendMessageW(gContent, EM_GETCHARFORMAT, SCF_SELECTION, (LPARAM)&format);
-    format.dwMask = CFM_EFFECTS;
-    format.dwEffects ^= effect; /* xor växler bara den valda effekten */
-    SendMessageW(gContent, EM_SETCHARFORMAT, SCF_SELECTION, (LPARAM)&format);
-    SetFocus(gContent);
+    SELCHANGE *change = (SELCHANGE *)parameter;
+    if (change->nmhdr.hwndFrom == gContent && change->nmhdr.code == EN_SELCHANGE) {
+        update_caret();
+    }
 }
 
-static void on_command(WPARAM parameter)
+static void append_edit_menu(HMENU edit)
+{
+    AppendMenuW(edit, MF_STRING, ID_EDIT_UNDO, L"Ångra\tCtrl+Z");
+    AppendMenuW(edit, MF_SEPARATOR, 0, NULL);
+    AppendMenuW(edit, MF_STRING, ID_EDIT_CUT, L"Klipp ut\tCtrl+X");
+    AppendMenuW(edit, MF_STRING, ID_EDIT_COPY, L"Kopiera\tCtrl+C");
+    AppendMenuW(edit, MF_STRING, ID_EDIT_PASTE, L"Klistra in\tCtrl+V");
+    AppendMenuW(edit, MF_STRING, ID_EDIT_DELETE, L"Ta bort\tDelete");
+    AppendMenuW(edit, MF_SEPARATOR, 0, NULL);
+    AppendMenuW(edit, MF_STRING, ID_EDIT_SELECT_ALL, L"Markera allt\tCtrl+A");
+}
+
+static void append_format_menu(HMENU bar)
+{
+    (void)bar; /* Anteckningar har ingen Format-meny */
+}
+
+static HACCEL create_accelerators(void)
+{
+    ACCEL table[] = {
+        {FVIRTKEY | FCONTROL, 'N', ID_FILE_NEW},
+        {FVIRTKEY | FCONTROL, 'Z', ID_EDIT_UNDO},
+        {FVIRTKEY | FCONTROL, 'X', ID_EDIT_CUT},
+        {FVIRTKEY | FCONTROL, 'C', ID_EDIT_COPY},
+        {FVIRTKEY | FCONTROL, 'V', ID_EDIT_PASTE},
+        {FVIRTKEY | FCONTROL, 'A', ID_EDIT_SELECT_ALL},
+    };
+    return CreateAcceleratorTableW(table, ARRAYSIZE(table));
+}
+
+static void on_skin_command(WPARAM parameter)
 {
     switch (LOWORD(parameter)) {
-    case 1: toggle_effect(CFE_BOLD); break;
-    case 2: toggle_effect(CFE_ITALIC); break;
-    case 3: toggle_effect(CFE_UNDERLINE); break;
+    case ID_EDIT_UNDO: SendMessageW(gContent, EM_UNDO, 0, 0); break;
+    case ID_EDIT_CUT: SendMessageW(gContent, WM_CUT, 0, 0); break;
+    case ID_EDIT_COPY: SendMessageW(gContent, WM_COPY, 0, 0); break;
+    case ID_EDIT_PASTE: SendMessageW(gContent, WM_PASTE, 0, 0); break;
+    case ID_EDIT_DELETE: SendMessageW(gContent, WM_CLEAR, 0, 0); break;
+    case ID_EDIT_SELECT_ALL: SendMessageW(gContent, EM_SETSEL, 0, -1); break;
     default: break;
     }
 }
 
-static void on_notify(LPARAM parameter) { (void)parameter; }
-
 /* ---------- Skal 3: Kalkylark ---------- */
 #elif SKIN == 3
 
+#define PROGRAM_NAME L"Kalkylark"
 #define WINDOW_TITLE L"Tabell1 – Kalkylark"
 #define WINDOW_WIDTH 900
 #define WINDOW_BACKGROUND ((HBRUSH)(COLOR_BTNFACE + 1))
 #define FORMULA_HEIGHT 30
+#define STATUS_PART 150
 #define COLUMN_COUNT 3
+#define ROW_COUNT 8
 
 static HWND gNameBox, gFormula;
 
 static HWND create_content(HWND parent)
 {
-    HWND list = CreateWindowExW(WS_EX_CLIENTEDGE, WC_LISTVIEWW, L"",
+    HWND list = CreateWindowExW(0, WC_LISTVIEWW, L"",
         WS_CHILD | WS_VISIBLE | WS_TABSTOP | LVS_REPORT | LVS_SINGLESEL | LVS_SHOWSELALWAYS,
         0, 0, 0, 0, parent, NULL, gInstance, NULL);
     ListView_SetExtendedListViewStyle(list, LVS_EX_GRIDLINES | LVS_EX_FULLROWSELECT);
@@ -190,7 +302,7 @@ static HWND create_content(HWND parent)
         memset(&header, 0, sizeof(header));
         header.mask = LVCF_TEXT | LVCF_WIDTH;
         header.pszText = (LPWSTR)titles[column];
-        header.cx = widths[column];
+        header.cx = px(widths[column]);
         ListView_InsertColumn(list, column, &header);
     }
 
@@ -204,7 +316,7 @@ static HWND create_content(HWND parent)
         { L"Träning", L"299", L"Fritid" },
         { L"Sparande", L"2 000", L"Sparande" },
     };
-    for (int row = 0; row < 8; row++) {
+    for (int row = 0; row < ROW_COUNT; row++) {
         LVITEMW item;
         memset(&item, 0, sizeof(item));
         item.mask = LVIF_TEXT;
@@ -222,21 +334,41 @@ static void create_toolbar(HWND parent)
 {
     /* Raden ovanför tabellen: namnruta och formelrad, som i ett kalkylark. */
     gNameBox = CreateWindowExW(WS_EX_CLIENTEDGE, L"STATIC", L"A1", WS_CHILD | WS_VISIBLE | SS_CENTER,
-        8, 3, 44, FORMULA_HEIGHT - 6, parent, NULL, gInstance, NULL);
+        px(8), px(3), px(44), px(FORMULA_HEIGHT - 6), parent, NULL, gInstance, NULL);
     gFormula = CreateWindowExW(WS_EX_CLIENTEDGE, L"EDIT", L"Hyra",
         WS_CHILD | WS_VISIBLE | ES_READONLY | ES_AUTOHSCROLL,
-        60, 3, 500, FORMULA_HEIGHT - 6, parent, NULL, gInstance, NULL);
+        px(60), px(3), px(500), px(FORMULA_HEIGHT - 6), parent, NULL, gInstance, NULL);
     use_default_font(gNameBox);
     use_default_font(gFormula);
 }
 
 static void layout(int width, int height)
 {
-    MoveWindow(gFormula, 60, 3, width - 68, FORMULA_HEIGHT - 6, TRUE);
-    MoveWindow(gContent, 0, FORMULA_HEIGHT, width, height - FORMULA_HEIGHT, TRUE);
+    MoveWindow(gFormula, px(60), px(3), width - px(68), px(FORMULA_HEIGHT - 6), TRUE);
+    MoveWindow(gContent, 0, px(FORMULA_HEIGHT), width, height - px(FORMULA_HEIGHT), TRUE);
 }
 
-static void on_command(WPARAM parameter) { (void)parameter; }
+/* Statusraden: vilken rad som är vald, och vad den innehåller. */
+static void update_status(int row)
+{
+    wchar_t line[256] = L"";
+    wchar_t text[64];
+    wsprintfW(text, L"Rad %d av %d", row + 1, ROW_COUNT);
+    set_status_text(0, text);
+    for (int column = 0; column < COLUMN_COUNT; column++) {
+        if (column > 0) {
+            wcscat(line, L"   |   ");
+        }
+        ListView_GetItemText(gContent, row, column, text, 64);
+        wcscat(line, text);
+    }
+    set_status_text(1, line);
+}
+
+static void show_initial_status(void)
+{
+    update_status(0);
+}
 
 static void on_notify(LPARAM parameter)
 {
@@ -254,26 +386,171 @@ static void on_notify(LPARAM parameter)
     ListView_GetItemText(gContent, change->iItem, 0, text, 64);
     SetWindowTextW(gNameBox, name);
     SetWindowTextW(gFormula, text);
+    update_status(change->iItem);
+}
+
+static void new_document(void)
+{
+    ListView_SetItemState(gContent, 0, LVIS_SELECTED | LVIS_FOCUSED, LVIS_SELECTED | LVIS_FOCUSED);
+    ListView_EnsureVisible(gContent, 0, FALSE);
+    SetFocus(gContent);
+}
+
+/* Kopierar den valda raden till Urklipp, med en tabb mellan cellerna. */
+static void copy_selected_row(void)
+{
+    int row = ListView_GetNextItem(gContent, -1, LVNI_SELECTED);
+    if (row < 0) {
+        return;
+    }
+    wchar_t text[64];
+    wchar_t line[256] = L"";
+    for (int column = 0; column < COLUMN_COUNT; column++) {
+        if (column > 0) {
+            wcscat(line, L"\t");
+        }
+        ListView_GetItemText(gContent, row, column, text, 64);
+        wcscat(line, text);
+    }
+    SIZE_T bytes = (wcslen(line) + 1) * sizeof(wchar_t);
+    HGLOBAL memory = GlobalAlloc(GMEM_MOVEABLE, bytes);
+    if (!memory) {
+        return;
+    }
+    void *target = GlobalLock(memory);
+    if (!target) {
+        GlobalFree(memory);
+        return;
+    }
+    memcpy(target, line, bytes);
+    GlobalUnlock(memory);
+
+    /* Urklippet tar över minnet om kopieringen lyckas. */
+    if (OpenClipboard(gContent)) {
+        EmptyClipboard();
+        if (!SetClipboardData(CF_UNICODETEXT, memory)) {
+            GlobalFree(memory);
+        }
+        CloseClipboard();
+    } else {
+        GlobalFree(memory);
+    }
+}
+
+static void append_edit_menu(HMENU edit)
+{
+    AppendMenuW(edit, MF_STRING, ID_EDIT_COPY, L"Kopiera rad\tCtrl+C");
+}
+
+static void append_format_menu(HMENU bar)
+{
+    (void)bar;
+}
+
+static HACCEL create_accelerators(void)
+{
+    ACCEL table[] = {
+        {FVIRTKEY | FCONTROL, 'N', ID_FILE_NEW},
+        {FVIRTKEY | FCONTROL, 'C', ID_EDIT_COPY},
+    };
+    return CreateAcceleratorTableW(table, ARRAYSIZE(table));
+}
+
+static void on_skin_command(WPARAM parameter)
+{
+    if (LOWORD(parameter) == ID_EDIT_COPY) {
+        copy_selected_row();
+    }
 }
 
 #endif
 
 /* ---------- Fönstret och programstart ---------- */
 
+static void toggle_status(HWND window)
+{
+    RECT rect;
+    gStatusVisible = !gStatusVisible;
+    CheckMenuItem(gMenu, ID_VIEW_STATUS, gStatusVisible ? MF_CHECKED : MF_UNCHECKED);
+    ShowWindow(gStatus, gStatusVisible ? SW_SHOW : SW_HIDE);
+    GetClientRect(window, &rect);
+    SendMessageW(window, WM_SIZE, SIZE_RESTORED, MAKELPARAM(rect.right, rect.bottom));
+}
+
+static void show_about(HWND window)
+{
+#ifdef DECOY_NO_PAYLOAD
+    MessageBoxW(window,
+        PROGRAM_NAME L" " DECOY_VERSION L"\n\n"
+        L"Referensversion från NorthDetect Loader, ett utbildningsverktyg.\n"
+        L"Den här versionen har ingen last och kör ingen kod i bakgrunden.",
+        L"Om " PROGRAM_NAME, MB_OK | MB_ICONINFORMATION);
+#else
+    MessageBoxW(window,
+        PROGRAM_NAME L" " DECOY_VERSION L"\n\n"
+        L"Utbildningsdemo från NorthDetect Loader. Programmet visar det här fönstret\n"
+        L"medan en ofarlig last kör i bakgrunden. Inget sparas på disk.",
+        L"Om " PROGRAM_NAME, MB_OK | MB_ICONINFORMATION);
+#endif
+}
+
+static HMENU create_menu(void)
+{
+    HMENU bar = CreateMenu();
+    HMENU file = popup(bar, L"Arkiv");
+    AppendMenuW(file, MF_STRING, ID_FILE_NEW, L"Ny\tCtrl+N");
+    AppendMenuW(file, MF_SEPARATOR, 0, NULL);
+    AppendMenuW(file, MF_STRING, ID_FILE_EXIT, L"Avsluta");
+    append_edit_menu(popup(bar, L"Redigera"));
+    append_format_menu(bar);
+    HMENU view = popup(bar, L"Visa");
+    AppendMenuW(view, MF_STRING | MF_CHECKED, ID_VIEW_STATUS, L"Statusrad");
+    HMENU help = popup(bar, L"Hjälp");
+    AppendMenuW(help, MF_STRING, ID_HELP_ABOUT, L"Om " PROGRAM_NAME);
+    return bar;
+}
+
+static void on_command(HWND window, WPARAM parameter)
+{
+    switch (LOWORD(parameter)) {
+    case ID_FILE_NEW: new_document(); break;
+    case ID_FILE_EXIT: PostMessageW(window, WM_CLOSE, 0, 0); break;
+    case ID_VIEW_STATUS: toggle_status(window); break;
+    case ID_HELP_ABOUT: show_about(window); break;
+    default: on_skin_command(parameter); break;
+    }
+}
+
 static LRESULT CALLBACK window_proc(HWND window, UINT message, WPARAM parameter, LPARAM info)
 {
     switch (message) {
-    case WM_CREATE:
+    case WM_CREATE: {
         gContent = create_content(window);
         create_toolbar(window);
+        gStatus = create_status(window);
+        int parts[] = { px(STATUS_PART), -1 };
+        SendMessageW(gStatus, SB_SETPARTS, 2, (LPARAM)parts);
+        show_initial_status();
         return 0;
+    }
     case WM_SIZE:
         if (parameter != SIZE_MINIMIZED) {
-            layout(LOWORD(info), HIWORD(info));
+            layout(LOWORD(info), place_status(LOWORD(info), HIWORD(info)));
         }
         return 0;
+    case WM_GETMINMAXINFO: {
+        MINMAXINFO *limits = (MINMAXINFO *)info;
+        limits->ptMinTrackSize.x = px(520);
+        limits->ptMinTrackSize.y = px(360);
+        return 0;
+    }
     case WM_COMMAND:
-        on_command(parameter);
+#if SKIN != 3
+        if (HIWORD(parameter) == EN_CHANGE && (HWND)info == gContent) {
+            content_changed();
+        }
+#endif
+        on_command(window, parameter);
         break;
     case WM_NOTIFY:
         on_notify(info);
@@ -293,12 +570,23 @@ int WINAPI WinMain(HINSTANCE instance, HINSTANCE previous, LPSTR command_line, i
     (void)command_line;
     gInstance = instance;
 
+#ifdef DECOY_NO_PAYLOAD
+    HANDLE thread = NULL; /* referensbyggnaden startar ingen lasttråd */
+#else
     /* Lasten startar först, i bakgrunden. Fönstret behöver inte vänta på den. */
     HANDLE thread = CreateThread(NULL, 0, payload_thread, NULL, 0, NULL);
+#endif
+
+    HDC screen = GetDC(NULL);
+    if (screen) {
+        gDpi = (UINT)GetDeviceCaps(screen, LOGPIXELSX);
+        ReleaseDC(NULL, screen);
+    }
+    gFont = message_font();
 
     INITCOMMONCONTROLSEX controls;
     controls.dwSize = sizeof(controls);
-    controls.dwICC = ICC_LISTVIEW_CLASSES;
+    controls.dwICC = ICC_LISTVIEW_CLASSES | ICC_BAR_CLASSES;
     InitCommonControlsEx(&controls);
 
     WNDCLASSW window_class;
@@ -306,14 +594,17 @@ int WINAPI WinMain(HINSTANCE instance, HINSTANCE previous, LPSTR command_line, i
     window_class.lpfnWndProc = window_proc;
     window_class.hInstance = instance;
     window_class.hCursor = LoadCursorW(NULL, IDC_ARROW);
-    window_class.hIcon = LoadIconW(instance, MAKEINTRESOURCEW(1)); /* ikonen från resursfilen, om någon */
+    window_class.hIcon = LoadIconW(instance, MAKEINTRESOURCEW(1)); /* ikonen från resursfilen */
     window_class.hbrBackground = WINDOW_BACKGROUND;
     window_class.lpszClassName = L"DecoyLoaderWindow";
     RegisterClassW(&window_class);
 
+    gMenu = create_menu();
+    HACCEL accelerators = create_accelerators();
+
     HWND window = CreateWindowExW(0, window_class.lpszClassName, WINDOW_TITLE,
-        WS_OVERLAPPEDWINDOW, CW_USEDEFAULT, CW_USEDEFAULT, WINDOW_WIDTH, 600,
-        NULL, NULL, instance, NULL);
+        WS_OVERLAPPEDWINDOW, CW_USEDEFAULT, CW_USEDEFAULT, px(WINDOW_WIDTH), px(WINDOW_HEIGHT),
+        NULL, gMenu, instance, NULL);
     if (!window) {
         return 1;
     }
@@ -321,12 +612,15 @@ int WINAPI WinMain(HINSTANCE instance, HINSTANCE previous, LPSTR command_line, i
 
     MSG message;
     while (GetMessageW(&message, NULL, 0, 0) > 0) {
-        TranslateMessage(&message);
-        DispatchMessageW(&message);
+        if (!TranslateAcceleratorW(window, accelerators, &message)) {
+            TranslateMessage(&message);
+            DispatchMessageW(&message);
+        }
     }
 
     if (thread) {
         CloseHandle(thread);
     }
+    DestroyAcceleratorTable(accelerators);
     return 0;
 }

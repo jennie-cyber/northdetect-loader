@@ -1,0 +1,179 @@
+# Test matrix
+
+Every check of the project, for Linux and for Windows, with how it is run and what the real result was. **Not run** means exactly that: nobody has run it, and nothing says how it would end. Nothing in this matrix is marked as passed unless it was run.
+
+- [Summary](#summary)
+- [The matrix](#the-matrix)
+- [Windows checklist](#windows-checklist)
+- [GitHub Actions workflow](#github-actions-workflow)
+- [What the interface test checks](#what-the-interface-test-checks)
+
+## Summary
+
+| System | Automated tests | Interface test | Result |
+| --- | --- | --- | --- |
+| Linux (Kali), 2026-12-15 | 27 passed, 2 skipped | Skipped: the programs are Windows programs | Everything that can run on Linux passed |
+| Windows | Not run | Not run | Open. No Windows machine was used for version 0.2.0 |
+| Windows, GitHub runner | **Not run.** The workflow is prepared and starts only by hand | Not run | Open. The owner approves the first run |
+
+The interface tests use the **reference programs**: the same two windows built with `--reference`, without any shellcode and without the payload thread. Nothing in them needs an antivirus exclusion, and Defender can stay on.
+
+## The matrix
+
+"pytest" is `python3 -m pytest -q`, run in the project folder. "probe" is `ui_probe.exe <reference program> <skin>`, described under [Windows checklist](#windows-checklist).
+
+| ID | Area | Check | How | Linux | Windows |
+| --- | --- | --- | --- | --- | --- |
+| B1 | Builder | Invalid input is refused with a clear message: unknown skin, three bad file names, missing payload, empty payload and reference combined with payload (7 tests) | pytest | Passed | Not run |
+| B2 | Builder | Every byte of a payload survives the conversion to a C header (1 test) | pytest | Passed | Not run |
+| B2b | Builder | A program built without `--payload` holds the demo payload, 296 bytes plus the closing zero, exactly once (2 tests) | pytest | Passed | Not run |
+| B3 | Builder | Resource script and manifest carry the right names and version (2 tests) | pytest | Passed | Not run |
+| B4 | Builder | The two programs build for every skin: window program, demo payload, version information, default icon, manifest (2 tests) | pytest | Passed | Not run |
+| B5 | Builder | A custom payload and a custom icon are embedded (2 tests) | pytest | Passed | Not run |
+| B6 | Builder | The command line builds the file and reports it with `[ OK  ] Built <path>`; errors come without a traceback (2 tests) | pytest | Passed | Not run |
+| B7 | Builder | Both release packages hold their programs and `Readme.txt`, and every value in `SHA256SUMS` matches (2 tests) | pytest | Passed | Not run |
+| B8 | Builder | Reference programs contain no shellcode, no command text and no memory or thread function of the loader (2 tests) | pytest | Passed | Not run |
+| B9 | Builder | The interface test builds as a console program (1 test) | pytest | Passed | Not run |
+| B10 | Builder | The builder's window opens with the title and all its fields | Started on a virtual display; the fields checked in a screenshot | Passed | Not run |
+| B11 | Builder | Compiler warnings for every skin, normal and reference, and for the interface test (`-Wall -Wextra`) | gcc | None | Not run |
+| B12 | Builder | A clean unpacked copy: tests, release build, `sha256sum -c` | Copy outside the project | Passed | Not run |
+| B13 | Builder | Payload thread is the same as in version 0.1.0 | Text comparison with commit `037a572` | Identical | Same source |
+| B14 | Builder | The simplification of 0.2.0 changed no program: every section of the four programs (two skins, normal and reference) equals a build of the source of the original school project | Both sources compiled with GCC 16 and the same options; the sections compared byte by byte | Passed | Same source |
+| B15 | Builder | Static review of the release programs: import table, strings, payload position, signature, payload hash | `x86_64-w64-mingw32-objdump -h` and `-p`; a search for the payload and the command text; a C static assertion | Passed | Not run |
+| B16 | Builder | Without a terminal the banner is exactly the approved 13-line art, 62 characters wide, ASCII except the author's name; the Swedish tagline is right (1 test) | pytest | Passed | Same source |
+| B17 | Builder | In a narrow terminal the banner is one line: width 60 gives the name, the version and `isolated lab only`; width 40 gives the name and the version (1 test) | pytest | Passed | Same source |
+| B18 | Builder | Colour codes only in a terminal that allows it: 16 colours, true colour with `COLORTERM=truecolor`, none with `NO_COLOR` or `TERM=dumb`; the codes add no character to the banner (1 test) | pytest | Passed | Same source |
+| B19 | Builder | `--version` prints one line and ends with 0; both help menus start with the usage line, contain the banner, have no colour code and end with 0; `--lang de` ends with 2 (1 test) | pytest | Passed | Same source |
+| D1 | Documentation | Relative links, heading anchors, tables and code fences in all documents | Script | Passed | Not applicable |
+| D2 | Documentation | English and Swedish README say the same thing | Read side by side | Passed | Not applicable |
+| T1 | Toolkit | Catalogue entry accepted by the validator; card, search and filters work | Isolated copy of the Toolkit | Passed | Not applicable |
+| T2 | Toolkit | 164 catalogue and interface tests of the Toolkit | Without the entry: 164 passed. With it: 154 passed, 3 failed, 7 errors | Done | Not applicable |
+| T3 | Toolkit | The phase of the entry on the information page: not `Unknown` | Isolated copy of commit `432df0d`, window drawn offscreen | Passed: `Manual testing` | Not applicable |
+| T4 | Toolkit | The five test files with the entry and the proposed changes to three of them | Isolated copies of commits `b2001e5` and `62abeb8`; then a pristine copy with both patches applied | 164 passed, every time | Not applicable |
+| T5 | Toolkit | Nine wrong states of the entry or the catalogue are still caught by the changed tests | Each one made by hand in the copy | 9 of 9 caught | Not applicable |
+| W1 | Interface | The program starts and opens its window | probe | Skipped | **Not run** |
+| W2 | Interface | Window title | probe | Skipped | **Not run** |
+| W3 | Interface | Menu bar with the right menus | probe | Skipped | **Not run** |
+| W4 | Interface | Content control of the skin exists | probe | Skipped | **Not run** |
+| W5 | Interface | Status bar with two parts and the right text at start | probe | Skipped | **Not run** |
+| W6 | Interface | The window has its icon | probe | Skipped | **Not run** |
+| W7 | Interface | Window width follows the screen's DPI | probe | Skipped | **Not run** |
+| W8 | Interface | Layout: content fills the width, status bar at the bottom | probe | Skipped | **Not run** |
+| W9 | Interface | Notepad: character count, Markera allt, Ny | probe | Skipped | **Not run** |
+| W10 | Interface | Notepad: Ctrl+A and Ctrl+N through the keyboard. Needs an interactive desktop; reported as `SKIP` in a session without one | probe | Skipped | **Not run** |
+| W11 | Interface | Spreadsheet: arrow key moves the selection, Kopiera rad fills the clipboard, Ny selects the first row. The copy check is reported as `SKIP` where the session has no clipboard | probe | Skipped | **Not run** |
+| W12 | Interface | Statusrad hides and shows the status bar; the menu item follows | probe | Skipped | **Not run** |
+| W13 | Interface | Om opens a dialog that names the tool | probe | Skipped | **Not run** |
+| W14 | Interface | Closing the window ends the program with exit code 0 | probe | Skipped | **Not run** |
+| W15 | Scaling | The same checks at 150 percent: `DPI: 144`, wider window, same layout | probe after changing the display scale | Not possible | **Not run** |
+| W16 | Look | Windows theme, icon in title bar and taskbar, sharp text, no cut-off controls | By eye | Not possible | **Not run** |
+| W17 | Defender | Defender leaves the reference programs alone | `Get-MpThreat`, `MpCmdRun.exe -Scan` | Not possible | **Not run** |
+| W18 | Programs | A demonstration program runs from an excluded folder: window, Calculator, window stays | By hand | Not possible | **Not run** |
+| W19 | Defender | Detection name for the two demonstration programs | `MpCmdRun.exe -Scan -DisableRemediation` | Not possible | **Not run** |
+| W20 | Defender | What happens when a demonstration program runs without an exclusion | By hand | Not possible | **Not run** |
+| G1 | GitHub runner | The 21 tests without payload on Windows, among them the two interface tests | Workflow step "Tests without payload" | The same selection: 19 passed, 2 skipped, 8 deselected | **Not run** |
+| G2 | GitHub runner | Reference package built on Windows; every value in `SHA256SUMS` equals the hash of its file | Workflow step. The comparison was tried under PowerShell 7.6.6 on Linux: 4 times OK; a changed value and a missing program end it with exit code 1 | Not possible | **Not run** |
+| G3 | GitHub runner | The workflow file: valid YAML, every PowerShell step without syntax errors, the three actions pinned to commits, no secret and no personal data in it | Parsed with PyYAML; each step parsed by PowerShell 7.6.6 on 2026-12-07 and by PowerShell 7.6.10 on 2026-12-15; a search for `secrets.`, Defender commands, uploads, paths and addresses | Passed | **Not run** |
+| G4 | GitHub runner | Defender's status and list of threats, read only | `Get-MpComputerStatus`, `Get-MpThreat`; nothing is changed | Not possible | **Not run** |
+
+## Windows checklist
+
+What you need: a 64-bit Windows 10 or 11 machine in the isolated lab and PowerShell. The interface test needs nothing else: no Python, no compiler, no antivirus exclusion. Keep Defender and every other protection on.
+
+1. **Copy the reference package** from Kali, for example from a PowerShell window in the Windows machine:
+   ```powershell
+   New-Item -ItemType Directory -Force C:\labb\reference | Out-Null
+   scp user@kali-host:northdetect-loader/dist/northdetect-loader-0.2.0-reference-win64.zip C:\labb\reference\
+   ```
+   Check that the copy is whole. The value must equal the one under "Reference package" in [test-results.md](test-results.md):
+   ```powershell
+   Get-FileHash C:\labb\reference\northdetect-loader-0.2.0-reference-win64.zip -Algorithm SHA256
+   ```
+2. **Unpack it** into `C:\labb\reference` and check the files against `SHA256SUMS`:
+   ```powershell
+   cd C:\labb\reference
+   Get-ChildItem *.exe | Get-FileHash -Algorithm SHA256 | Format-Table Hash, Path
+   ```
+3. **Let Defender look**, with everything still on. Expected: no threat listed, and a scan that finds nothing. The reference programs contain no shellcode.
+   ```powershell
+   Get-MpThreat | Format-List ThreatName, Resources
+   $mp = "$env:ProgramFiles\Windows Defender\MpCmdRun.exe"
+   & $mp -Scan -ScanType 3 -File C:\labb\reference\Anteckningar-reference.exe -DisableRemediation
+   $LASTEXITCODE
+   ```
+   `0` means that nothing was found. Write down what you get.
+4. **Run the interface test**, once per program:
+   ```powershell
+   .\ui_probe.exe .\Anteckningar-reference.exe notes
+   .\ui_probe.exe .\Kalkylark-reference.exe sheet
+   ```
+   Each line of the output is one check: `PASS`, `FAIL` with what differed, or `SKIP` for a check that the session cannot do. Expected last lines at a Windows machine you sit at: `SUMMARY passed=23 failed=0 skipped=0` for the notepad, `SUMMARY passed=21 failed=0 skipped=0` for the spreadsheet. In a session without an interactive desktop, for example one started over SSH or by a service, the two keyboard checks (W10) are reported as `SKIP` and counted in `skipped`; without a clipboard also the copy check (W11). Those must then be made by hand. A window opens and closes for each run. The exit code is the number of failed checks; `99` means that the test refused to start the program because it found a payload.
+5. **Test the scaling.** Set the display scale to 150 percent (Settings → System → Display → Scale), then run the two commands again. Expected: `DPI: 144` in the output and the same `SUMMARY` lines as before.
+6. **Look at the windows yourself.** Start each reference program by double-clicking. Check: buttons, scroll bars and the table have the Windows theme; the icon is in the title bar and in the taskbar; the text is sharp; nothing is cut off when you make the window narrow; the status bar follows the caret or the selected row; every menu command and shortcut does what it says.
+7. **Optional: all automated tests, the command line and argparse on Windows.** This needs Python 3.11 or newer with Tk, and MinGW-w64 (w64devkit or MSYS2) on the `PATH`. Copy the project's source to the machine and run:
+   ```powershell
+   python -m pytest -q
+   python build_loader.py --help
+   python build_loader.py --lang sv --help
+   python build_loader.py --version
+   python build_loader.py --skin installer --out $env:TEMP\x.exe
+   echo $LASTEXITCODE
+   ```
+   Expected: `29 passed`. The two tests that are skipped on Linux run here. With `python -m pytest -q -m "not payload"` only the 21 tests that build nothing with a payload run; that is what the GitHub workflow does. The help text is the one in the README, `--version` prints `build_loader.py 0.2.0`, and the wrong skin gives the usage, an error line and exit code 2.
+8. **Optional: the demonstration programs.** They contain the demo payload and need the exclusion of the lab folder. The steps are in the [user guide](user-guide.md#5-run-and-observe). Do this last, and remove the exclusion afterwards.
+9. **Send the results back**: the `SUMMARY` lines from steps 4 and 5, the output of step 7, every `FAIL` and `SKIP` line, and what Defender said in step 3. They are then entered in this matrix and in [test-results.md](test-results.md).
+
+## GitHub Actions workflow
+
+`.github/workflows/windows-reference.yml` runs on a Windows runner at GitHub what cannot run on Linux. **It has never run.** It starts only by hand (on GitHub: **Actions** → **Windows reference tests** → **Run workflow**), and the owner approves the first run. The file reaches GitHub only when it is committed and pushed.
+
+What it does, in order:
+
+1. Checks out the source, installs Python 3.14 and looks for MinGW-w64 (`gcc` and `windres`). The runner image has MSYS2 but does not put it on the `PATH`; the workflow adds it, or installs MinGW with Chocolatey if it is not there.
+2. Runs the 21 tests that build nothing with a payload: `python -m pytest -q -rA -m "not payload"`. The eight tests with the marker `payload` are deselected.
+3. Builds the reference package, unpacks it and compares the SHA-256 of every program with `SHA256SUMS`. One wrong value or one missing program fails the step.
+4. Runs the interface test against the two reference programs and saves the two logs.
+5. Reads Defender's status and its list of threats. It changes nothing: no exclusion, no setting.
+
+Nothing that contains a payload is built, started or uploaded. The reference programs and `ui_probe.exe` contain no shellcode.
+
+| Check | On the runner |
+| --- | --- |
+| Building on Windows with MinGW-w64 | Yes |
+| Starting a reference program; window title, menu bar, status bar, icon, layout, menu commands, the end of the program | Yes, through `ui_probe.exe` |
+| Ctrl+A and Ctrl+N through the keyboard | Only if the session of the runner has an interactive desktop. GitHub's Windows runners do not guarantee one ([source](https://amruthvvkp.github.io/flaui-uiautomation-wrapper/ci-cd)). Without it the test reports `SKIP` for these two checks, and they stay on the checklist for a Windows machine you sit at |
+| The spreadsheet's copy of a row to the clipboard | Only if the session has a clipboard; otherwise `SKIP` |
+| Display scale above 100 percent | No. The scale cannot be changed on the runner |
+| The look: theme, icon in the title bar and the taskbar, sharp text | No. Nobody is at the screen |
+| What Defender does with the reference programs | Partly. The step only reads, and it says something only if Defender runs on the runner (`AMRunningMode` is `Normal`) |
+
+Checked before the first run, on 2026-12-07: the file is valid YAML, and every PowerShell step passes the syntax check of PowerShell 7.6.6. The runner image is fixed (`windows-2025`), the three actions stand at the commits their version tags pointed to that day, and pytest is installed in one version (9.1.1). The checksum comparison ran under PowerShell 7.6.6 on Linux against the reference package: four times `OK`, and a changed value or a missing program ends the step with exit code 1. Checked again on 2026-12-15, after the line for the text editor was removed: valid YAML, and the seven `run` steps pass the syntax check of PowerShell 7.6.10. Nothing else of the workflow has run anywhere.
+
+A review of what the workflow takes in and lets out, 2026-12-07:
+
+- **No credential.** Every text file a commit would hold was searched for keys, tokens, passwords, addresses, e-mail addresses, home paths and SSH material: nothing found. The one name in the files is the public GitHub account of the repository. The workflow itself uses no secret.
+- **Least permission.** It may only read the repository (`contents: read`), starts only by hand, and has no trigger that someone else can set off.
+- **Nothing with a payload is built, started or uploaded.** The tests are selected with `-m "not payload"`, only the reference package is built, and what leaves the runner is two log files of the interface test.
+- **Defender is read, never changed.** The workflow has no command that adds, changes or removes an exclusion or a setting.
+- **What the checkout contains.** It is the whole private repository, among it the three source files that hold the demo payload as text: `payload.h`, `loader.c` and `src/payload_demo.h`. They are part of the repository; the workflow neither builds nor uploads them. Built programs (`loader.exe`, `dist/`) are not in the repository.
+- **Not pinned yet.** The fallback `choco install mingw` takes whatever version Chocolatey offers. The first run shows whether that path is used at all; pin the version then.
+
+**The manual tests remain required.** The owner decided on 2026-12-07 that the workflow complements them and does not replace them. The checks in the [Windows checklist](#windows-checklist) of the interface, menus, shortcuts, icons, status bar and scaling are made by a person at a Windows machine, with Defender and every other protection on, before the project is finished.
+
+## What the interface test checks
+
+`ui_probe.exe` is built from `tests/ui_probe.c` by `python3 make_release.py --reference`. It starts the reference program, finds its window, and reads it through the Windows API from outside. Before it starts anything it reads the program file and refuses to run it if the demo payload's bytes are in it.
+
+| Check | How |
+| --- | --- |
+| Window, title, menu bar | Finds the window of class `DecoyLoaderWindow`, reads the title and the menu labels |
+| Content control and status bar | Looks for the control of the skin (`RICHEDIT50W` or `SysListView32`) and for `msctls_statusbar32`, counts the parts and reads their text |
+| Icon | Asks the window class for its icon |
+| Width and layout | Compares the window width with the width the skin should have at the screen's DPI, and checks that the content fills the width above the status bar |
+| Commands | Sends the menu commands to the window and reads the result: text length, selection, status text, clipboard |
+| Shortcuts | Brings the window to the front and sends Ctrl+A and Ctrl+N as keyboard input, so the shortcut table is used |
+| Statusrad | Hides and shows the status bar, checks visibility, layout and the check mark |
+| Om | Sends the menu command as a window message (`PostMessageW`), waits for the dialog, reads its text and closes it |
+| End | Closes the window and waits for exit code 0 |
+
+The test cannot see colours, blur or the theme. Those are step 6 of the checklist.

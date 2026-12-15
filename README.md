@@ -1,228 +1,720 @@
-# Decoy Loader Lab
+# NorthDetect Loader
 
-Version 0.1.0. Utbildningsverktyg för isolerad labbmiljö.
+**Windows Execution & Security Detection Research Tool**
+Version 0.2.0 · NorthDetect Development
 
-Decoy Loader Lab bygger ett Windows-program som ser ut som ett vanligt
-anteckningsblock, textredigerare eller kalkylark. När någon öppnar programmet
-visas fönstret som vanligt. Samtidigt kör en last (shellcode) tyst i en egen
-tråd inuti programmet.
+Language: **English** | [Svenska](README.sv.md)
 
-Syftet är att lära sig hur en loader fungerar och hur ett program kan dölja
-att den är en loader. Verktyget är tänkt för skoluppgifter och övningar i
-red team på system man själv äger eller har tillstånd att testa.
+```text
+       N
+       |
+   \   |   /       N  O  R  T  H  D  E  T  E  C  T
+    \  |  /
+     \ | /         #      ###   ###  ####  ##### ####
+   ---\|/---       #     #   # #   # #   # #     #   #
+       o           #     #   # ##### #   # ####  ####
+   ---/|\---       #     #   # #   # #   # #     #  #
+     / | \         #####  ###  #   # ####  ##### #   #
+    /  |  \
+   /   |   \       Windows loader - isolated lab only
+       |
+       S           v0.2.0 | (c) 2026 Jennie Söderlund Lärkfors
+```
 
-## Varning
+> [!WARNING]
+> **Isolated lab environment only.** NorthDetect Loader builds a program that shows a normal window while hidden code runs in the background. That is the technique a trojan uses. Run it only on systems you own, or on systems where you have written permission. Deceiving someone into running a hidden payload is unauthorized access to a computer, whatever the intention.
+>
+> The included demo payload is harmless: it only opens Calculator. Microsoft Defender still detects it as `Trojan:Win64/Meterpreter.E`. This tool does not try to evade antivirus, and it is not built to.
 
-- Använd bara verktyget i en isolerad labbmiljö, eller mot system där du har
-  skriftligt tillstånd. Att lura någon att köra en dold last är dataintrång,
-  oavsett hur goda avsikterna är.
-- Demolasten är ofarlig: den öppnar bara Kalkylatorn. Microsoft Defender
-  känner ändå igen den som `Trojan:Win64/Meterpreter.E` och kan ta bort
-  filen eller stoppa den.
-- Verktyget smiter inte förbi antivirus, kopierar inte sig själv och startar
-  inte automatiskt.
+## Contents
 
-## Vad som händer när programmet öppnas
+- [Project Overview](#project-overview)
+- [Architecture](#architecture)
+- [Project Structure](#project-structure)
+- [System Requirements](#system-requirements)
+- [Installation](#installation)
+- [How the Loader Demonstration Works](#how-the-loader-demonstration-works)
+- [Command-Line Interface](#command-line-interface)
+- [Python argparse](#python-argparse)
+- [Verified Benign Usage Examples](#verified-benign-usage-examples)
+- [Testing](#testing)
+- [Security Considerations](#security-considerations)
+- [Limitations](#limitations)
+- [Licensing](#licensing)
 
-Programmet gör två saker samtidigt:
+## Project Overview
 
-1. **Skalet** ritar ett fönster av den typ du valde. Fönstret fungerar:
-   du kan skriva i det och klicka på knappar.
-2. **Lasten** körs i bakgrunden i fem steg, samma som i `loader.c`:
-   1. `VirtualAlloc` ber Windows om ledigt minne som får läsas och skrivas.
-   2. `CopyMemory` kopierar lasten till minnet.
-   3. `VirtualProtect` ändrar minnet så att det får läsas och köras.
-   4. Lasten anropas och börjar köra.
-   5. När lasten är klar är tråden över. Fönstret står kvar tills användaren
-      stänger det, och då frigörs minnet.
+NorthDetect Loader is an educational builder. From one C source file it creates a 64-bit Windows program that looks and behaves like an ordinary application: a notepad or a spreadsheet. The window works. You can type in it and use its menus.
 
-## Skalet: vilket program det ser ut som
+At the same time the program runs a payload (shellcode) in a thread of its own, invisible to the user. Without `--payload` it is the demo payload of this project: Calculator opens and nothing else happens. In an isolated lab, `--payload` can give a payload file of one's own.
 
-| Skal | Fönstret | Vad som fungerar |
+The programs have the look of a current Windows program: the Windows theme, the system font, an icon of their own, a menu bar whose commands work, and a status bar.
+
+The project was first named **Decoy Loader Lab**. Version 0.1.0 changed the name, the documentation and the package name to NorthDetect Loader. Version 0.2.0 changed the look of the windows and removed the text editor as a third program type. The payload and the way it is started did not change in any version.
+
+### Components and operating systems
+
+The project has several parts that are easy to mix up:
+
+| Part | What it is | Where it runs |
 | --- | --- | --- |
-| `notes` | Anteckningar | Skriv text i ett textfält |
-| `document` | Textredigerare med verktygsrad | Skriv text, knapparna B, I och U formaterar |
-| `sheet` | Kalkylark med namnruta, formelrad och tabell | Klicka på en rad, formelraden visar den |
+| **The builder** (`build_loader.py`) | A Python script that compiles Windows programs from one C file | On the machine where you build, with Python and MinGW-w64 |
+| **The builder's window** | The same builder with a small window where you choose skin, file name, payload and icon. It opens when `build_loader.py` is started without arguments | On the same machines. It needs Tkinter |
+| **The Windows programs** (`Anteckningar.exe`, `Kalkylark.exe`) | What the builder makes: 64-bit Windows programs | On Windows only |
+| **Reference programs** (`--reference`) | The same two windows, built without payload: no shellcode and no payload thread. They are used in the examples and for testing the interface | Built anywhere, run on Windows |
+| **The interface test** (`ui_probe.exe`) | A small program that starts a reference program and checks its window: title, menus, shortcuts, status bar, icon, layout and scale | On Windows, together with the reference programs |
+| **The Windows workflow** (`.github/workflows/windows-reference.yml`) | A workflow for GitHub Actions: on a Windows runner it runs the tests without payload, the reference package with its checksums, and the interface test | On a Windows runner at GitHub. Prepared, **not run**. It starts only by hand |
 
-Skalen `document` och `sheet` liknar program från Office, men de använder
-inte Microsofts namn, ikoner eller logotyper. Byter du ikon gör du det med en
-egen `.ico`-fil.
+What is supported, and what is verified:
 
-## Lasten
+| Part | Linux | Windows | macOS |
+| --- | --- | --- | --- |
+| Builder, command line | Tested and supported | Expected to work, not tested | Unknown |
+| Builder's window | Tested on Linux, on a virtual display | Expected to work, not tested | Unknown |
+| Banner, colours and help menu of the command line | Tested: the text, the widths 40, 60 and 80, the colour codes in a pseudo-terminal | **Not verified.** The colours in Windows Terminal, PowerShell and cmd have not been seen | Not run |
+| Automated tests (`pytest`) | 27 passed, 2 skipped. The two skipped are the interface tests: they need Windows | Not run. All 29 are written to run there | Not run |
+| Building the release packages | Tested and supported | Not tested | Not run |
+| Windows programs and reference programs | Cannot run: they are Windows programs | **Not verified.** None of them has been run on Windows yet | Cannot run |
+| Interface test | Not applicable | **Not run** | Not applicable |
+| Windows tests on a GitHub Windows runner | Not applicable | **Not run.** The workflow is prepared and starts only by hand | Not applicable |
 
-Standard är demolasten i `src/payload_demo.h`. Den öppnar Kalkylatorn och
-avslutar sedan bara sin egen tråd, så att fönstret får stå kvar.
+Verified compatibility is exactly what these tables say: Linux (Kali) with Python 3.14.10, MinGW-w64 GCC 16 and GNU windres 2.47, and nothing on Windows yet. Dependencies and versions are in [System Requirements](#system-requirements), the limits in [Limitations](#limitations), and every single check with its result in [docs/test-matrix.md](docs/test-matrix.md).
 
-Du kan välja en egen last i form av en rå `.bin`-fil. Den måste avsluta sin
-egen tråd och inte hela programmet. I Metasploit heter det `EXITFUNC=thread`.
-En last som avslutar processen stänger fönstret så fort lasten är klar.
+### Reference programs without payload
 
-## Krav
-
-| System | Status | Behövs |
-| --- | --- | --- |
-| Linux (Debian, Ubuntu, Kali): bygga | Testat och stöds | `python3`, `gcc-mingw-w64-x86-64`. För fönstret även `python3-tk` |
-| Windows: köra den byggda filen | Förväntas fungera, ej testat | Inget. Windows 10 eller senare, 64 bitar |
-| Windows: bygga | Förväntas fungera, ej testat | Python 3.11 eller senare och MinGW-w64, till exempel w64devkit eller MSYS2 |
-| macOS | Okänt | MinGW-w64 måste installeras separat |
-
-Verifierat på Linux med Python 3.14.8 och MinGW-w64 GCC 16.
-
-Installera på Linux:
+The examples in this README and in the user guide start with the reference version. It has the same window, menus, shortcuts, status bar, icon and scaling as the demonstration programs. It has no shellcode and starts no payload thread, and its file properties say `Reference build: no payload`.
 
 ```bash
+python3 build_loader.py --skin notes --reference --out dist/Anteckningar-reference.exe
+python3 make_release.py --reference
+```
+
+The second command makes a package with the two reference programs, the interface test `ui_probe.exe`, a `Readme.txt` and `SHA256SUMS`. The interface test runs on Windows and refuses to start a program that contains a payload:
+
+```text
+ui_probe.exe Anteckningar-reference.exe notes
+ui_probe.exe Kalkylark-reference.exe sheet
+```
+
+### Why it was built
+
+The project is a school assignment in a cybersecurity programme with a red team course. The assignment asks for a loader built for education and published on GitHub so that the teacher can test it. The example in the assignment describes a program that looks like something else when you click it, so nothing looks strange, while it is really a loader.
+
+The purpose of this project is to make that idea possible to study safely:
+
+- every step can be read in one C file of about 630 lines and one Python file of about 560 lines;
+- the demo payload is harmless, so the lab shows the mechanism without harming anything;
+- the interface can be studied and tested with reference programs that contain no shellcode at all;
+- the documentation explains both sides: how the technique works, and how an analyst or a security product recognizes it.
+
+One part of the assignment's example is **not** implemented: entering the computer of the person who clicked and looking at its files. That would make the tool an operational trojan. It is out of scope for this project. [docs/assignment-requirements.md](docs/assignment-requirements.md) compares every requirement with what exists.
+
+### What it teaches
+
+| Knowledge area | Where it appears in the project |
+| --- | --- |
+| Loaders, decoys and payloads | `src/decoy_loader.c`: the payload thread and the two skins |
+| Windows memory management | `VirtualAlloc`, `VirtualProtect`, `VirtualFree`: allocate, copy, change the protection, execute |
+| Threads and processes | `CreateThread` runs the payload while the main thread runs the window |
+| Windows API for graphical programs | Window classes, message loop, menus, keyboard shortcuts, status bar, common controls, rich edit control |
+| High DPI screens | Application manifest and a scale factor from the screen's DPI |
+| The PE file format | The builder compiles a resource file and links a PE32+ program with version information, icon and manifest |
+| Static analysis | Hashes, strings, sections and import table of a built program |
+| Dynamic analysis | Which processes, threads and memory a running program creates |
+| Detection methods | Signature-based, heuristic and behaviour-based detection, with Defender's own observations |
+| Testing | Input validation, build tests, checksums, and an interface test that drives a Windows program from outside |
+| Build and release hygiene | Version number in one place, release packages, checksums |
+
+### Features
+
+**Builder** (`build_loader.py`, window and command line):
+
+- Choose one of two skins and a file name. The name must end in `.exe`, be 1 to 40 characters and not be a reserved Windows device name such as `CON` or `NUL`.
+- Use the demo payload `src/payload_demo.h`, or your own raw payload file (`.bin`) in the lab. The file's bytes are embedded unchanged.
+- Build a reference version with `--reference`: the same window without any payload.
+- Add your own icon (`.ico`). Without one, the skin's own icon is used.
+- Gives every program the application manifest and the version information.
+- Compiles with MinGW-w64: the resource file with `windres`, the program with `gcc -O2 -Wall -Wextra -s -mwindows`.
+- Errors that the user can fix are reported in plain words, without a traceback.
+- Prints a banner with a compass rose, coloured when the terminal allows it, and has a help menu in English, or in Swedish with `--lang sv`.
+
+**Built program** (`src/decoy_loader.c`):
+
+- A real window with working controls, compiled as a window program, so no console window appears.
+- The Windows theme: buttons, scroll bars and the table look like other Windows programs. An application manifest turns it on.
+- Sharp at every display scale: sizes follow the screen's DPI.
+- An icon for every skin, in the window, in the taskbar and in Explorer.
+- A menu bar whose commands work, with keyboard shortcuts.
+- A status bar with true information: line, column and character count, or the selected row.
+- Windows' own font for text in the window.
+- The payload runs in its own thread and starts before the window is created.
+- The program writes no files, changes no registry setting, opens no network connection, installs nothing that survives a restart and asks for no administrator rights.
+
+**Release packages** (`make_release.py`):
+
+- `python3 make_release.py`: one ZIP with the two demonstration programs, a `Readme.txt` and `SHA256SUMS`.
+- `python3 make_release.py --reference`: one ZIP with the two reference programs, the interface test `ui_probe.exe`, a `Readme.txt` and `SHA256SUMS`.
+
+### NorthDetect Toolkit
+
+NorthDetect Loader is a standalone project. It is not part of NorthDetect Toolkit: the Toolkit does not install, download or run it. The owner has decided that it will later be listed under **Built-in Tools** of the Toolkit, in the category *Security Research & Lab Tools*. That work is paused. The files in `handover/` are an earlier proposal for the Toolkit's catalogue *External Tools*. They are superseded, kept as a record, and must not be applied.
+
+### Documentation
+
+| Document | Contents |
+| --- | --- |
+| [docs/architecture.md](docs/architecture.md) | Build pipeline, PE file format, memory and threads, window, menus, Windows API, the demo payload |
+| [docs/code-walkthrough.md](docs/code-walkthrough.md) | Every function of `build_loader.py` and `src/decoy_loader.c`, and what is security relevant in it |
+| [docs/detection-analysis.md](docs/detection-analysis.md) | Defender's detection: what is observed, what is confirmed, what is unverified |
+| [docs/user-guide.md](docs/user-guide.md) | Building, lab use, analysis steps, Windows checklist, release process |
+| [docs/test-matrix.md](docs/test-matrix.md) | Every check for Linux and Windows, with the result and how to run it |
+| [docs/test-results.md](docs/test-results.md) | Environment, commands and results of every test that ran |
+| [docs/assignment-requirements.md](docs/assignment-requirements.md) | The assignment's requirements with status and verification |
+| [docs/release-notes.md](docs/release-notes.md) | Repository description and release notes in English |
+| [CHANGELOG.md](CHANGELOG.md) | Version history |
+| [SECURITY.md](SECURITY.md) | Security policy, trust boundaries, known detections |
+
+## Architecture
+
+```mermaid
+flowchart LR
+    skin["Skin, name, payload, icon"] --> builder["build_loader.py"]
+    builder --> rc["resource.rc: version information, icon, manifest"]
+    rc --> windres["windres"]
+    builder --> payload["payload.h: the demo payload or your own bytes"]
+    payload --> gcc["gcc -mwindows"]
+    windres --> gcc
+    gcc --> exe["PE32+ program, GUI subsystem"]
+    exe --> release["make_release.py: ZIP with Readme.txt and SHA256SUMS"]
+```
+
+The builder writes four files into a temporary folder: `payload.h`, a copy of `src/payload_demo.h` or your payload file as a C array; `app.ico`; `app.manifest`; and `resource.rc`. `windres` compiles the resource file, `gcc` compiles the C file and links the program. With `--reference` the builder leaves `payload.h` out and compiles the same C file with `-DDECOY_NO_PAYLOAD`.
+
+Inside the built program, the payload thread and the window run in parallel from the first line of `WinMain`. Details, the PE file format and the Windows API calls: [docs/architecture.md](docs/architecture.md). A walk through the code: [docs/code-walkthrough.md](docs/code-walkthrough.md).
+
+## Project Structure
+
+```text
+northdetect-loader/
+├── build_loader.py            # The builder: window and command line
+├── make_release.py            # Builds the release ZIPs with SHA256SUMS
+├── pytest.ini                 # Test settings: a start without arguments looks in the folder `tests`
+├── src/
+│   ├── decoy_loader.c         # The built program: window, menus, skins and payload thread
+│   ├── payload_demo.h         # The demo payload that opens Calculator, used without --payload
+│   └── icons/                 # One default icon per skin (.ico)
+├── loader.c, payload.h        # Step 1: the simple console loader without a window
+├── tests/
+│   ├── test_build_loader.py   # The automated tests
+│   ├── conftest.py            # Registers the pytest marker `payload`
+│   └── ui_probe.c             # The interface test, built as ui_probe.exe
+├── handover/                  # An earlier proposal for NorthDetect Toolkit: superseded, kept as a record
+├── docs/                      # The documentation in the table above
+├── README.md                  # English (this page)
+├── README.sv.md               # Swedish
+├── CHANGELOG.md
+├── SECURITY.md
+├── .gitignore
+└── .github/workflows/windows-reference.yml  # Windows tests on a GitHub runner; starts only by hand
+```
+
+Built files (`*.exe`) and `dist/` are not kept in version control. Ready-built programs are published as a GitHub release, see [Installation](#installation).
+
+## System Requirements
+
+| System | Task | Status | Needed |
+| --- | --- | --- | --- |
+| Linux (Debian, Ubuntu, Kali) | Build | Tested and supported | `python3`, `gcc-mingw-w64-x86-64`, and `python3-tk` for the window |
+| Windows | Run a built program | Expected to work, not verified | Nothing. 64-bit Windows 10 or later |
+| Windows | Build and run the automated tests | Expected to work, not tested | Python 3.11 or newer with Tk, and MinGW-w64, for example w64devkit or MSYS2 |
+| macOS | Build | Unknown | MinGW-w64 must be installed separately |
+
+Verified on Linux with Python 3.14.10, MinGW-w64 GCC 16 and GNU windres 2.47. Building on Windows and macOS is untested. None of the two programs has been run on Windows yet. The simple console loader with the same payload did run on Windows.
+
+## Installation
+
+The builder is a Python script and needs no installation: download the project and run it. The programs it builds are published ready-made, so a Windows machine needs nothing else.
+
+### Linux: download the program and install the build tools
+
+Download the program, the builder with its source and its documentation:
+
+```bash
+git clone https://github.com/jennie-cyber/northdetect-loader.git
+cd northdetect-loader
 sudo apt install gcc-mingw-w64-x86-64 python3-tk
 ```
 
-## Bygga
-
-Alla kommandon körs i projektets rotmapp.
-
-Med fönster:
+Or download only the Windows package with `wget`:
 
 ```bash
-python3 build_loader.py
+wget https://github.com/jennie-cyber/northdetect-loader/releases/download/v0.2.0/northdetect-loader-0.2.0-win64.zip
+sha256sum northdetect-loader-0.2.0-win64.zip
 ```
 
-Välj programtyp, filnamn och eventuellt last och ikon. Klicka på **Bygg…**.
+The value that `sha256sum` prints must equal the SHA-256 value of the package on the [release page](https://github.com/jennie-cyber/northdetect-loader/releases/tag/v0.2.0).
 
-Med kommandorad:
+### Windows: download the ready-built programs
+
+| Package | Contents | Use |
+| --- | --- | --- |
+| `northdetect-loader-0.2.0-win64.zip` | `Anteckningar.exe`, `Kalkylark.exe`, `Readme.txt` and `SHA256SUMS` | Unpack it and double-click a program: its window opens and Calculator starts |
+| `northdetect-loader-0.2.0-reference-win64.zip` | The same two windows without payload, `ui_probe.exe`, `Readme.txt` and `SHA256SUMS` | Looking at the interface without an exclusion in Defender |
+| Source code (`zip` or `tar.gz`), or `git clone` | The builder, the C source and the documentation | Building the programs yourself |
+
+Open the [release page](https://github.com/jennie-cyber/northdetect-loader/releases/tag/v0.2.0) in a browser and download `northdetect-loader-0.2.0-win64.zip`, or run this in PowerShell:
+
+```powershell
+curl.exe -L -o northdetect-loader-0.2.0-win64.zip https://github.com/jennie-cyber/northdetect-loader/releases/download/v0.2.0/northdetect-loader-0.2.0-win64.zip
+```
+
+Unpack the ZIP and double-click `Anteckningar.exe` or `Kalkylark.exe`. Microsoft Defender removes the files unless their folder is excluded first, so follow step 3 of [Verified Benign Usage Examples](#verified-benign-usage-examples) from its second point.
+
+### While the repository is private
+
+In a browser, the links work for every account the owner has invited. `git clone`, `wget` and `curl.exe` get no access while the repository is private. Use the GitHub CLI, which signs in:
+
+```bash
+gh release download v0.2.0 -R jennie-cyber/northdetect-loader -p "*.zip"
+gh repo clone jennie-cyber/northdetect-loader
+```
+
+## How the Loader Demonstration Works
+
+### Concepts: loader, decoy and payload
+
+**Shellcode** is raw machine code. It has no file header, no import table and no start address, so Windows cannot start it as a program.
+
+**A loader** is an ordinary program that makes Windows run shellcode anyway. It takes memory in its own process, copies the shellcode there, marks the memory as executable and starts a thread at that address.
+
+**A decoy** is what the loader shows to the user: a window that looks like a useful program. The idea is that the person who started the file sees what they expected and keeps working, while the payload runs.
+
+**A payload** is the shellcode that does the actual work. In a malicious loader it can be anything. In this project there is one payload, the demo payload, and it starts Calculator.
+
+```mermaid
+flowchart LR
+    user(["User double-clicks the file"]) --> decoy["Decoy: a working window"]
+    user --> loader["Loader: hidden in the same program"]
+    loader --> payload["Payload: runs in a thread"]
+    payload --> result["Demo payload: Calculator opens"]
+```
+
+### What happens when a program starts
+
+The program does two things at once:
+
+1. **The payload runs first**, in a thread of its own:
+   1. `VirtualAlloc` asks Windows for memory that may be read and written.
+   2. `CopyMemory` copies the payload into that memory.
+   3. `VirtualProtect` changes the memory so that it may be read and executed. The memory is never writable and executable at the same time.
+   4. The payload is called like a function and starts to run.
+   5. If the payload returns, `VirtualFree` releases the memory. The demo payload ends its own thread instead, so its memory stays until the program ends.
+2. **The window opens** and stays until the user closes it: a menu bar, the content of the skin, and a status bar. Closing the window ends the program.
+
+A reference program does only the second thing.
+
+```mermaid
+flowchart TD
+    start["Program starts"] --> thread["Payload thread starts"]
+    start --> window["Main thread creates the window"]
+    thread --> a["1 VirtualAlloc: read and write"]
+    a --> b["2 CopyMemory: payload into memory"]
+    b --> c["3 VirtualProtect: read and execute"]
+    c --> d["4 Payload runs: Calculator opens"]
+    d --> e["5 Payload ends its thread; memory stays until the program ends"]
+    window --> loop["Message loop: window stays open"]
+```
+
+### The two demonstration programs
+
+| Skin | File in the release | Window | What works |
+| --- | --- | --- | --- |
+| `notes` | `Anteckningar.exe` | A text field | Type multi-line text. Menus **Arkiv**, **Redigera**, **Visa** and **Hjälp**; shortcuts Ctrl+N, Ctrl+Z, Ctrl+X, Ctrl+C, Ctrl+V and Ctrl+A. The status bar shows line, column and number of characters |
+| `sheet` | `Kalkylark.exe` | Name box, formula bar and table | Click a row: the formula bar and the status bar show it. **Kopiera rad** (Ctrl+C) copies the row to the clipboard. Menus **Arkiv**, **Redigera**, **Visa** and **Hjälp** |
+
+All menu commands do what they say. Nothing opens or saves a file. **Hjälp → Om** says what the program is: a training demo from NorthDetect Loader.
+
+The skin `sheet` resembles a program from an office suite. It does not use Microsoft's names, icons or logos. The file's version information carries the skin's name, for example `Anteckningar`, as file description and product name.
+
+## Command-Line Interface
+
+The builder is `build_loader.py`. Started without arguments, it opens its window. With arguments, it builds one program and reports the result on the command line.
+
+```bash
+python3 build_loader.py --skin notes --out dist/Anteckningar.exe       # the notepad
+python3 build_loader.py --skin sheet --out dist/Kalkylark.exe          # the spreadsheet
+python3 build_loader.py --skin notes --reference --out dist/Anteckningar-reference.exe
+python3 build_loader.py --skin notes --payload egen.bin --out dist/Egen.exe   # lab only: a payload of your own
+python3 build_loader.py                                              # the window
+python3 build_loader.py --lang sv --help                             # the help menu in Swedish
+python3 build_loader.py --version
+```
+
+Every start prints the banner, except `--version`. The texts are English by default and Swedish with `--lang sv`. A successful build prints `[ OK  ] Built <path>`, then the file's size and SHA-256, and ends with exit code 0. A wrong argument, or an error that the user can fix, prints `[FAIL ]` and the message and ends with exit code 2 (in Swedish `[KLART]` and `[FEL  ]`), and nothing is built. The builder has no positional arguments and no subcommands. The programs it builds take no arguments.
+
+## Python argparse
+
+`build_loader.py` uses Python's standard module `argparse` for its command line. The code stands in the function `main()`. These are the lines that matter, unchanged from the source:
+
+```python
+    parser = argparse.ArgumentParser(prog=Path(__file__).name, description=help_text(language),
+                                     formatter_class=MenuFormatter, epilog=texts["examples"])
+    parser.add_argument("--skin", choices=list(SKINS), default="notes", help=texts["skin"])
+    parser.add_argument("--out", help=texts["out"])
+    parser.add_argument("--payload", help=texts["payload"])
+    parser.add_argument("--icon", help=texts["icon"])
+    parser.add_argument("--reference", action="store_true", help=texts["reference"])
+    parser.add_argument("--lang", choices=list(TEXT), default="en", help=texts["lang"])
+    parser.add_argument("--version", action="version", version=f"%(prog)s {__version__}")
+    args = parser.parse_args(arguments)
+```
+
+The help texts of the arguments come from `TEXT`, a dictionary with one entry per language. They are English by default and Swedish with `--lang sv`: `language_of()` reads `--lang` before the parser is built. The table under [Optional Arguments](#optional-arguments) gives each one in English.
+
+### ArgumentParser
+
+`argparse.ArgumentParser(prog=..., description=..., formatter_class=..., epilog=...)` creates the parser. `prog` is the file's name, so the usage line always says `build_loader.py`. The description is `help_text(language)`: the banner and two sentences about the tool, which argparse prints under the usage line. `MenuFormatter` is a `HelpFormatter` that keeps the banner's lines as they are written; argparse would otherwise join them into one paragraph. The epilog holds the examples and is printed after the options. `%(prog)s` in the line for `--version` stands for the name of the program.
+
+### add_argument()
+
+Every call defines one optional argument. Its keyword arguments are the rules for that argument: `choices` gives the allowed values, `default` gives the value when the argument is missing, `action` says what happens when it is given, and `help` is the text in the help menu. The complete table of arguments and flags is under [Optional Arguments](#optional-arguments).
+
+### parse_args()
+
+`parser.parse_args(arguments)` reads the list of argument strings, applies the rules and returns a namespace: `args.skin`, `args.out`, `args.icon`, `args.reference` and `args.lang`. `arguments` is `sys.argv[1:]`, or the list given to `main()`. That is how the tests call the command line without starting a new process. A wrong argument makes argparse print the usage and an error line, and end the program with exit code 2.
+
+### Positional Arguments
+
+The builder has none. Every value on the command line belongs to an option, so nothing depends on the order of the arguments.
+
+### Optional Arguments
+
+The program has no short flags of its own. `-h` is the short form of `--help`, which argparse adds to every parser.
+
+| Short flag | Long flag | Description | Data type | Required | Default | Allowed values |
+| --- | --- | --- | --- | --- | --- | --- |
+|  | `--help` | Shows the help text and ends | flag | no | none |  |
+|  | `--skin` | Which program the window looks like | string, a choice | no | `notes` | `notes`, `sheet` |
+|  | `--out` | Path of the program to build | path | no | The skin's name in the current folder: `Anteckningar.exe` or `Kalkylark.exe`; with `--reference` `Anteckningar-reference.exe` or `Kalkylark-reference.exe` | A file name that ends in `.exe`, of 1 to 40 characters: a letter or a digit first, then letters, digits, space, `-` and `_`; not a reserved Windows device name |
+|  | `--payload` | Raw shellcode in a `.bin` file, for the lab only. Without it the demo payload is used | path | no | `src/payload_demo.h` | A `.bin` file that exists and is not empty: x64 shellcode in raw format that ends its own thread |
+|  | `--icon` | `.ico` file for the program's icon | path | no | The skin's own icon, `src/icons/<skin>.ico` | A `.ico` file that exists |
+|  | `--reference` | Builds the reference version: the same window without payload and shellcode | boolean flag | no | off | on, off |
+|  | `--lang` | Language of the help menu and the messages | string, a choice | no | `en` | `en`, `sv` |
+|  | `--version` | Shows the version number and ends | flag | no | none |  |
+
+### Boolean Flags
+
+`--reference` is a boolean flag. `action="store_true"` gives it the value `False` when it is missing and `True` when it is given. It takes no value: `--reference` alone is the whole argument. `--version` is a flag too, with `action="version"`: it prints the version and ends the program with exit code 0.
+
+### Default Values
+
+A default makes an argument optional. `--skin` has `default="notes"`. `--reference` is `False` by the rules of `store_true`. The other arguments get their default in `main()`, after `parse_args()`, because the default of `--out` depends on the skin:
+
+```python
+        default = DEFAULT_NAMES[args.skin]
+        if args.reference:
+            default = f"{Path(default).stem}-reference.exe"
+        output = Path(args.out or default)
+```
+
+So `python3 build_loader.py` on the command line alone is not enough to build: without arguments the window opens instead. `python3 build_loader.py --skin sheet` builds `Kalkylark.exe` in the current folder.
+
+### Input Validation
+
+Three layers check the input, each with its own error:
+
+| Layer | What it checks | Example |
+| --- | --- | --- |
+| argparse | The form of the command line: an argument must be known, and `--skin` must be one of its choices | `--skin installer` is refused: `invalid choice: 'installer' (choose from 'notes', 'sheet')` |
+| `build()`, before anything is compiled | The file name: it must end in `.exe`, match `^[A-Za-z0-9][A-Za-z0-9 _-]{0,39}$` and not be a reserved Windows device name such as `CON` or `NUL`. A payload file or icon file that is named must exist, a payload file must not be empty, and `--reference` cannot be combined with `--payload`. The compiler must be found | `con.exe` is refused with a message about the file name |
+| The compiler | The C file and the resource file | A broken `.ico` file makes `windres` fail; the last lines of its output are shown |
+
+The code of the second layer:
+
+```python
+    if skin not in SKINS:
+        raise BuildError(f"Okänt skal: {skin}. Välj bland: {', '.join(SKINS)}.")
+    stem = output.stem
+    if output.suffix.lower() != ".exe" or not NAME_PATTERN.fullmatch(stem) or stem.lower() in RESERVED_NAMES:
+        raise BuildError("Filnamnet måste sluta med .exe och får innehålla bokstäver, siffror, "
+                         "mellanslag, - och _. Det får inte vara ett reserverat namn som CON eller NUL.")
+```
+
+The name is checked before the compiler starts, so a bad name never creates a file.
+
+### Error Handling
+
+The errors a user can fix are a `BuildError`. `main()` catches it, prints the message with `[FAIL ]` in front (`[FEL  ]` in Swedish) and without a traceback, and returns exit code 2:
+
+```python
+    try:
+        default = DEFAULT_NAMES[args.skin]
+        if args.reference:
+            default = f"{Path(default).stem}-reference.exe"
+        output = Path(args.out or default)
+        report("info", f"{texts['building']} {output}", language)
+        build(args.skin, output, Path(args.payload) if args.payload else None,
+              Path(args.icon) if args.icon else None, reference=args.reference)
+    except BuildError as error:
+        report_failure(error, language)
+        return 2
+    report_built(output, language)
+    return 0
+```
+
+What the user sees, for nine commands that cannot build. The banner is printed on standard output before the message:
+
+| Command | Output on standard error |
+| --- | --- |
+| `python3 build_loader.py --skin installer --out x.exe` | The usage lines, then `build_loader.py: error: argument --skin: invalid choice: 'installer' (choose from 'notes', 'sheet')` |
+| `python3 build_loader.py --lang de --help` | The usage lines, then `build_loader.py: error: argument --lang: invalid choice: 'de' (choose from 'en', 'sv')` |
+| `python3 build_loader.py --out x.txt` | `[FAIL ] Filnamnet måste sluta med .exe och får innehålla bokstäver, siffror, mellanslag, - och _. Det får inte vara ett reserverat namn som CON eller NUL.` |
+| `python3 build_loader.py --skin sheet --out con.exe` | The same message about the file name |
+| `python3 build_loader.py --lang sv --out x.txt` | `[FEL  ] Filnamnet måste sluta med .exe och får innehålla bokstäver, siffror, mellanslag, - och _. Det får inte vara ett reserverat namn som CON eller NUL.` |
+| `python3 build_loader.py --skin notes --icon finns-inte.ico --out x.exe` | `[FAIL ] Ikonfilen finns inte: finns-inte.ico` |
+| `python3 build_loader.py --skin notes --payload finns-inte.bin --out x.exe` | `[FAIL ] Lastfilen finns inte: finns-inte.bin` |
+| With an empty `tom.bin`: `python3 build_loader.py --skin notes --payload tom.bin --out x.exe` | `[FAIL ] Lastfilen är tom.` |
+| `python3 build_loader.py --skin notes --payload egen.bin --reference --out x.exe` | `[FAIL ] En referensversion har ingen last. Välj antingen --reference eller --payload.` |
+
+In the window, the same message is shown in a dialog box. Every error ends with exit code 2 and builds nothing. The build itself runs in a temporary folder that is removed afterwards, also when it fails.
+
+### Help Menu
+
+The help menu is written by argparse from the `help` texts in `TEXT`. This is the actual output of `python3 build_loader.py --help`:
+
+```text
+usage: build_loader.py [-h] [--skin {notes,sheet}] [--out OUT]
+                       [--payload PAYLOAD] [--icon ICON] [--reference]
+                       [--lang {en,sv}] [--version]
+
+       N
+       |
+   \   |   /       N  O  R  T  H  D  E  T  E  C  T
+    \  |  /
+     \ | /         #      ###   ###  ####  ##### ####
+   ---\|/---       #     #   # #   # #   # #     #   #
+       o           #     #   # ##### #   # ####  ####
+   ---/|\---       #     #   # #   # #   # #     #  #
+     / | \         #####  ###  #   # ####  ##### #   #
+    /  |  \
+   /   |   \       Windows loader - isolated lab only
+       |
+       S           v0.2.0 | (c) 2026 Jennie Söderlund Lärkfors
+
+NorthDetect Loader is a loader for education, security research and lab
+testing with written permission. It builds a harmless demonstration program
+that opens Calculator and nothing else. In an isolated lab, --payload gives a
+payload of your own.
+
+options:
+  -h, --help            show this help message and exit
+  --skin {notes,sheet}  which program the window looks like (default: notes)
+  --out OUT             path of the program to build (default: the program's
+                        name in the current folder)
+  --payload PAYLOAD     raw shellcode in a .bin file, for an isolated lab
+                        only. Without it the demo payload is used
+  --icon ICON           .ico file as the program's icon
+  --reference           build the reference version: the same window, without
+                        payload and shellcode
+  --lang {en,sv}        language of the help menu and the messages (default:
+                        en)
+  --version             show program's version number and exit
+
+examples:
+  python build_loader.py --skin notes --out dist/Anteckningar.exe   # the notepad
+  python build_loader.py --skin sheet --reference --out dist/Kalkylark-reference.exe
+  python build_loader.py --payload egen.bin --out dist/Egen.exe   # lab only: a payload of your own
+  python build_loader.py                                          # the window
+```
+
+`python3 build_loader.py --lang sv --help` gives the same menu in Swedish: the tagline of the banner, the two sentences, the texts of the arguments and `exempel:`. The usage line, `options:`, and the texts of `-h, --help` and `--version` come from argparse and are English in both languages. In a terminal the banner is coloured: the compass rose dark green, LOADER and the version turquoise, NORTHDETECT white, the tagline grey-blue. Without a terminal, or with `NO_COLOR` set, there is no colour code. In a terminal narrower than 72 characters the banner becomes one line, `NorthDetect Loader v0.2.0 | isolated lab only`.
+
+## Verified Benign Usage Examples
+
+These examples build and start only what this project contains: the reference programs without any payload, and the demonstration programs with the demo payload that opens Calculator. Every command was run on Linux on 2026-12-15. The programs themselves have not been run on Windows yet: see [Testing](#testing). A payload of your own does not belong in these examples. It belongs in the isolated lab only, under the rules in the [user guide](docs/user-guide.md).
+
+### 1. Build the reference programs: the windows without payload
+
+```bash
+python3 make_release.py --reference
+```
+
+Output: the banner, then `[ OK  ] Built dist/northdetect-loader-0.2.0-reference-win64.zip` with the file's size and SHA-256. The ZIP holds `Anteckningar-reference.exe`, `Kalkylark-reference.exe`, `ui_probe.exe`, a `Readme.txt` and `SHA256SUMS`. It contains no shellcode, so it needs no exclusion in Defender. On a Windows machine, the interface test checks a reference program:
+
+```text
+ui_probe.exe Anteckningar-reference.exe notes
+ui_probe.exe Kalkylark-reference.exe sheet
+```
+
+Every line that starts with `PASS` is a check that held. The last line gives the numbers.
+
+### 2. Build the demonstration program
 
 ```bash
 python3 build_loader.py --skin notes --out dist/Anteckningar.exe
-python3 build_loader.py --skin document --out dist/Textredigerare.exe
-python3 build_loader.py --skin sheet --out dist/Kalkylark.exe
-python3 build_loader.py --skin notes --payload last.bin --icon ikon.ico --out dist/Program.exe
 ```
 
-Utan `--out` hamnar filen i aktuell mapp med namnet `Anteckningar.exe`,
-`Textredigerare.exe` eller `Kalkylark.exe`.
+Output: the banner, then `[INFO ] Building dist/Anteckningar.exe` and `[ OK  ] Built dist/Anteckningar.exe` with the file's size and SHA-256. `python3 make_release.py` makes the package `dist/northdetect-loader-0.2.0-win64.zip` with `Anteckningar.exe`, `Kalkylark.exe`, a `Readme.txt` and `SHA256SUMS`. The same programs are in the release on GitHub.
 
-## Köra i labbmiljön
+### 3. Run it in an isolated Windows lab
 
-1. Kopiera filen till den virtuella Windows-maskinen, till exempel med scp:
-   ```powershell
-   scp <användare>@<kali-ip>:loader-labb/dist/Anteckningar.exe C:\labb\Anteckningar.exe
-   ```
-2. Lägg till mappen i Defenders undantag, annars tar Defender bort filen:
+1. **Start with the reference version.** It contains no payload, so the interface can be looked at and tested without any exclusion in Defender (example 1).
+2. **Copy the file or the package** into an isolated Windows virtual machine that has no shared folders and no access to anything you cannot afford to lose.
+3. **Add the lab folder to Defender's exclusions**, or Defender removes the file. In PowerShell as administrator:
    ```powershell
    Add-MpPreference -ExclusionPath C:\labb
    ```
-3. Öppna filen. Förväntat resultat: fönstret visas och Kalkylatorn öppnas.
-   Fönstret ska stå kvar tills du stänger det.
-4. Ta bort undantaget när du är klar:
+4. **Start the file.** Expected result: the window opens, Calculator starts, and the window stays until you close it.
+5. **Remove the exclusion when you are done**, and delete the files:
    ```powershell
    Remove-MpPreference -ExclusionPath C:\labb
    ```
 
-## Tester
+The complete guide with analysis steps, the Windows test checklist, expected observations and cleanup: [docs/user-guide.md](docs/user-guide.md).
+
+## Testing
+
+Run from the project folder:
 
 ```bash
 python3 -m pytest -q
 ```
 
-Testerna bygger filen för alla tre skalen och kontrollerar att den blir ett
-fönsterprogram, att lasten följer med och att fel indata ger tydliga fel.
-Fönstret i `build_loader.py` är kontrollerat visuellt men inte med automatiskt
-test.
-
-## Filer
-
-| Fil | Innehåll |
-| --- | --- |
-| `build_loader.py` | Byggaren med fönster och kommandorad |
-| `src/decoy_loader.c` | Programmet som visas: fönstret och lasten |
-| `src/payload_demo.h` | Demolasten som öppnar Kalkylatorn |
-| `tests/test_build_loader.py` | Testerna |
-| `loader.c`, `payload.h` | Steg 1: den enkla loadern utan fönster |
-| `make_release.py` | Bygger release-paketet med färdiga exe-filer |
-| `handover/northdetect-external-tools.json` | Förslag till post i NorthDetect Toolkits katalog External Tools |
-
-Byggda filer (`*.exe`) och mappen `dist/` följer inte med i versionshanteringen
-(`.gitignore`). Färdiga exe-filer läggs i stället som en release på GitHub.
-
-## Ladda ner
-
-Repositoryt på GitHub är privat, så du måste logga in innan du ser det.
-
-| Vad du vill ha | Var på GitHub | Innehåll |
+| Check | Linux (2026-12-15) | Windows |
 | --- | --- | --- |
-| Färdiga exe-filer att testa | **Releases** → `decoy-loader-lab-<version>-win64.zip` | tre exe-filer, `Readme.txt` och `SHA256SUMS` |
-| Källkoden | **Code** → **Download ZIP** | allt utom exe-filer |
+| Automated tests | 27 passed, 2 skipped | Not run |
+| Tests without payload on a GitHub Windows runner (workflow "Windows reference tests") | Not applicable | **Not run.** The workflow is prepared and starts only by hand |
+| The two programs build for both skins and are window programs (GUI subsystem) with the demo payload, their version information, their default icon and the manifest | Passed | Not run |
+| A program built without `--payload` holds the demo payload, 296 bytes plus the closing zero, exactly once | Passed | Not run |
+| A custom payload is embedded byte for byte | Passed | Not run |
+| The manifest names the program and turns on the Windows theme | Passed | Not run |
+| Reference programs contain no shellcode and no memory or thread function of the loader | Passed | Not run |
+| A custom icon is embedded as a resource | Passed | Not run |
+| Invalid input (unknown skin, bad or reserved file names, a missing payload or icon file, an empty payload, reference combined with payload) is refused with a clear message | Passed | Not run |
+| Both release ZIPs hold their programs and `Readme.txt`, and every value in `SHA256SUMS` matches | Passed | Not run |
+| Compiler warnings for every skin and for the interface test (`-Wall -Wextra`) | None | Not run |
+| Build from a clean, unpacked copy of the project | Passed | Not run |
+| Builder's window opens with all its fields | Passed, on a virtual display | Not run |
+| Banner, colours and help menu: the approved art, one line in a narrow terminal, colour codes only in a terminal, both help menus | Passed | Same source |
+| Machine code unchanged by the simplification of version 0.2.0: every section of the four programs equal to a build of the source of the original school project | Passed | Same source |
+| Interface of the reference programs: title, menus, shortcuts, status bar, icon, layout, scale (`ui_probe.exe`) | Skipped: Windows programs | **Not run** |
+| Running the demonstration programs | Not possible | Not run |
+| Payload and payload thread compared with version 0.1.0 | Unchanged | Same source |
 
-## Publicera på GitHub
+Commands, environment and full results: [docs/test-results.md](docs/test-results.md). Every check with its result for both systems: [docs/test-matrix.md](docs/test-matrix.md).
 
-```bash
-git init -b main
-git add .
-git commit -m "Decoy Loader Lab 0.1.0"
-gh repo create decoy-loader-lab --private --source . --remote origin --push
-```
+## Security Considerations
 
-## Ny version
+### The tool runs the payload it is built with
 
-1. Ändra `__version__` i `build_loader.py` och lägg till en rad i
-   versionshistoriken nedan.
-2. Kör testerna: `python3 -m pytest -q`.
-3. Bygg paketet: `python3 make_release.py`.
-4. Publicera, med nya versionsnumret på alla tre ställen:
-   ```bash
-   git add -A
-   git commit -m "Decoy Loader Lab <version>"
-   git push
-   gh release create v<version> dist/decoy-loader-lab-<version>-win64.zip
-   ```
+The builder embeds the demo payload of `src/payload_demo.h`, or the bytes of a payload file given with `--payload`. It does not check what a payload does. A program built without `--payload` holds the demo payload exactly once: a test checks that for both skins. A program built with `--payload` holds exactly the bytes of that file. Build only with payloads you generated yourself and understand, and only in the isolated lab. The technique is the technique of a loader, and the next sections say what that means.
 
-## Begränsningar
+### Static analysis and dynamic analysis
 
-- Antivirus känner igen demolasten. Verktyget är gjort för att visa hur en
-  loader ser ut för en användare, inte för att undvika upptäckt.
-- Kalkylarket (`sheet`) visar en tabell med exempelrader. Det räknar inte.
-- Ingen ikon följer med. Utan ikon använder Windows standardikonen.
-- Att bygga på Windows och macOS är inte testat.
-- Körning på Windows är ännu inte testat. Statusen ovan uppdateras när det är
-  gjort.
+**Static analysis** looks at the file without running it. In a built program it finds:
 
-## Teknisk not om demolasten
+- the payload as plain bytes. The string `C:\Windows\System32\calc.exe` is readable in the file;
+- an import table with `VirtualAlloc`, `VirtualProtect` and `CreateThread` next to window functions;
+- a PE32+ header with GUI subsystem, an application manifest that turns on the Windows theme, and no digital signature;
+- version information that names the decoy, not the loader.
 
-Demolasten kommer från Metasploit:
+A reference program shows the same picture without the first two points: no payload bytes, and no memory or thread function among the imports of the program's own code.
+
+**Dynamic analysis** looks at the program while it runs. It would see:
+
+- a thread whose start address lies in private memory that the program allocated itself, not in the program or in any DLL;
+- a new process, `calc.exe`, started by a program that has no reason to start other programs;
+- memory that is switched from read-and-write to read-and-execute.
+
+The first list is enough for a signature scan. The second list is what behaviour-based detection and an analyst with logs use. None of the dynamic points has been tested with monitoring tools in this lab; they follow from the source code.
+
+### How antivirus detects a loader
+
+| Method | What it compares | What it finds in this program |
+| --- | --- | --- |
+| Signature-based | Bytes and strings of the file with known patterns | The Metasploit shellcode, stored unencrypted. Defender reports `Trojan:Win64/Meterpreter.E` |
+| Heuristic | Rules about the file: packers, unusual sections, imports that rarely occur together | Executable memory next to a graphical program, unsigned file. Not tested |
+| Behaviour-based | What the process does: memory that becomes executable, threads outside modules, child processes | Exactly what the payload thread does. Not tested: no EDR was used in the lab |
+
+A detection here is not a mistake by the antivirus. The file really contains shellcode from Metasploit, and the program really uses the technique that malicious loaders use. The demo payload being harmless is something the scanner cannot know.
+
+Full analysis with commands and observations: [docs/detection-analysis.md](docs/detection-analysis.md).
+
+### Microsoft Defender: observed and not verified
+
+The observations were made on 2026-12-06 and 2026-12-08 in the lab's Windows virtual machine, with Defender active and real-time protection on.
+
+| Statement | Status |
+| --- | --- |
+| An on-demand Defender scan of the simple console loader (`loader.exe`, same demo payload apart from four bytes) reports `Trojan:Win64/Meterpreter.E` | Observed |
+| That console loader, started from a folder excluded in Defender, opened Calculator | Observed |
+| A copy of it written to `%TEMP%` after the exclusion was removed was not blocked at write time; a later scan found the threat. The reason was not established | Observed, reason unknown |
+| Defender reacted when the release ZIP of version 0.1.0 was downloaded from GitHub; the threat name shown was not noted down | Observed by the user, details missing |
+| On the release ZIP and the three programs of version 0.1.0, Defender reported `Trojan:Win64/Meterpreter.E` and `HackTool:Win32/PowerSploit.A`. Which file gave which detection was not noted | Observed by the user on 2026-12-08 |
+| Defender reports the same name for the programs of version 0.2.0 | **Not verified.** They contain the same payload bytes, so the same detection is expected |
+| Defender leaves the reference programs alone | **Not verified.** They contain no shellcode |
+| What happens when a program runs without a Defender exclusion | Not verified |
+| Behaviour-based detection, for example with an EDR | Not verified |
+| Other antivirus engines | Not verified |
+
+### Harmless demo payload versus risky technique
+
+The demo payload is generated with Metasploit:
 
 ```bash
 msfvenom -p windows/x64/exec CMD='C:\Windows\System32\calc.exe' EXITFUNC=thread -f raw
 ```
 
-Efter generationen är byte 229 till 232 bytta mot `E0 1D 2A 0A`. Det är
-mallens eget värde för `ExitThread`, räknat med algoritman i lastens
-`block_api`. Värdet som msfvenom skriver in är räknat på ett annat sätt och
-stämmer inte med `block_api`. Utan bytet hittar lasten troligen ingen funktion
-att avsluta tråden med.
+It is 296 bytes. It resolves three functions from `kernel32.dll` (`WinExec`, `GetVersion`, `ExitThread`) and one from `ntdll.dll` (`RtlExitUserThread`), starts Calculator and ends its own thread. It does not touch files, does not open a connection and collects nothing. See [the technical note](docs/architecture.md#the-demo-payload).
 
-Kontrollen är gjord med beräkning: de fyra fasta hash-värdena i Metasploits
-mall stämmer med algoritman. Beteendet vid körning på Windows är inte
-verifierat.
+**The demo payload is harmless. The technique is not.** A loader runs whatever shellcode it is built with, and it hides that it does so behind a normal-looking window. With another payload, the same program could encrypt files, record keystrokes or open a door to an attacker. Three things follow:
 
-## NorthDetect Toolkit
+1. Treat every loader as dangerous, whatever its author says about it, and judge it by what a security product and an analysis show.
+2. Build only with payloads you generated yourself and understand. NorthDetect Loader does not check what a payload does.
+3. Do not use the tool to make someone run code they did not agree to. That is a crime even when the payload is harmless.
 
-Verktyget ligger i ett eget projekt, inte i NorthDetect Toolkit. Enligt
-Toolkits utvecklarguide tar Toolkit bara emot defensiva verktyg, och andra
-sessioner får inte ändra i Toolkit medan huvudunderhållaren arbetar i det.
+### Verifying files with SHA-256
 
-Kopplingen är en post i Toolkits katalog **External Tools**. Posten är
-förberedd i `handover/northdetect-external-tools.json` och går igenom
-Toolkits egen kontroll av katalogen. Underhållaren gör så här:
+A SHA-256 value is a fingerprint of a file's bytes. If one byte changes, the value changes. Every release ZIP holds a `SHA256SUMS` file with one value per program. Compare before you run anything:
 
-1. Lägg in posten i `app/resources/external_tools/catalogue.json`.
-2. Kör Toolkits tester.
-3. Granska och publicera posten.
+```bash
+# Linux
+sha256sum -c SHA256SUMS
+```
 
-Länkarna i posten pekar på ett privat repository. Andra än ägaren når dem
-först när repositoryt görs offentligt.
+```powershell
+# Windows (PowerShell)
+Get-ChildItem C:\labb\*.exe | Get-FileHash -Algorithm SHA256 | Format-Table Hash, Path
+```
 
-## Versionshistorik
+Each value must match the line with the same file name in `SHA256SUMS`. A mismatch means the file is not the one that was built: it was damaged, changed or replaced. The ZIP itself also gets a SHA-256 value, shown by GitHub on the release page, so the package can be checked before it is unpacked.
 
-- 0.1.0 (2026-12-06): Första version. Tre skal, fönster och kommandorad,
-  demolast som öppnar Kalkylatorn, tester.
+The project's own tests recompute every value of both packages and compare it with `SHA256SUMS`.
 
-## Licens
+## Limitations
 
-Licens är inte vald. Bestäm den innan projektet publiceras.
+- Antivirus detects the demo payload. The tool shows how a loader looks to a user; it is not made to avoid detection.
+- Neither of the two programs has been run on Windows, and the interface test has never run. The look, the menu commands, the shortcuts, the status bar and the DPI scaling are unconfirmed at run time.
+- The workflow for GitHub Actions has never run. It cannot check everything either: a session without an interactive desktop skips the keyboard checks of the interface test, and the display scale and the look of the windows need a person at a Windows machine.
+- The builder's window, its dialogs and the error messages are in Swedish, and so are the built windows (menu names, titles, column headers, sample rows). The command line is English by default and Swedish with `--lang sv`.
+- The colours of the banner were checked in a terminal on Linux only. Windows Terminal, PowerShell and cmd have not been seen.
+- The spreadsheet shows a table with sample rows. It does not calculate.
+- The decoy imitates types of programs, not a document file such as an Excel sheet, and it does not open or save files.
+- The payload runs once, at start. A custom payload must end its own thread, or the window closes as soon as the payload is done.
+- The builder does not inspect a payload. Any file given as payload is embedded in the program.
+- The window class is named `DecoyLoaderWindow`, and **Hjälp → Om** names the tool. Both are easy to find for anyone who looks.
+- Building on Windows and macOS is untested.
+- No licence has been chosen.
+
+## Licensing
+
+No licence has been chosen yet. Until one is, the default of copyright law applies: all rights reserved. Do not redistribute the source or the built programs without written permission from the owner.
+
+Responsible use means:
+
+- only your own systems, or systems whose owner has given you written permission;
+- an isolated lab, never a school's, an employer's or another person's real environment;
+- no attempt to get the program past antivirus or another security control;
+- no sending of the program to anyone who has not agreed to run it.
+
+In Sweden, unauthorized access to a computer is the crime of dataintrång (Brottsbalken 4 kap. 9 c §), also when the purpose is to learn. See [SECURITY.md](SECURITY.md).

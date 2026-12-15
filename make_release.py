@@ -1,11 +1,13 @@
 #!/usr/bin/env python3
-"""Bygger release-paketet: tre exe-filer, Readme.txt och SHA256SUMS i en ZIP.
+"""Bygger release-paketet: exe-filerna, Readme.txt och SHA256SUMS i en ZIP.
 
-    python3 make_release.py      # dist/decoy-loader-lab-<version>-win64.zip
+    python3 make_release.py                  # dist/northdetect-loader-<version>-win64.zip
+    python3 make_release.py --reference      # dist/northdetect-loader-<version>-reference-win64.zip
 """
 
 from __future__ import annotations
 
+import argparse
 import hashlib
 import sys
 import tempfile
@@ -14,55 +16,107 @@ from pathlib import Path
 
 import build_loader
 
-README_TEXT = """Decoy Loader Lab {version}
-=======================
+# Texterna är engelska: engelska är huvudspråket i projektet på GitHub.
+README_TEXT = """NorthDetect Loader {version}
+Windows Execution & Security Detection Research Tool
 
-Tre Windows-program som alla öppnar Kalkylatorn när de startas:
+Two Windows programs. Each one opens Calculator when it starts:
 
-  Anteckningar.exe      ett textfält
-  Textredigerare.exe    dokument med B-, I- och U-knappar
-  Kalkylark.exe         tabell med formelrad
+  Anteckningar.exe      a text field with menus and a status bar
+  Kalkylark.exe         a table with a formula bar
 
-Endast för isolerad labbmiljö eller system du har tillstånd att testa.
+Isolated lab environment only, or systems you have permission to test.
 
-Microsoft Defender känner igen filerna som Trojan:Win64/Meterpreter.E.
-Lägg till mappen i Defenders undantag innan du packar upp eller kör:
+Microsoft Defender has found Trojan:Win64/Meterpreter.E in a build with this
+demo payload. Expect the files to be detected and removed. Add the folder to
+Defender's exclusions before you unpack or run them:
 
   Add-MpPreference -ExclusionPath C:\\labb
 
-Kontrollera filerna med SHA256SUMS innan du kör dem. Läs mer i README.md
-i projektet på GitHub.
+Check the files against SHA256SUMS before you run them. Read more in the
+project's documentation on GitHub. A Swedish README is there too (README.sv.md).
 """
+
+# Referenspaketet har ingen last. Det är till för den som tittar på och testar
+# gränssnittet, och för gränssnittstestet (ui_probe.exe).
+REFERENCE_TEXT = """NorthDetect Loader {version}: reference programs
+Windows Execution & Security Detection Research Tool
+
+The same two windows as the demonstration programs of NorthDetect Loader,
+built without payload: no shellcode, and no payload thread.
+
+  Anteckningar-reference.exe      a text field with menus and a status bar
+  Kalkylark-reference.exe         a table with a formula bar
+  ui_probe.exe                    checks the interface automatically
+
+Check one program in a terminal:
+
+  ui_probe.exe Anteckningar-reference.exe notes
+  ui_probe.exe Kalkylark-reference.exe sheet
+
+Every line that starts with PASS is a check that held. FAIL says what differed.
+The last line gives the numbers. ui_probe refuses to start a program that
+contains a payload.
+
+Educational tool for an isolated lab. The documentation is in the project on GitHub.
+"""
+
+REFERENCE_NAMES = {skin: f"{Path(name).stem}-reference.exe"
+                   for skin, name in build_loader.DEFAULT_NAMES.items()}
+
+REFERENCE_HELP = {
+    "en": "build the reference package: the programs without payload, plus the interface test",
+    "sv": "bygg referenspaketet: programmen utan last, plus gränssnittstestet",
+}
 
 
 def digest(path: Path) -> str:
     return hashlib.sha256(path.read_bytes()).hexdigest()
 
 
-def release(target_dir: Path) -> Path:
-    """Bygger programmen och packar dem. Returnerar sökvägen till ZIP-filen."""
+def release(target_dir: Path, reference: bool = False, language: str = "en") -> Path:
+    """Bygger programmen och packar dem. Returnerar sökvägen till ZIP-filen.
+
+    Med reference=True blir det referenspaketet: programmen utan last, plus
+    gränssnittstestet ui_probe.exe. Varje steg skrivs med build_loader.report().
+    """
     target_dir.mkdir(parents=True, exist_ok=True)
-    archive_path = target_dir / f"decoy-loader-lab-{build_loader.__version__}-win64.zip"
+    kind = "-reference" if reference else ""
+    archive_path = target_dir / f"northdetect-loader-{build_loader.__version__}{kind}-win64.zip"
     with tempfile.TemporaryDirectory(prefix="decoy-loader-release-") as work:
         work = Path(work)
-        programs = [build_loader.build(skin, work / name) for skin, name in build_loader.DEFAULT_NAMES.items()]
+        names = REFERENCE_NAMES if reference else build_loader.DEFAULT_NAMES
+        programs = []
+        for skin, name in names.items():
+            build_loader.report("info", f"{build_loader.TEXT[language]['building']} {name}", language)
+            programs.append(build_loader.build(skin, work / name, reference=reference))
+        files = [*programs, *([build_loader.build_probe(work / "ui_probe.exe")] if reference else [])]
         readme = work / "Readme.txt"
-        readme.write_text(README_TEXT.format(version=build_loader.__version__), encoding="utf-8-sig")
+        readme.write_text((REFERENCE_TEXT if reference else README_TEXT).format(version=build_loader.__version__),
+                          encoding="utf-8-sig")
         sums = work / "SHA256SUMS"
-        sums.write_text("".join(f"{digest(program)}  {program.name}\n" for program in programs), encoding="ascii")
+        sums.write_text("".join(f"{digest(path)}  {path.name}\n" for path in files), encoding="ascii")
         with zipfile.ZipFile(archive_path, "w", zipfile.ZIP_DEFLATED) as archive:
-            for path in [*programs, readme, sums]:
+            for path in [*files, readme, sums]:
                 archive.write(path, path.name)
     return archive_path
 
 
 def main() -> int:
+    language = build_loader.language_of(sys.argv[1:])
+    parser = argparse.ArgumentParser(prog=Path(__file__).name, description=build_loader.help_text(language),
+                                     formatter_class=build_loader.MenuFormatter)
+    parser.add_argument("--reference", action="store_true", help=REFERENCE_HELP[language])
+    parser.add_argument("--lang", choices=list(build_loader.TEXT), default="en",
+                        help=build_loader.TEXT[language]["lang"])
+    arguments = parser.parse_args()
+    print(build_loader.banner(arguments.lang))
     try:
-        archive_path = release(Path("dist"))
+        archive_path = release(Path("dist"), reference=arguments.reference, language=arguments.lang)
     except build_loader.BuildError as error:
-        print(f"Fel: {error}", file=sys.stderr)
+        build_loader.report_failure(error, arguments.lang)
         return 2
-    print(f"Klar: {archive_path}")
+    build_loader.report_built(archive_path, arguments.lang)
     return 0
 
 

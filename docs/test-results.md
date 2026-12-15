@@ -1,0 +1,405 @@
+# Test results
+
+Every result below comes from the command named next to it, run on the day that is stated. "Not run" means that nobody ran it. Nothing here is an estimate, and nothing is marked as passed unless it was run. Section 0 holds the results of the distribution version (2026-12-15). The sections after it hold the results of the original school project as it stood on 2026-12-07 and 2026-12-08, unchanged, as the record of that state: it had three programs and the option to build with a custom payload, and it was never published.
+
+- [0. Version 0.2.0, 2026-12-15](#0-version-020-2026-12-15)
+- [Environment](#environment)
+- [1. Automated tests on Linux](#1-automated-tests-on-linux)
+- [2. Windows](#2-windows)
+- [3. Build from a clean unpacked copy](#3-build-from-a-clean-unpacked-copy)
+- [4. Release packages](#4-release-packages)
+- [5. Payload compared with version 0.1.0](#5-payload-compared-with-version-010)
+- [6. Static facts of the built programs](#6-static-facts-of-the-built-programs)
+- [7. Documentation (original school project)](#7-documentation-original-school-project)
+- [8. NorthDetect Toolkit, in an isolated copy](#8-northdetect-toolkit-in-an-isolated-copy)
+- [9. Not verified](#9-not-verified)
+
+## 0. Version 0.2.0, 2026-12-15
+
+Version 0.2.0 is the distribution version: the builder takes the demo payload or a payload file of one's own, and the text editor is gone. What changed is in `CHANGELOG.md`. Nothing of 0.2.0 has been run on Windows.
+
+### 0.1 Environment
+
+| Item | Value |
+| --- | --- |
+| Linux | Kali, kernel `7.2.15+kali-amd64`, x64 |
+| Python | 3.14.10 |
+| pytest | 9.1.1 |
+| Tk | 8.6 |
+| Compiler | `x86_64-w64-mingw32-gcc` 16-win32 (GCC) |
+| Resource compiler | GNU windres 2.47 |
+| Project version | 0.2.0 (`python3 build_loader.py --version` prints `build_loader.py 0.2.0`) |
+| Windows | Not used. No Windows machine was reached for version 0.2.0 |
+
+### 0.2 Automated tests on Linux
+
+Command, run in the project folder: `python3 -m pytest -q`
+
+Result: **27 passed, 2 skipped, 0 failed, 0 warnings** in 7.86 s. The two skipped tests are the interface tests: they start Windows programs and run only on Windows.
+
+`python3 -m pytest -q -m "not payload" --strict-markers` selects the tests that build nothing with a payload: **19 passed, 2 skipped, 8 deselected** in 3.20 s. The marker `payload` sits on exactly the eight tests that build a program with a payload. It is registered in `tests/conftest.py`; the same selection passes with `--strict-markers`. `pytest.ini` makes a start without arguments look in the folder `tests` only. The GitHub workflow runs this selection.
+
+| Test | What it verifies | Result |
+| --- | --- | --- |
+| `test_unknown_skin_is_rejected` | An unknown skin stops the build with the message `Okänt skal` | Passed |
+| `test_bad_file_names_are_rejected` (3 cases) | A name without `.exe`, a reserved device name and a second dot are refused with `Filnamnet` | Passed |
+| `test_missing_payload_file_is_reported` | A payload file that does not exist is reported with `Lastfilen finns inte` | Passed |
+| `test_empty_payload_is_rejected` | An empty payload file is refused with `Lastfilen är tom` | Passed |
+| `test_payload_header_keeps_every_byte` | All 256 byte values, three times, survive the conversion to a C array unchanged | Passed |
+| `test_resource_describes_the_chosen_skin` | The version information names the skin and the file and carries version `0,2,0,0` | Passed |
+| `test_manifest_names_the_program_and_turns_on_the_theme` | The manifest names the program and version `0.2.0.0` | Passed |
+| `test_builds_a_window_program_with_the_demo_payload` (2 cases) | The built file is a window program with the demo payload, the skin's description, the manifest and the default icon | Passed |
+| `test_builds_with_a_custom_payload` | 64 marked bytes of a payload file are in the built program unchanged | Passed |
+| `test_program_holds_exactly_the_demo_payload` (2 cases) | A program built without `--payload` holds the 296 bytes of `src/payload_demo.h` plus the closing zero exactly once | Passed |
+| `test_command_line_builds_and_reports_the_file` | The command line builds a file and prints `[ OK  ] Built <path>` and the file with its size and SHA-256 | Passed |
+| `test_command_line_reports_errors_without_traceback` | A bad file name gives exit code 2 and `[FAIL ] Filnamnet` (Swedish `[FEL  ] Filnamnet`), without a traceback | Passed |
+| `test_release_zip_holds_programs_and_matching_checksums` | The normal package holds the two programs and `Readme.txt`; every value in `SHA256SUMS` is right | Passed |
+| `test_builds_with_an_icon` | The pixel data of an icon you give yourself is in the program | Passed |
+| `test_builds_a_reference_program_without_payload` (2 cases) | The reference program has no shellcode, no `VirtualAlloc`, `VirtualFree` or `CreateThread`, and is marked `Reference build: no payload` | Passed |
+| `test_builds_the_interface_probe` | `ui_probe.exe` builds as a console program | Passed |
+| `test_reference_and_payload_cannot_be_combined` | `--reference` together with a payload is refused | Passed |
+| `test_reference_zip_holds_programs_probe_and_matching_checksums` | The reference package is right and contains no payload | Passed |
+| `test_reference_program_interface` (2 cases) | The interface test passes for each reference program | **Skipped**: Windows programs |
+| `test_banner_is_the_approved_art` | Without a terminal the banner is exactly the approved 13-line art, 62 characters wide, ASCII except the author's name; the Swedish tagline is right | Passed |
+| `test_banner_is_one_line_in_a_narrow_terminal` | Width 60 gives `NorthDetect Loader v0.2.0 \| isolated lab only`; width 40 gives `NorthDetect Loader v0.2.0` | Passed |
+| `test_colour_only_in_a_terminal_that_allows_it` | With a terminal: 16 colours, true colour with `COLORTERM=truecolor`, none with `NO_COLOR` or `TERM=dumb`; the colour codes add no character to the banner | Passed |
+| `test_version_has_no_banner_and_the_help_menu_has_it` | `--version` prints one line and ends with 0; both help menus start with the usage line, contain the banner, have no colour code and end with 0; `--lang de` ends with 2 | Passed |
+
+The test `test_custom_payload_is_refused` of the morning is removed because it checked the opposite. Expected on Windows, not run: `29 passed`.
+
+### 0.3 Build from a clean unpacked copy
+
+Purpose: show that the project works from the files alone, as a download from GitHub will hold them after a commit. Method: copy every file that the commit will hold (32 files) into an empty folder outside the project, and work only there.
+
+| Step | Result |
+| --- | --- |
+| `python3 -m pytest -q` | 27 passed, 2 skipped in 8.29 s. Measured after the visual identity was added |
+| `python3 -m pytest -q -m "not payload" --strict-markers` | 19 passed, 2 skipped, 8 deselected in 3.48 s |
+| `python3 make_release.py` | The banner, two `[INFO ]` lines, then `[ OK  ] Built dist/northdetect-loader-0.2.0-win64.zip` with size and SHA-256 |
+| `python3 make_release.py --reference` | The banner, two `[INFO ]` lines, then `[ OK  ] Built dist/northdetect-loader-0.2.0-reference-win64.zip` with size and SHA-256 |
+| Unpack the normal ZIP, then `sha256sum -c SHA256SUMS` | 2 times `OK` |
+| Unpack the reference ZIP, then `sha256sum -c SHA256SUMS` | 3 times `OK` |
+| `python3 build_loader.py --version` | `build_loader.py 0.2.0` |
+| The programs of the copy and of the project folder | The same bytes, except the build time and the checksum in the PE header |
+
+### 0.4 Machine code compared with the source of the original school project
+
+Purpose: show that removing the text editor changed no program. Method: compile the source of the original school project and the source of version 0.2.0 with the same compiler and the same options, for both skins and for the normal and the reference build, and compare every section of the four programs byte by byte.
+
+| Program | Sections compared | Result |
+| --- | --- | --- |
+| `notes`, normal | `.text` 10 320 B, `.data` 560 B, `.rdata` 3 480 B, `.pdata`, `.xdata`, `.idata`, `.tls`, `.reloc` | Every section the same |
+| `notes`, reference | `.text` 10 064 B and the rest | Every section the same |
+| `sheet`, normal | `.text` 11 472 B and the rest | Every section the same |
+| `sheet`, reference | `.text` 11 216 B and the rest | Every section the same |
+
+The compiler (`x86_64-w64-mingw32-gcc` 16-win32, `-O2 -Wall -Wextra -s -mwindows`) printed no warning in any of the eight builds. The disassembly listing of `objdump -d` differed only in its second line, which holds the path of the file.
+
+### 0.5 Release packages
+
+Built on 2026-12-15 from the clean copy of section 0.3. Not published.
+
+#### Normal package
+
+`northdetect-loader-0.2.0-win64.zip`: 59 800 bytes, SHA-256 `7478481368b05de171e93ee30bff0d3a8bf036a558caceff571d54a1f37a1f14`.
+
+| File | Size (bytes) | SHA-256 |
+| --- | --- | --- |
+| `Anteckningar.exe` | 69 120 | `490d6896e1a0cc7c8d99fdf18adfe175b5c6606c3a85a093a9e66f0f8f4e799c` |
+| `Kalkylark.exe` | 72 192 | `674096be28d3ddd0020f47fea36b1eda5ec51319f892ac2e8d434277b7c8322c` |
+| `Readme.txt` | 741 | Text file, not a program, so it is not in `SHA256SUMS` |
+| `SHA256SUMS` | 163 | Holds the two values above |
+
+#### Reference package
+
+`northdetect-loader-0.2.0-reference-win64.zip`: 86 439 bytes, SHA-256 `5c463bebe93d4155592f5b5cb48e60ac402d44f5d70a308f6c5a4979cd0e233a`.
+
+| File | Size (bytes) | SHA-256 |
+| --- | --- | --- |
+| `Anteckningar-reference.exe` | 68 096 | `5d9f129ab9a738e6fd4116ff6b001186cead74b27324ee9daed1e2707b51eb40` |
+| `Kalkylark-reference.exe` | 71 168 | `928183e958f9b12c9f575831a585206f7afac4788f97fc6ecbd66bee46b3da31` |
+| `ui_probe.exe` | 55 808 | `4dd85a12e9736f9721599fecd41cf23e679f360e76c13f40608b73ca4446a5e2` |
+| `Readme.txt` | 831 | Text file, not a program, so it is not in `SHA256SUMS` |
+| `SHA256SUMS` | 262 | Holds the three values above |
+
+Every value was recomputed from the files in the ZIPs and compared with `SHA256SUMS`: all five match.
+
+### 0.6 Static facts of the built programs
+
+Commands: `x86_64-w64-mingw32-objdump -h` and `-p` on the built programs; a search for the first 16 payload bytes and for the command text; a C static assertion compiled with `x86_64-w64-mingw32-gcc`.
+
+| Check | Result |
+| --- | --- |
+| Format | PE32+ (magic `0x20b`), image base `0x140000000`, subsystem 2 (Windows GUI) |
+| Digital signature | None. The certificate table of every program is empty |
+| Sections of `Anteckningar.exe` | `.text` 0x2850 at 0x400, `.data` 0x230 at 0x2e00, `.rdata` 0xd98 at 0x3200, `.pdata` 0x27c at 0x4000, `.xdata` 0x1ec at 0x4400, `.bss` 0x1c0 (not in the file), `.idata` 0xbbc at 0x4600, `.tls` 0x10 at 0x5200, `.rsrc` 0xb608 at 0x5400, `.reloc` 0x70 at 0x10c00 |
+| Sections of `Kalkylark.exe` | `.text` 0x2cd0 at 0x400, `.data` 0x230 at 0x3200, `.rdata` 0xf38 at 0x3600, `.pdata` 0x288 at 0x4600, `.xdata` 0x210 at 0x4a00, `.bss` 0x1c0 (not in the file), `.idata` 0xd14 at 0x4e00, `.tls` 0x10 at 0x5c00, `.rsrc` 0xb880 at 0x5e00, `.reloc` 0xa4 at 0x11800 |
+| Imported functions | `Anteckningar.exe`: `KERNEL32.dll` 18, `USER32.dll` 28, `msvcrt.dll` 27, `GDI32.dll` 3, `COMCTL32.dll` 1. `Kalkylark.exe` adds 11 functions for the clipboard and text |
+| What is not imported | No network library, no file or registry function, no function for writing into another process. All five programs were compared with a list of such libraries and functions: nothing found |
+| Payload position | `Anteckningar.exe` 0x2e20 (`11808`), `Kalkylark.exe` 0x3220 (`12832`). The command text lies 267 bytes later in each |
+| Reference programs | No payload bytes and no command text. `KERNEL32.dll` 14 functions (`Kalkylark-reference.exe` 17): without `VirtualAlloc`, `VirtualFree`, `CreateThread` and `CloseHandle`. The C runtime's `VirtualProtect` and `VirtualQuery` remain in every build |
+| Interface test | Console program, 55 808 bytes, no payload bytes |
+| `sizeof(payload)` | 297 (296 bytes plus the closing zero), confirmed by a static assertion |
+| Payload length and hash | 296 bytes. The hash is the value in section 6 below, measured on 2026-12-07: the payload did not change |
+| Compiler warnings with `-Wall -Wextra` | None: every skin normal and reference, and the interface test |
+
+### 0.7 Builder's window, on a virtual display (Xvfb)
+
+Started with `python3 build_loader.py` without arguments. Title `NorthDetect Loader 0.2.0`, 510 × 229 pixels. A screenshot shows the fields `Programtyp (skalet)` with the two choices, `Filnamn`, `Last` that shows `Demolast (öppnar Kalkylatorn)` or the name of a chosen file, with the button `Välj .bin-fil…`, `Ikon (valfritt)` with the button `Välj .ico-fil…`, the button `Bygg…` and the status line `Endast för isolerad labbmiljö.` Nothing was clicked: building through the window was not tested.
+
+### 0.8 Command line
+
+| Command | Output | Exit code |
+| --- | --- | --- |
+| `python3 build_loader.py --version` | `build_loader.py 0.2.0` | 0 |
+| `python3 build_loader.py --help` | No banner. The help menu in English: the usage line, the banner, two sentences about the tool, `options:` and `examples:`. The text stands in the README | 0 |
+| `python3 build_loader.py --lang sv --help` | The same help menu in Swedish: Swedish tagline, sentences, argument texts and `exempel:`; the usage line, `options:` and the texts of `-h, --help` and `--version` are English | 0 |
+| `python3 build_loader.py --skin installer --out x.exe` | The banner on standard output; then on standard error the usage lines and `build_loader.py: error: argument --skin: invalid choice: 'installer' (choose from 'notes', 'sheet')` | 2 |
+| `python3 build_loader.py --out x.txt` | The banner on standard output; `[FAIL ] Filnamnet måste sluta med .exe och får innehålla bokstäver, siffror, mellanslag, - och _. Det får inte vara ett reserverat namn som CON eller NUL.` on standard error | 2 |
+| `python3 build_loader.py --lang sv --out x.txt` | The banner on standard output; `[FEL  ] Filnamnet måste sluta med .exe och får innehålla bokstäver, siffror, mellanslag, - och _. Det får inte vara ett reserverat namn som CON eller NUL.` on standard error | 2 |
+| `python3 build_loader.py --skin sheet --out con.exe` | The banner on standard output; the same message about the file name, with `[FAIL ]`, on standard error | 2 |
+| `python3 build_loader.py --skin notes --icon finns-inte.ico --out x.exe` | The banner on standard output; `[FAIL ] Ikonfilen finns inte: finns-inte.ico` on standard error | 2 |
+| `python3 build_loader.py --skin notes --payload finns-inte.bin --out x.exe` | The banner on standard output; `[FAIL ] Lastfilen finns inte: finns-inte.bin` on standard error | 2 |
+| `python3 build_loader.py --skin notes --payload tom.bin --out x.exe` (an empty `tom.bin`) | The banner on standard output; `[FAIL ] Lastfilen är tom.` on standard error | 2 |
+| `python3 build_loader.py --skin notes --payload egen.bin --reference --out x.exe` | The banner on standard output; `[FAIL ] En referensversion har ingen last. Välj antingen --reference eller --payload.` on standard error | 2 |
+| `python3 build_loader.py --lang de --help` | The banner on standard output; on standard error the usage lines and `build_loader.py: error: argument --lang: invalid choice: 'de' (choose from 'en', 'sv')` | 2 |
+
+No command with exit code 2 created a file.
+
+The banner, checked by hand on Linux:
+
+| Check | Result |
+| --- | --- |
+| Output redirected to a file or a pipe | The whole banner, 13 lines, in plain text: no escape code |
+| Pseudo-terminal (`script`) | The banner carries the codes `38;2;46;160;67` (green), `38;2;53;216;188` (turquoise), `38;2;238;245;255` (white) and `38;2;139;163;187` (grey) |
+| `NO_COLOR=1` | No escape code |
+| Terminal width 60 and 40 | `COLUMNS=60`: one line, `NorthDetect Loader v0.2.0 \| isolated lab only`, under the usage line. Width 40: `NorthDetect Loader v0.2.0` |
+
+### 0.9 The workflow file
+
+`.github/workflows/windows-reference.yml` lost the line for the text editor. Checked on 2026-12-15 on Linux: valid YAML (PyYAML); the seven `run` steps have no syntax error (PowerShell 7.6.10); `on: workflow_dispatch`; `permissions: contents: read`; `runs-on: windows-2025`. **It has never run.**
+
+### 0.10 Documentation
+
+| Check | Result |
+| --- | --- |
+| Relative links and their anchors in the 14 Markdown files of the commit | Script, 2026-12-15, after the last change to the documents: 186 links checked, 0 problems. Every code fence is closed, every table row has as many cells as its table's header, and the English and Swedish README have the same shape: 14 second-level and 32 third-level headings, 13 tables with 121 rows and 26 code blocks each |
+| English and Swedish README | The same 14 second-level and 32 third-level headings, 13 tables with 121 rows and 26 code blocks each. The code blocks are the same, except translated comments, the three mermaid diagrams and the help menu, which the English file shows in English and the Swedish file in Swedish (`--lang sv --help`). The English file has the headings of the teacher's list |
+| Line references in the two walkthroughs | Script: 105 table rows in the Swedish walkthrough and 43 references in the English code walkthrough checked against the sources. All match. The C excerpt in the Swedish walkthrough is lines 72 to 94 of `src/decoy_loader.c`, word for word |
+| SHA-256 values in the documents | Every value is the hash of a file that exists: the two packages of version 0.2.0 with their programs, the two local packages of the original school project, `loader.exe` and the 296 bytes of the demo payload |
+| The examples of the README | Each command was run in the clean copy. All ended with code 0 and printed what the README says. The programs it built are the same as those in the packages, except build time and checksum. The help text in both README files is the actual output of `--help` |
+
+### 0.11 Not verified
+
+| Point | Why |
+| --- | --- |
+| The 29 automated tests on Windows | Not run: no Windows machine |
+| Colours in Windows Terminal, PowerShell and cmd | Not seen: needs Windows |
+| The interface test: title, menus, shortcuts, status bar, icon, layout, end | Not run: it needs Windows |
+| DPI scaling at 125 or 150 percent | Not run |
+| The look of the windows: theme, icon, sharpness | Not seen |
+| Defender's reaction to the reference programs and to the programs of 0.2.0 | Not run |
+| Running `Anteckningar.exe` and `Kalkylark.exe` of version 0.2.0 on Windows | Never run |
+| The patched demo payload at run time | Verified by computing hashes only |
+| Behaviour-based detection, EDR, other antivirus engines | Not available in the lab |
+| Building on Windows and macOS | Not run there |
+| The workflow for GitHub Actions | Prepared, never run |
+| Building through the builder's window | Not tested: the window was only looked at |
+
+The sections from here on are the results of the original school project, measured on 2026-12-07 and 2026-12-08: three programs, with the option to build with a custom payload. They are kept unchanged as the record of that state.
+
+## Environment
+
+| Item | Value |
+| --- | --- |
+| Linux | Kali, kernel `7.1.5+kali-amd64`, x64 |
+| Python | 3.14.8 |
+| pytest | 9.1.1 |
+| Tkinter | 8.6 |
+| Pillow | 12.3.0, used once to draw the three default icons |
+| Compiler | `x86_64-w64-mingw32-gcc` 16-win32 (GCC), thread model win32 |
+| Resource compiler | GNU windres 2.47 |
+| Project version | 0.2.0 (`python3 build_loader.py --version` prints `build_loader.py 0.2.0`) |
+| Windows | No Windows machine was reachable during the review. The lab's virtual machine cannot start at the moment, because the host has too little memory for it. No Wine is installed, and installing it needs the owner's password. A workflow for GitHub Actions is prepared; it has not run |
+| Date | 2026-12-07 and 2026-12-08 |
+
+## 1. Automated tests on Linux
+
+Command, run in the project folder: `python3 -m pytest -q`
+
+Result: **23 passed, 3 skipped, 0 failed, 0 warnings** in 11.7 s on 2026-12-08 at 10:32, after the last change. The three skipped tests are the interface tests: they start Windows programs and run only on Windows.
+
+`python3 -m pytest -q -m "not payload"` selects the tests that build nothing with a payload: **16 passed, 3 skipped, 7 deselected** in 5.4 s, the same morning. The marker `payload` sits on exactly the seven tests that build a program with the demo payload or a custom payload. It is registered in `tests/conftest.py`; the same selection passes with `--strict-markers`. `pytest.ini` makes a start without arguments look in the folder `tests` only. The GitHub workflow runs this selection.
+
+| Test | What it verifies | Result |
+| --- | --- | --- |
+| `test_unknown_skin_is_rejected` | An unknown skin stops the build with the message `Okänt skal` | Passed |
+| `test_bad_file_names_are_rejected` (3 cases) | A name without `.exe`, a reserved device name and a second dot are refused with the message `Filnamnet` | Passed |
+| `test_missing_payload_file_is_reported` | A payload file that does not exist is reported, not traced | Passed |
+| `test_empty_payload_is_rejected` | An empty payload file is refused | Passed |
+| `test_reference_and_payload_cannot_be_combined` | `--reference` together with `--payload` is refused | Passed |
+| `test_payload_header_keeps_every_byte` | All 256 byte values, three times, survive the conversion to a C array unchanged | Passed |
+| `test_resource_describes_the_chosen_skin` | The version information names the skin and the file and carries version `0,2,0,0`; the resource script names the icon and the manifest | Passed |
+| `test_manifest_names_the_program_and_turns_on_the_theme` | The manifest names the program and version `0.2.0.0`, and contains the common-controls dependency and the DPI setting | Passed |
+| `test_builds_a_window_program_with_the_demo_payload` (3 cases) | The built file starts with `MZ`, has subsystem 2 (GUI), contains the skin's description, the manifest text and the pixel data of the skin's default icon | Passed |
+| `test_builds_with_a_custom_payload` | 64 marked bytes of a payload file are found unchanged in the built program | Passed |
+| `test_command_line_builds_and_reports_the_file` | The command line builds a file and prints its path | Passed |
+| `test_command_line_reports_errors_without_traceback` | A bad file name gives exit code 2 and a message, without a traceback | Passed |
+| `test_release_zip_holds_programs_and_matching_checksums` | The normal package holds the three programs and `Readme.txt`; every value in `SHA256SUMS` equals the hash of the file | Passed |
+| `test_builds_with_an_icon` | The pixel data of an icon you give yourself is embedded in the built program | Passed |
+| `test_builds_a_reference_program_without_payload` (3 cases) | The reference program is a window program without the demo payload's bytes, without the command text, without `VirtualAlloc`, `VirtualFree` and `CreateThread`, and marked `Reference build: no payload` | Passed |
+| `test_builds_the_interface_probe` | The interface test builds as a console program | Passed |
+| `test_reference_zip_holds_programs_probe_and_matching_checksums` | The reference package holds the three reference programs and `ui_probe.exe`; every value in `SHA256SUMS` matches; the programs contain no payload | Passed |
+| Selection with `-m "not payload"` | The marker `payload` is on the seven tests that build with a payload; the other 19 are selected | 16 passed, 3 skipped, 7 deselected |
+| `test_reference_program_interface` (3 cases) | The interface test passes for each reference program | **Skipped**: Windows programs |
+
+## 2. Windows
+
+**Nothing of that state has been run on Windows.** Not the 26 automated tests, not the interface test, not a reference program, not a demonstration program.
+
+The lab's Windows machine does not answer (no reply to a ping, port 22 closed), and nothing else here can run Windows programs. The commands for a Windows run, step by step, are in [test-matrix.md](test-matrix.md#windows-checklist). Expected there, when it is run: `26 passed` for the automated tests, and `SUMMARY passed=23 failed=0 skipped=0` twice and `SUMMARY passed=21 failed=0 skipped=0` once for the interface test. These are expectations, not results.
+
+**A workflow for GitHub Actions is prepared and has never run**: [`.github/workflows/windows-reference.yml`](../.github/workflows/windows-reference.yml). On a Windows runner at GitHub it would run the 19 tests that build nothing with a payload, build the reference package and compare its checksums, and run the interface test against the three reference programs. What it cannot check, and what was verified about it before its first run, is in [test-matrix.md](test-matrix.md#github-actions-workflow). The file is on GitHub only after it is committed and pushed, and the workflow starts only by hand. Both need the owner's approval.
+
+## 3. Build from a clean unpacked copy
+
+Purpose: show that the project works from the files alone, as a download from GitHub will hold them after a commit. Method: copy every file that version control holds (`git ls-files -co --exclude-standard`) into an empty folder outside the project, and work only there. On 2026-12-08 at 10:36 the copy held 71 files, 33 of them outside the folder `education/`.
+
+| Step | Result |
+| --- | --- |
+| `python3 -m pytest -q` | 23 passed, 3 skipped in 13.9 s |
+| `python3 -m pytest -q -m "not payload" --strict-markers` | 16 passed, 3 skipped, 7 deselected in 6.8 s |
+| `python3 make_release.py` | `Klar: dist/northdetect-loader-0.2.0-win64.zip` |
+| `python3 make_release.py --reference` | `Klar: dist/northdetect-loader-0.2.0-reference-win64.zip` |
+| Unpack the reference ZIP, then `sha256sum -c SHA256SUMS` | 4 times `OK` |
+| Unpack the normal ZIP, then `sha256sum -c SHA256SUMS` | 3 times `OK` |
+| `python3 build_loader.py --version` | `build_loader.py 0.2.0` |
+| `python3 build_loader.py --skin sheet --reference --out <path>` | `Klar: <path>` |
+
+Date: 2026-12-08.
+
+## 4. Release packages
+
+Local builds on 2026-12-07. Not published. The reference package was built again at 16:52, after the last change to `tests/ui_probe.c`; the normal package is the earlier build, because its source did not change.
+
+### Normal package
+
+`northdetect-loader-0.2.0-win64.zip`: 89 731 bytes, SHA-256 `f2b3741f2fba7e443fbd39d76aaa290513e58d53369202e9bf0b52cc91c25a04`.
+
+| File | Size (bytes) | SHA-256 |
+| --- | --- | --- |
+| `Anteckningar.exe` | 69 120 | `ac97582b641b4d4006b8668060aa3cfed49ad4b189c498f3f7c7a6ed9288cf30` |
+| `Textredigerare.exe` | 71 168 | `9ab246e83807cc6c0402e37995e406c8cb6f0566f1f3cf6ad1fd73c76caae2ce` |
+| `Kalkylark.exe` | 72 192 | `e2a2b4d513fce807fd61e017c788a8448792786d9e94e9e10634d42a63bc51e4` |
+| `Readme.txt` | 802 | Text file, not a program, so it is not in `SHA256SUMS` |
+| `SHA256SUMS` | 248 | Holds the three values above |
+
+### Reference package
+
+`northdetect-loader-0.2.0-reference-win64.zip`: 116 062 bytes, SHA-256 `5cbd62044322c88e73950cc18c7500981d1a9c0d90f39e7511c7b9e25b4cb1b2`.
+
+| File | Size (bytes) | SHA-256 |
+| --- | --- | --- |
+| `Anteckningar-reference.exe` | 68 096 | `1dcac898f124781908cb7f1767b7aea0cc412b8a25cfb92f0abbe92d3077cabe` |
+| `Textredigerare-reference.exe` | 70 144 | `f07c7376dd1bfd1427abf439218216789eff5da0c44d8889f6313e1b2ec646c1` |
+| `Kalkylark-reference.exe` | 71 168 | `1a0cd694617ba21e76faaf88cf6daab9af89033eea908994f9c0c45e0f7a51b6` |
+| `ui_probe.exe` | 56 320 | `da18234f6abdfb68a5d5dd39c86ecda338aa10b321d6a939127e21b919eeb971` |
+| `Readme.txt` | 955 | Text file, not a program, so it is not in `SHA256SUMS` |
+| `SHA256SUMS` | 357 | Holds the four values above |
+
+Every value was recomputed from the files in the ZIPs and compared with `SHA256SUMS`, the last time at 16:57 after the rebuild: all seven match.
+
+The values belong to these two builds. Every new build gives new values, because the PE header stores the build time. A published package must therefore be shipped with the `SHA256SUMS` made in the same build, which `make_release.py` does.
+
+## 5. Payload compared with version 0.1.0
+
+| Check | Method | Result |
+| --- | --- | --- |
+| `payload_thread` in `src/decoy_loader.c` | The text of the function in the working tree compared with the text in commit `037a572` | Identical |
+| `src/payload_demo.h` | `git status` | Not changed |
+| `loader.c`, `payload.h` | `git status` | Not changed |
+
+The five memory steps and the demo payload are therefore the same in 0.1.0 and 0.2.0. The line that starts the payload thread in `WinMain` is also unchanged; a reference build skips it through `#ifdef`.
+
+## 6. Static facts of the built programs
+
+Commands: `x86_64-w64-mingw32-objdump -h` and `-p` on the built programs; a search for the first 16 payload bytes; a C static assertion compiled with `x86_64-w64-mingw32-gcc`; a recomputation of the payload's hash values in Python.
+
+| Check | Result |
+| --- | --- |
+| Format | PE32+ (magic `0x20b`), image base `0x140000000`, subsystem 2 (Windows GUI) |
+| Digital signature | None. The security directory is empty |
+| Resources | 7 icon images, 1 icon group, 1 version information, 1 application manifest |
+| Manifest text | Names the program and version `0.2.0.0`; depends on `Microsoft.Windows.Common-Controls` 6.0.0.0; `dpiAware` is `true`; declares no execution level |
+| Data directories present | import, resource, exception, relocation, thread-local storage, import address table |
+| Sections of `Anteckningar.exe` | `.text` 0x2850 at 0x400, `.data` 0x230 at 0x2e00, `.rdata` 0xd98 at 0x3200, `.pdata` 0x27c at 0x4000, `.xdata` 0x1ec at 0x4400, `.bss` 0x1c0 (not in the file), `.idata` 0xbbc at 0x4600, `.tls` 0x10 at 0x5200, `.rsrc` 0xb608 at 0x5400, `.reloc` 0x70 at 0x10c00 |
+| Imported functions | `Anteckningar.exe`: `KERNEL32.dll` 18, `USER32.dll` 28, `msvcrt.dll` 27, `GDI32.dll` 3, `COMCTL32.dll` 1. `Textredigerare.exe` adds `CreateFontW` and `SetFocus`. `Kalkylark.exe` adds 11 functions for the clipboard and text |
+| What is not imported | No network library, no file or registry function, no function for writing into another process |
+| Payload position | `Anteckningar.exe` 0x2e20 (`11808`); `Textredigerare.exe` and `Kalkylark.exe` 0x3220 (`12832`). The command text lies 267 bytes later in each |
+| Reference programs | No payload bytes and no command text. `KERNEL32.dll` 14 functions (`Kalkylark-reference.exe` 17): without `VirtualAlloc`, `VirtualFree`, `CreateThread` and `CloseHandle`. The C runtime's `VirtualProtect` and `VirtualQuery` remain in every build |
+| Interface test | Console program, 56 320 bytes in the current build, no payload bytes |
+| `sizeof(payload)` | 297 (296 bytes plus the closing zero), confirmed by a static assertion; `sizeof(buf)` in `loader.c` is 297 too |
+| Payload length and hash | 296 bytes, SHA-256 `8aa47dcf594680ceb9f7e68d8468065109f4b75388d884949a1568675a9b72b2` |
+| `payload.h` against `payload_demo.h` | Same 296 bytes, except offsets 229 to 232 |
+| Hash values in the payload | `0x876F8B31` is `kernel32.dll!WinExec`, `0x9DBD95A6` is `kernel32.dll!GetVersion`, `0x0A2A1DE0` is `kernel32.dll!ExitThread`, `0x6F721347` is `ntdll.dll!RtlExitUserThread`. Found by computing the hash for these names |
+| Compiler warnings with `-Wall -Wextra` | None: every skin normal and reference, and the interface test |
+| Builder's window, started on a virtual display (Xvfb) | Opens with the title `NorthDetect Loader 0.2.0`, 510 × 229 pixels. The fields `Programtyp (skalet)`, `Filnamn`, `Last` and `Ikon (valfritt)`, the button `Bygg…` and the status line `Endast för isolerad labbmiljö.` are present |
+
+## 7. Documentation (original school project)
+
+| Check | Result |
+| --- | --- |
+| Relative links, heading anchors, tables and code fences in the 15 Markdown files of the project: the two README files, `CHANGELOG.md`, `SECURITY.md`, the ten documents in `docs/` (eight in English, the master plan and the final report in Swedish) and the instruction in `handover/` | Script, 2026-12-08, after the last change: 209 relative links checked, 0 problems |
+| English and Swedish README | Same 24 second-level headings, 9 tables and 11 code blocks each; read side by side |
+
+## 8. NorthDetect Toolkit, in an isolated copy
+
+The Toolkit's own rules do not allow another session to change its main project, and a maintainer session is active there. Every check was therefore made in a copy: the files of a commit, exported with `git archive` into a folder outside the Toolkit. The catalogue entry from `handover/northdetect-external-tools.json` was added to the copy's `catalogue.json`, and the Toolkit's own interpreter was used against the copy. The Toolkit's working folder itself was not changed by this project. The first commit was `432df0d`, then `b2001e5` on 2026-12-07 at 17:20, and on 2026-12-08 `62abeb8`, again the newest commit. Between the last two, the Toolkit's validator and catalogue changed (a `workflow` list for the four web programs); the five test files did not.
+
+| Check | Result |
+| --- | --- |
+| Catalogue validator (`external_catalog.load`) with the entry | No errors. The entry is published and shows `Verified 2026-12-08`. Its phase is `Manual testing`, and its four lines of `workflow` appear as bullets on the page |
+| Page **External Tools**, drawn offscreen (commit `432df0d`) | Five cards. The loader is alone in the category `Malware Analysis & Research`, and Web Application Security has four. Search for `loader` finds it. The platform filters list it under Windows and Linux, not under macOS or Cross-platform |
+| Information page (commit `432df0d`, offscreen) | Shows "Training and learning", "Manual testing" and "None listed" twice under **Alternatives & Related Tools**, with three buttons: Hash Generator, Hex Viewer, Entropy Analysis |
+| Information page on a virtual display (commit `0f03f24`, earlier on 2026-12-07) | All six tabs render; checked in screenshots. The entry had no phase then, and the page showed `Unknown` |
+| The five test files without the entry (164 tests) | 164 passed in 74.6 s on `432df0d`, and 164 passed in 57.6 s on `b2001e5` |
+| The same tests with the entry, tests unchanged | 154 passed, 3 failed, 7 errors: in 59.2 s on `432df0d` and in 58.1 s on `b2001e5` |
+| The same tests with the entry, and only the fixed date in one test file moved to 2026-12-07 (an experiment in the copy; the change is neither kept nor proposed) | 157 passed, 7 failed in 97.2 s |
+| The first two measurements again on `62abeb8`, 2026-12-08 | Without the entry 164 passed in 43.4 s; with it, tests unchanged, 154 passed, 3 failed, 7 errors in 46.3 s: the same ten tests |
+| The patch `handover/northdetect-loader.catalogue.patch`, made anew against `62abeb8` | 104 lines: one insertion at the end of the `tools` list, no line removed, so no line of the maintainer's work is touched. Applies to a pristine copy of `62abeb8` |
+| The patch for the tests, `handover/northdetect-loader.toolkit-tests.patch`, which changes three test files (21 lines added, 9 replaced) | In the isolated copy of `62abeb8`, with the entry and these changes, the five test files give **164 passed** in 62.3 s. Both patches applied to a pristine copy: 164 passed in 54.1 s, and the catalogue file and the three test files equal the checked copy |
+| Both patches against the Toolkit's working folder, 2026-12-08 | `git apply --check` passes for both. The maintainer session has 19 files changed there and not committed; neither patch touches any of them |
+| Nine wrong states, each made by hand in the copy: the entry set to unverified, a complement invented, the verification date changed, the source moved to another host, macOS added as a platform, the licence kind changed, a phase outside the vocabulary, no phase at all, and another entry removed from the catalogue | **Every one still fails its test.** No assertion was removed and no rule weakened |
+
+The ten tests that do not pass belong to the Toolkit. They were written for a catalogue with four entries, verified on 2026-12-06.
+
+| Test | Why it does not pass |
+| --- | --- |
+| `tests/test_external_catalog.py::test_the_shipped_catalogue_is_valid_and_publishes_nothing_unverified` | Compares the published entries with the list of the four |
+| `tests/test_ext002b.py::test_the_catalogue_filters_for_platform_cost_licence_and_level` | Expects every entry to be cross-platform and to run on macOS, and proprietary to mean Burp Suite only |
+| `tests/test_external_web_security.py::test_the_real_catalogue_opens_the_library_with_cards_search_and_details` | Compares the shown cards with the list of the four |
+| Seven tests in `tests/test_external_web_security.py` that share one setup | The setup demands a catalogue without errors and uses the fixed date 2026-12-06. The entry's verification date, 2026-12-08, is later, so the validator refuses it there |
+
+When only the date is corrected in the copy, three of the seven pass as they are: `test_every_claim_is_covered_by_a_source_naming_it`, `test_unknown_things_are_not_filled_in` and `test_details_keep_maker_facts_apart_from_the_own_assessment`. The other four fail on a fixed list of the four: `test_the_four_programs_are_valid_verified_and_complete` (the entries are exactly the four, each verified on the fixed date), `test_every_source_is_an_official_https_page_without_a_query` (no official host is listed for the loader), `test_the_advisor_metadata_points_only_at_existing_things` (every entry must have a complementing program; the loader has none) and `test_search_and_details_use_the_advisor_metadata` (one category is expected to hold every entry).
+
+No test of the Toolkit was changed, and no rule of its validator. What the maintainer has to change, test by test, and what must stay as it is, is written in `handover/toolkit-maintainer-instruction.md`; the changes to the three test files are ready as a second patch. The entry is not activated.
+
+## 9. Not verified
+
+| Point | Why |
+| --- | --- |
+| The 26 automated tests on Windows | Not run: no Windows machine |
+| The workflow for GitHub Actions | Prepared, never run. It is not on GitHub until it is committed and pushed, and the owner approves the first run |
+| The interface test: title, menus, shortcuts, status bar, icon, layout, end | Not run: it needs Windows |
+| DPI scaling at 125 or 150 percent | Not run |
+| The look of the windows: theme, icon, sharpness | Not seen |
+| Defender's reaction to the reference programs | Not run |
+| Running `Anteckningar.exe`, `Textredigerare.exe` and `Kalkylark.exe` of the original school project on Windows | Never run |
+| Running the three programs of version 0.1.0 on Windows | Never run either. Only the step-1 console loader was run on Windows, on 2026-12-06, and it opened Calculator |
+| Defender's detection name for the three programs | Never scanned. The same name is expected, because the payload is the same |
+| The patched demo payload at run time | Verified by computing hashes only |
+| Behaviour-based detection, EDR, other antivirus engines | Not available in the lab |
+| Building on Windows and macOS | Not run there |
+| Other versions of Python, GCC or windres | Only the versions in the environment table were used |
+| The address `https://github.com/jennie-cyber/northdetect-loader` | The repository is not renamed yet |
+| The Toolkit's tests in its working folder | The entry is not applied there |
