@@ -182,7 +182,7 @@ One block gives the command line its look: the banner with the compass rose, the
 - `report_failure(error, language)` (line 497): prints a `BuildError`: the first line after `[FAIL ]`, the other lines after it, all on standard error.
 - `report_built(path, language)` (line 505): prints `[ OK  ] Built <path>`, then `File`, `Size` and `SHA-256` on a line each (Swedish `Fil`, `Storlek`). The hash is computed from the whole built file.
 
-**Security note.** Colour codes are written only to a terminal. Redirected output, the tests and CI therefore never contain them, and a log stays plain text. `NO_COLOR` and `TERM=dumb` switch them off. The Windows path (`SetConsoleMode` through `ctypes`) is not verified: nothing of this has run on Windows.
+**Security note.** Colour codes are written only to a terminal. Redirected output, the tests and CI therefore never contain them, and a log stays plain text. `NO_COLOR` and `TERM=dumb` switch them off. The Windows path (`SetConsoleMode` through `ctypes`) is not verified: the tests that ran on the GitHub Windows runner do not start the builder with a terminal that shows colours.
 
 ### `main(argv)` (line 515)
 
@@ -411,11 +411,15 @@ In order it:
 1. refuses the program if the demo payload's first 16 bytes are anywhere in the file. So the test can never start a real loader;
 2. starts the program and waits up to ten seconds for a window of class `DecoyLoaderWindow`;
 3. reads the window from outside with Win32 calls: title, menu labels, the content control, the status bar, the class icon, the window width at the screen's DPI and the position of the controls;
-4. sends menu commands and keyboard input, and reads back what changed: text length, selection, status bar text, clipboard, visibility;
+4. sends menu commands and keyboard input, and reads back what changed: text length, status bar text, clipboard, visibility;
 5. opens **Om** by sending its menu command as a window message (`PostMessageW`), reads the dialog and closes it;
 6. closes the window and checks that the program ends with exit code 0.
 
 Texts that lie in the other process are read through a buffer that the test allocates in that process (`VirtualAllocEx`, `ReadProcessMemory`), because a pointer from one process means nothing in another.
+
+`put_text()` (line 243) puts the notepad's text into the control. First with `SetWindowText`; if the control keeps 0 characters of it, one `WM_CHAR` per character, as a keyboard gives a focused control. It prints what happened: an `INFO` line with the result of `SetWindowText` and the number of characters after each way (line 257). The reason: on Windows Server 2025, `SetWindowText` from the test process returned OK but left 0 characters in the notepad's rich edit control.
+
+The selection of the notepad is read through the status bar, which shows where the selection starts (lines 462 to 466). `EM_GETSEL`, sent from the test process, returned 0 and 0 on Windows Server 2025. So **Markera allt** is checked by the status bar text `Rad 1, Kolumn 1`.
 
 Every check prints one line: `PASS <name>`, `FAIL <name>: <what differed>`, or `SKIP <name>` for a check that the session cannot do. The exit code is the number of failed checks. The list of checks is in [test-matrix.md](test-matrix.md#what-the-interface-test-checks).
 
@@ -423,7 +427,7 @@ Three checks can be impossible for a session, not for the program: Ctrl+A and Ct
 
 ## Part 5: `tests/test_build_loader.py`
 
-29 tests, run with `python3 -m pytest -q` in the project folder. On Linux on 2026-12-15: 27 passed, 2 skipped. On Windows `29 passed` is expected, not run.
+29 tests, run with `python3 -m pytest -q` in the project folder. On Linux on 2026-12-15: 27 passed, 2 skipped. On a GitHub Windows runner (Windows Server 2025) on 2026-12-15: 21 of the 29 passed, the eight with the marker `payload` were not run. The two interface tests, which are skipped on Linux, passed there. On a Windows machine `29 passed` is expected, not run.
 
 The tests belong together in six groups:
 
@@ -492,4 +496,4 @@ These are known and documented, and not changed, because the owner asked for a c
 7. The scale factor is read once, when the program starts. A window moved to a screen with another scale keeps its first size.
 8. The window class name `DecoyLoaderWindow` and the version information's block language (US English) are small marks that an investigator can find.
 9. The builder's window, its dialogs and the error messages are in Swedish, and so are the built windows. The command line is English by default and Swedish with `--lang sv`.
-10. Version 0.2.0 and the interface test have not been run on Windows. Both compile without warnings. On Windows the tests should give `29 passed`; that is an expectation, not a result. The first run has to be made in the lab, or by the prepared workflow on GitHub once the owner approves it. Without an interactive desktop the session of the workflow may skip the two keyboard checks.
+10. The demonstration programs and the payload tests have not been run on Windows. What passed on a GitHub Windows runner on 2026-12-15 is the reference programs, the interface test and 21 tests. The look on a real screen and other DPI scales than 96 are not seen.

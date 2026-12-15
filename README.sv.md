@@ -63,22 +63,22 @@ Projektet har flera delar som är lätta att blanda ihop:
 | **Windows-programmen** (`Anteckningar.exe`, `Kalkylark.exe`) | Det byggaren skapar: 64-bitars Windows-program | Bara på Windows |
 | **Referensprogram** (`--reference`) | Samma två fönster, byggda utan last: ingen shellcode och ingen lasttråd. De används i exemplen och för att testa gränssnittet | Byggs var som helst, körs på Windows |
 | **Gränssnittstestet** (`ui_probe.exe`) | Ett litet program som startar ett referensprogram och kontrollerar dess fönster: titel, menyer, snabbtangenter, statusrad, ikon, layout och skala | På Windows, tillsammans med referensprogrammen |
-| **Windows-arbetsflödet** (`.github/workflows/windows-reference.yml`) | Ett arbetsflöde för GitHub Actions: på en Windows-runner kör det testerna utan last, referenspaketet med sina kontrollsummor och gränssnittstestet | På en Windows-runner hos GitHub. Förberett, **ej kört**. Det startar bara för hand |
+| **Windows-arbetsflödet** (`.github/workflows/windows-reference.yml`) | Ett arbetsflöde för GitHub Actions: på en Windows-runner kör det testerna utan last, referenspaketet med sina kontrollsummor och gränssnittstestet | På en Windows-runner hos GitHub. **Kördes 2026-12-15: alla steg godkända.** Det startar bara för hand |
 
 Vad som stöds, och vad som är verifierat:
 
 | Del | Linux | Windows | macOS |
 | --- | --- | --- | --- |
-| Byggaren, kommandorad | Testat och stöds | Förväntas fungera, inte testat | Okänt |
+| Byggaren, kommandorad | Testat och stöds | Kommandoraden: testad på en Windows-runner hos GitHub (Windows Server 2025). Fönstret: förväntas fungera, inte testat | Okänt |
 | Byggarens fönster | Testat på Linux, på virtuell display | Förväntas fungera, inte testat | Okänt |
-| Bannern, färgerna och hjälpmenyn på kommandoraden | Testat: texten, bredderna 40, 60 och 80, färgkoderna i en pseudoterminal | **Ej verifierat.** Färgerna i Windows Terminal, PowerShell och cmd har inte setts | Ej kört |
-| Automatiserade tester (`pytest`) | 27 godkända, 2 hoppade över. De två är gränssnittstesten: de kräver Windows | Ej kört. Alla 29 är skrivna för att köras där | Ej kört |
-| Bygga releasepaketen | Testat och stöds | Inte testat | Ej kört |
-| Windows-programmen och referensprogrammen | Kan inte köras: det är Windows-program | **Ej verifierat.** Inget av dem har körts på Windows ännu | Kan inte köras |
-| Gränssnittstestet | Inte aktuellt | **Ej kört** | Inte aktuellt |
-| Windows-tester på en Windows-runner hos GitHub | Inte aktuellt | **Ej kört.** Arbetsflödet är förberett och startar bara för hand | Inte aktuellt |
+| Bannern, färgerna och hjälpmenyn på kommandoraden | Testat: texten, bredderna 40, 60 och 80, färgkoderna i en pseudoterminal | Texten och färgläget: testat på en Windows-runner hos GitHub. **Färgerna i sig är inte verifierade:** Windows Terminal, PowerShell och cmd har inte setts | Ej kört |
+| Automatiserade tester (`pytest`) | 27 godkända, 2 hoppade över. De två är gränssnittstesten: de kräver Windows | 21 godkända på en Windows-runner hos GitHub, de två gränssnittstesten bland dem. De 8 testerna med last kördes inte | Ej kört |
+| Bygga releasepaketen | Testat och stöds | Referenspaketet: testat på en Windows-runner hos GitHub. Det vanliga paketet: inte testat | Ej kört |
+| Windows-programmen och referensprogrammen | Kan inte köras: det är Windows-program | Referensprogrammen kördes på en Windows-runner hos GitHub (Windows Server 2025): fönster, menyer, statusrad, ikon, layout och Om-rutan. **Demonstrationsprogrammen med lasten har aldrig körts på Windows** | Kan inte köras |
+| Gränssnittstestet | Inte aktuellt | **Godkänt** på en Windows-runner hos GitHub: 24 och 21 kontroller, 0 misslyckade, vid 96 DPI | Inte aktuellt |
+| Windows-tester på en Windows-runner hos GitHub | Inte aktuellt | **Kördes 2026-12-15:** 21 tester godkända, referenspaketets kontrollsummor stämde, gränssnittstestet godkänt för båda referensprogrammen. Arbetsflödet startar bara för hand | Inte aktuellt |
 
-Verifierad kompatibilitet är exakt vad tabellerna säger: Linux (Kali) med Python 3.14.10, MinGW-w64 GCC 16 och GNU windres 2.47, och ingenting på Windows ännu. Beroenden och versioner finns under [systemkrav](#systemkrav), gränserna under [begränsningar](#begränsningar), och varje enskild kontroll med sitt resultat i [docs/test-matrix.md](docs/test-matrix.md).
+Verifierad kompatibilitet är exakt vad tabellerna säger: Linux (Kali) med Python 3.14.10, MinGW-w64 GCC 16 och GNU windres 2.47, och en Windows-runner hos GitHub (Windows Server 2025) med Python 3.14.10, MinGW-w64 GCC 15.2.0 och GNU windres 2.46.0, för allt utom de åtta testerna med last och demonstrationsprogrammen. Beroenden och versioner finns under [systemkrav](#systemkrav), gränserna under [begränsningar](#begränsningar), och varje enskild kontroll med sitt resultat i [docs/test-matrix.md](docs/test-matrix.md).
 
 ### Referensprogram utan last
 
@@ -225,11 +225,11 @@ Byggda filer (`*.exe`) och `dist/` följer inte med i versionshanteringen. Färd
 | System | Uppgift | Status | Behövs |
 | --- | --- | --- | --- |
 | Linux (Debian, Ubuntu, Kali) | Bygga | Testat och stöds | `python3`, `gcc-mingw-w64-x86-64` och `python3-tk` för fönstret |
-| Windows | Köra ett byggt program | Förväntas fungera, inte verifierat | Inget. 64-bitars Windows 10 eller senare |
-| Windows | Bygga och köra de automatiserade testerna | Förväntas fungera, inte testat | Python 3.11 eller senare med Tk, och MinGW-w64, till exempel w64devkit eller MSYS2 |
+| Windows | Köra ett byggt program | Referensprogrammen kördes på Windows Server 2025. Demonstrationsprogrammen: förväntas fungera, inte verifierat | Inget. 64-bitars Windows 10 eller senare |
+| Windows | Bygga och köra de automatiserade testerna | Testat på en Windows-runner hos GitHub: 21 av de 29 testerna. Inte testat på ett Windows 10- eller 11-skrivbord | Python 3.11 eller senare med Tk, och MinGW-w64, till exempel w64devkit eller MSYS2 |
 | macOS | Bygga | Okänt | MinGW-w64 måste installeras separat |
 
-Verifierat på Linux med Python 3.14.10, MinGW-w64 GCC 16 och GNU windres 2.47. Att bygga på Windows och macOS är otestat. Inget av de två programmen har körts på Windows ännu. Den enkla konsolloadern med samma last körde däremot på Windows.
+Verifierat på Linux med Python 3.14.10, MinGW-w64 GCC 16 och GNU windres 2.47. Att bygga är testat på en Windows-runner hos GitHub (Windows Server 2025) med de 21 testerna som inte behöver last; på ett Windows-skrivbord och på macOS är det otestat. Referensprogrammen, som har samma fönster som demonstrationsprogrammen, kördes där. Inget demonstrationsprogram med lasten har körts på Windows ännu. Den enkla konsolloadern med samma last körde däremot på Windows.
 
 ## Installation
 
@@ -582,22 +582,22 @@ python3 -m pytest -q
 
 | Kontroll | Linux (2026-12-15) | Windows |
 | --- | --- | --- |
-| Automatiserade tester | 27 godkända, 2 hoppade över | Ej kört |
-| Tester utan last på en Windows-runner hos GitHub (arbetsflödet "Windows reference tests") | Inte aktuellt | **Ej kört.** Arbetsflödet är förberett och startar bara för hand |
+| Automatiserade tester | 27 godkända, 2 hoppade över | 21 godkända på en Windows-runner hos GitHub; de 8 testerna med last ej körda |
+| Tester utan last på en Windows-runner hos GitHub (arbetsflödet "Windows reference tests") | Inte aktuellt | **21 godkända, 8 avmarkerade** 2026-12-15. Arbetsflödet startar bara för hand |
 | De två programmen byggs för båda skalen och är fönsterprogram (GUI-subsystem) med demolast, sin versionsinformation, sin standardikon och manifestet | Godkänt | Ej kört |
 | Ett program byggt utan `--payload` innehåller demolasten, 296 bytes plus avslutande nolla, exakt en gång | Godkänt | Ej kört |
 | En egen last bäddas in byte för byte | Godkänt | Ej kört |
-| Manifestet namnger programmet och slår på Windows tema | Godkänt | Ej kört |
-| Referensprogrammen innehåller ingen shellcode och ingen minnes- eller trådfunktion från loadern | Godkänt | Ej kört |
+| Manifestet namnger programmet och slår på Windows tema | Godkänt | Godkänt på en Windows-runner hos GitHub |
+| Referensprogrammen innehåller ingen shellcode och ingen minnes- eller trådfunktion från loadern | Godkänt | Godkänt på en Windows-runner hos GitHub |
 | En egen ikon bäddas in som resurs | Godkänt | Ej kört |
-| Ogiltig indata (okänt skal, felaktiga eller reserverade filnamn, en saknad last- eller ikonfil, en tom last, referens kombinerad med last) avvisas med tydligt meddelande | Godkänt | Ej kört |
-| Båda release-ZIP:erna innehåller sina program och `Readme.txt`, och varje värde i `SHA256SUMS` stämmer | Godkänt | Ej kört |
+| Ogiltig indata (okänt skal, felaktiga eller reserverade filnamn, en saknad last- eller ikonfil, en tom last, referens kombinerad med last) avvisas med tydligt meddelande | Godkänt | Godkänt på en Windows-runner hos GitHub |
+| Båda release-ZIP:erna innehåller sina program och `Readme.txt`, och varje värde i `SHA256SUMS` stämmer | Godkänt | Referenspaketet: godkänt på en Windows-runner hos GitHub. Det vanliga paketet: ej kört |
 | Kompilatorvarningar för varje skal och för gränssnittstestet (`-Wall -Wextra`) | Inga | Ej kört |
-| Bygge från en ren, uppackad kopia av projektet | Godkänt | Ej kört |
+| Bygge från en ren, uppackad kopia av projektet | Godkänt | Godkänt: runerns utcheckning av källkoden |
 | Byggarens fönster öppnas med alla sina fält | Godkänt, på virtuell display | Ej kört |
-| Banner, färger och hjälpmeny: den godkända bilden, en rad i en smal terminal, färgkoder bara i en terminal, båda hjälpmenyerna | Godkänt | Samma källkod |
+| Banner, färger och hjälpmeny: den godkända bilden, en rad i en smal terminal, färgkoder bara i en terminal, båda hjälpmenyerna | Godkänt | Godkänt på en Windows-runner hos GitHub; färgerna i sig ej sedda |
 | Maskinkoden oförändrad av förenklingen i version 0.2.0: varje sektion i de fyra programmen lika med ett bygge av det ursprungliga skolprojektets källkod | Godkänt | Samma källkod |
-| Gränssnittet i referensprogrammen: titel, menyer, snabbtangenter, statusrad, ikon, layout, skala (`ui_probe.exe`) | Hoppat över: Windows-program | **Ej kört** |
+| Gränssnittet i referensprogrammen: titel, menyer, snabbtangenter, statusrad, ikon, layout, skala (`ui_probe.exe`) | Hoppat över: Windows-program | **Godkänt** på en Windows-runner hos GitHub: 24 och 21 kontroller, 0 misslyckade, vid 96 DPI |
 | Körning av demonstrationsprogrammen | Inte möjligt | Ej kört |
 | Last och lasttråd jämförda med version 0.1.0 | Oförändrade | Samma källkod |
 
@@ -694,8 +694,8 @@ Projektets egna tester räknar om varje värde i båda paketen och jämför med 
 ## Begränsningar
 
 - Antivirus känner igen demolasten. Verktyget visar hur en loader ser ut för en användare; det är inte gjort för att undvika upptäckt.
-- Inget av de två programmen har körts på Windows, och gränssnittstestet har aldrig körts. Utseendet, menykommandona, snabbtangenterna, statusraden och DPI-skalningen är obekräftade vid körning.
-- Arbetsflödet för GitHub Actions har aldrig körts. Det kan heller inte kontrollera allt: en session utan interaktivt skrivbord hoppar över tangentbordskontrollerna i gränssnittstestet, och displayskalan och utseendet på fönstren kräver en person vid en Windows-maskin.
+- Inget demonstrationsprogram med lasten har körts på Windows, så Kalkylatorn har inte setts på Windows i version 0.2.0. Referensprogrammen, som har samma fönster, godkändes i gränssnittstestet på en Windows-runner hos GitHub (Windows Server 2025, 96 DPI): fönstret, menykommandona, snabbtangenterna, statusraden, ikonen och layouten fungerar där. Utseendet på en riktig skärm och andra displayskalor har inte setts.
+- Arbetsflödet för GitHub Actions kördes tre gånger 2026-12-15; den tredje körningen godkände alla steg. Det startar bara för hand och kan inte kontrollera allt: en session utan interaktivt skrivbord hoppar över tangentbordskontrollerna i gränssnittstestet, och displayskalan och utseendet på fönstren kräver en person vid en Windows-maskin.
 - Byggarens fönster, dess dialogrutor och felmeddelanden är på svenska, och likaså de byggda fönstren (menynamn, titlar, kolumnrubriker, exempelrader). Kommandoraden är engelsk som standard och svensk med `--lang sv`.
 - Bannerns färger är kontrollerade i en terminal bara på Linux. Windows Terminal, PowerShell och cmd har inte setts.
 - Kalkylarket visar en tabell med exempelrader. Det räknar inte.

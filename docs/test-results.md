@@ -16,7 +16,7 @@ Every result below comes from the command named next to it, run on the day that 
 
 ## 0. Version 0.2.0, 2026-12-15
 
-Version 0.2.0 is the distribution version: the builder takes the demo payload or a payload file of one's own, and the text editor is gone. What changed is in `CHANGELOG.md`. Nothing of 0.2.0 has been run on Windows.
+Version 0.2.0 is the distribution version: the builder takes the demo payload or a payload file of one's own, and the text editor is gone. What changed is in `CHANGELOG.md`. What has run on Windows is in section 0.9: 21 of the 29 tests, the reference programs and the interface test, on a GitHub Windows runner. The demonstration programs have not been run on Windows.
 
 ### 0.1 Environment
 
@@ -29,13 +29,13 @@ Version 0.2.0 is the distribution version: the builder takes the demo payload or
 | Compiler | `x86_64-w64-mingw32-gcc` 16-win32 (GCC) |
 | Resource compiler | GNU windres 2.47 |
 | Project version | 0.2.0 (`python3 build_loader.py --version` prints `build_loader.py 0.2.0`) |
-| Windows | Not used. No Windows machine was reached for version 0.2.0 |
+| Windows | No Windows machine was reached for version 0.2.0. The tests that need Windows ran on a GitHub runner: `windows-2025`, Microsoft Windows Server 2025, image 20261207.648, Python 3.14.10, `gcc.exe` 15.2.0 (MinGW-Builds), GNU windres 2.46.0.20260210, nothing installed by the workflow |
 
 ### 0.2 Automated tests on Linux
 
 Command, run in the project folder: `python3 -m pytest -q`
 
-Result: **27 passed, 2 skipped, 0 failed, 0 warnings** in 7.86 s. The two skipped tests are the interface tests: they start Windows programs and run only on Windows.
+Result: **27 passed, 2 skipped, 0 failed, 0 warnings** in 7.86 s. The two skipped tests are the interface tests: they start Windows programs and run only on Windows. They passed on the GitHub Windows runner (section 0.9).
 
 `python3 -m pytest -q -m "not payload" --strict-markers` selects the tests that build nothing with a payload: **19 passed, 2 skipped, 8 deselected** in 3.20 s. The marker `payload` sits on exactly the eight tests that build a program with a payload. It is registered in `tests/conftest.py`; the same selection passes with `--strict-markers`. `pytest.ini` makes a start without arguments look in the folder `tests` only. The GitHub workflow runs this selection.
 
@@ -65,7 +65,7 @@ Result: **27 passed, 2 skipped, 0 failed, 0 warnings** in 7.86 s. The two skippe
 | `test_colour_only_in_a_terminal_that_allows_it` | With a terminal: 16 colours, true colour with `COLORTERM=truecolor`, none with `NO_COLOR` or `TERM=dumb`; the colour codes add no character to the banner | Passed |
 | `test_version_has_no_banner_and_the_help_menu_has_it` | `--version` prints one line and ends with 0; both help menus start with the usage line, contain the banner, have no colour code and end with 0; `--lang de` ends with 2 | Passed |
 
-The test `test_custom_payload_is_refused` of the morning is removed because it checked the opposite. Expected on Windows, not run: `29 passed`.
+The test `test_custom_payload_is_refused` of the morning is removed because it checked the opposite. Expected on a Windows machine, not run: `29 passed`. On the GitHub Windows runner `21 passed, 8 deselected` was measured (section 0.9).
 
 ### 0.3 Build from a clean unpacked copy
 
@@ -73,8 +73,8 @@ Purpose: show that the project works from the files alone, as a download from Gi
 
 | Step | Result |
 | --- | --- |
-| `python3 -m pytest -q` | 27 passed, 2 skipped in 8.29 s. Measured after the visual identity was added |
-| `python3 -m pytest -q -m "not payload" --strict-markers` | 19 passed, 2 skipped, 8 deselected in 3.48 s |
+| `python3 -m pytest -q` | 27 passed, 2 skipped in 8.01 s. Measured on the committed source |
+| `python3 -m pytest -q -m "not payload" --strict-markers` | 19 passed, 2 skipped, 8 deselected in 3.33 s |
 | `python3 make_release.py` | The banner, two `[INFO ]` lines, then `[ OK  ] Built dist/northdetect-loader-0.2.0-win64.zip` with size and SHA-256 |
 | `python3 make_release.py --reference` | The banner, two `[INFO ]` lines, then `[ OK  ] Built dist/northdetect-loader-0.2.0-reference-win64.zip` with size and SHA-256 |
 | Unpack the normal ZIP, then `sha256sum -c SHA256SUMS` | 2 times `OK` |
@@ -101,24 +101,24 @@ Built on 2026-12-15 from the clean copy of section 0.3. Not published.
 
 #### Normal package
 
-`northdetect-loader-0.2.0-win64.zip`: 59 800 bytes, SHA-256 `7478481368b05de171e93ee30bff0d3a8bf036a558caceff571d54a1f37a1f14`.
+`northdetect-loader-0.2.0-win64.zip`: 59 802 bytes, SHA-256 `04b36547c61dc3c341194ee8f4edd8cfcebb9a03ec445c8228b165f1830ec0d7`.
 
 | File | Size (bytes) | SHA-256 |
 | --- | --- | --- |
-| `Anteckningar.exe` | 69 120 | `490d6896e1a0cc7c8d99fdf18adfe175b5c6606c3a85a093a9e66f0f8f4e799c` |
-| `Kalkylark.exe` | 72 192 | `674096be28d3ddd0020f47fea36b1eda5ec51319f892ac2e8d434277b7c8322c` |
+| `Anteckningar.exe` | 69 120 | `f593c4aab84fead27ef5c890118652d0a5d4ba0f5fd350b33d2a195011bc0ac3` |
+| `Kalkylark.exe` | 72 192 | `6419cdc0ae8b6dc97b924a3cab85c3cec2c17490e869c26421436e12f1f22792` |
 | `Readme.txt` | 741 | Text file, not a program, so it is not in `SHA256SUMS` |
 | `SHA256SUMS` | 163 | Holds the two values above |
 
 #### Reference package
 
-`northdetect-loader-0.2.0-reference-win64.zip`: 86 439 bytes, SHA-256 `5c463bebe93d4155592f5b5cb48e60ac402d44f5d70a308f6c5a4979cd0e233a`.
+`northdetect-loader-0.2.0-reference-win64.zip`: 86 533 bytes, SHA-256 `a026907d4bb89eed6af38c16dfef16c0cb719c8e11df35a29965ed424db1121e`.
 
 | File | Size (bytes) | SHA-256 |
 | --- | --- | --- |
-| `Anteckningar-reference.exe` | 68 096 | `5d9f129ab9a738e6fd4116ff6b001186cead74b27324ee9daed1e2707b51eb40` |
-| `Kalkylark-reference.exe` | 71 168 | `928183e958f9b12c9f575831a585206f7afac4788f97fc6ecbd66bee46b3da31` |
-| `ui_probe.exe` | 55 808 | `4dd85a12e9736f9721599fecd41cf23e679f360e76c13f40608b73ca4446a5e2` |
+| `Anteckningar-reference.exe` | 68 096 | `345dfd40136f4638296807c6f1d2f8de061d5c826f5de07da9e4034c6e5b8577` |
+| `Kalkylark-reference.exe` | 71 168 | `2a3ef0c8828c8430adee08f4cc5c5cd192d83982c939c95ce75c0d1ae3d38f04` |
+| `ui_probe.exe` | 56 320 | `4fe2f3092b74b0d714cc25fc7b1b40bfab909a9cb37293517a02a01f02b0836f` |
 | `Readme.txt` | 831 | Text file, not a program, so it is not in `SHA256SUMS` |
 | `SHA256SUMS` | 262 | Holds the three values above |
 
@@ -138,7 +138,7 @@ Commands: `x86_64-w64-mingw32-objdump -h` and `-p` on the built programs; a sear
 | What is not imported | No network library, no file or registry function, no function for writing into another process. All five programs were compared with a list of such libraries and functions: nothing found |
 | Payload position | `Anteckningar.exe` 0x2e20 (`11808`), `Kalkylark.exe` 0x3220 (`12832`). The command text lies 267 bytes later in each |
 | Reference programs | No payload bytes and no command text. `KERNEL32.dll` 14 functions (`Kalkylark-reference.exe` 17): without `VirtualAlloc`, `VirtualFree`, `CreateThread` and `CloseHandle`. The C runtime's `VirtualProtect` and `VirtualQuery` remain in every build |
-| Interface test | Console program, 55 808 bytes, no payload bytes |
+| Interface test | Console program, 56 320 bytes, no payload bytes |
 | `sizeof(payload)` | 297 (296 bytes plus the closing zero), confirmed by a static assertion |
 | Payload length and hash | 296 bytes. The hash is the value in section 6 below, measured on 2026-12-07: the payload did not change |
 | Compiler warnings with `-Wall -Wextra` | None: every skin normal and reference, and the interface test |
@@ -175,17 +175,57 @@ The banner, checked by hand on Linux:
 | `NO_COLOR=1` | No escape code |
 | Terminal width 60 and 40 | `COLUMNS=60`: one line, `NorthDetect Loader v0.2.0 \| isolated lab only`, under the usage line. Width 40: `NorthDetect Loader v0.2.0` |
 
-### 0.9 The workflow file
+### 0.9 Windows: the GitHub runner, 2026-12-15
 
-`.github/workflows/windows-reference.yml` lost the line for the text editor. Checked on 2026-12-15 on Linux: valid YAML (PyYAML); the seven `run` steps have no syntax error (PowerShell 7.6.10); `on: workflow_dispatch`; `permissions: contents: read`; `runs-on: windows-2025`. **It has never run.**
+The workflow "Windows reference tests" (`.github/workflows/windows-reference.yml`) was started by hand on 2026-12-15. The run that counts is [49561934880](https://github.com/jennie-cyber/northdetect-loader/actions/runs/49561934880), on commit `d942b0d838`, 14:22 to 14:23 UTC. **Conclusion: success. Every step green.** The file still states `on: workflow_dispatch`, `permissions: contents: read` and `runs-on: windows-2025`; checked on 2026-12-15 on Linux: valid YAML (PyYAML), and the seven `run` steps have no syntax error (PowerShell 7.6.10).
+
+| Step | Result |
+| --- | --- |
+| Tests without payload (`python -m pytest -q -rA -m "not payload"`) | **21 passed, 8 deselected** in 22.57 s. The two interface tests, which are skipped on Linux, ran here and passed. So 21 of the 29 tests have passed on Windows; the eight tests with the marker `payload` were not run |
+| Reference package with checksums (`python make_release.py --reference`, then `Get-FileHash` against `SHA256SUMS`) | `Anteckningar-reference.exe`, `Kalkylark-reference.exe` and `ui_probe.exe`: 3 times `OK` |
+| Interface test, `ui_probe.exe Anteckningar-reference.exe notes` | **SUMMARY passed=24 failed=0 skipped=0**, DPI 96, interactive desktop: yes |
+| Interface test, `ui_probe.exe Kalkylark-reference.exe sheet` | **SUMMARY passed=21 failed=0 skipped=0**, DPI 96 |
+| Defender, read only (`Get-MpComputerStatus`, `Get-MpThreat`) | `AMRunningMode: Normal`, `RealTimeProtectionEnabled: False`; no threat listed. The workflow changed nothing in Defender: the runner came that way |
+| Save the logs | Artifact `windows-reference-test-logs` with `probe-notes.txt` and `probe-sheet.txt`, 1 134 bytes |
+
+What the interface test confirmed on Windows Server 2025, for both reference programs: the program starts and opens a window; the title; the menu bar; the content control; the status bar with two parts and its text at start; the window icon; the window width at DPI 96; the content fills the width; the status bar at the bottom; **Statusrad** hides and shows the status bar and the menu item loses its check mark; **Om** opens a dialog that says what the program is; closing the window ends the program with code 0.
+
+For the notepad also: text given to the control as a keyboard gives it (`WM_CHAR`) makes the status bar count "3 tecken" and follow the caret ("Rad 1, Kolumn 4"); **Markera allt** selects the text (the status bar shows "Rad 1, Kolumn 1"); **Ny** empties it; Ctrl+A and Ctrl+N work through the real keyboard (`SendInput`) on this interactive desktop.
+
+For the spreadsheet also: the arrow key moves the selection and the status bar shows "Rad 2 av 8"; **Kopiera rad** puts the row on the clipboard; **Ny** selects the first row.
+
+The two earlier runs of the same day:
+
+| Run | Result | Cause |
+| --- | --- | --- |
+| https://github.com/jennie-cyber/northdetect-loader/actions/runs/49558920964 (commit `4bfba14aa6`) | 19 passed, 2 failed | The interface test for the notepad failed 3 checks because the test had put the text into the control with `SetWindowText` from another process: that call returned OK but left 0 characters. The colour test expected 16 colours, which is the rule outside Windows |
+| https://github.com/jennie-cyber/northdetect-loader/actions/runs/49560943941 (commit `4a3ac53d13`) | 19 passed, 2 failed | The text now reached the control as `WM_CHAR`: "3 characters", and the status bar counted it. The two selection checks still failed because `EM_GETSEL`, sent from the test process, returned 0 and 0 |
+| Run 49561934880 (commit `d942b0d838`) | 21 passed | The test reads the selection through the status bar and checks that the status bar follows the caret |
+
+So the two failures were in the test's way of reading the other program, not in the program: `SetWindowText` and `EM_GETSEL` from another process did not work on the notepad's rich edit control on Windows Server 2025. The tests changed (`tests/ui_probe.c`: `put_text`, and the selection read through the status bar; `tests/test_build_loader.py`: true colour on Windows). `src/decoy_loader.c` was not changed.
+
+Verified on a GitHub Windows runner (Windows Server 2025), not on a Windows 10 or 11 desktop:
+
+- Building on Windows with the runner's MinGW-w64 15.2.0: the reference programs, the interface test, both packages (the tests without payload build them).
+- The builder's command line on Windows: the tests `test_command_line_reports_errors_without_traceback` and `test_version_has_no_banner_and_the_help_menu_has_it` passed there, so `--help`, `--lang sv --help`, `--lang de --help` and `--version` work on Windows.
+- The banner tests on Windows: the approved art, the narrow forms, and true colour as the mode of a terminal on Windows (`paint_mode()` returns `truecolor` there). The colours themselves were not looked at in a Windows terminal: no step of the workflow shows the banner.
+- 21 of the 29 automated tests.
+
+Not run on Windows, by anyone:
+
+- The eight tests with the marker `payload`.
+- **The demonstration programs**, `Anteckningar.exe` and `Kalkylark.exe` with the demo payload: they have never been started on Windows. Calculator has therefore not been seen on Windows for version 0.2.0. The simple console loader with the same payload opened Calculator on 2026-12-06.
+- Defender's reaction to the programs of version 0.2.0. The runner's real-time protection was off, and the workflow builds nothing with a payload.
+- DPI scaling other than 96 (100 percent); the look on a real screen (theme, sharpness).
+- The builder's window (Tkinter) on Windows.
 
 ### 0.10 Documentation
 
 | Check | Result |
 | --- | --- |
-| Relative links and their anchors in the 14 Markdown files of the commit | Script, 2026-12-15, after the last change to the documents: 186 links checked, 0 problems. Every code fence is closed, every table row has as many cells as its table's header, and the English and Swedish README have the same shape: 14 second-level and 32 third-level headings, 13 tables with 121 rows and 26 code blocks each |
+| Relative links and their anchors in the 14 Markdown files of the commit | Script, 2026-12-15, after the last change to the documents: 189 links checked, 0 problems. Every code fence is closed, every table row has as many cells as its table's header, and the English and Swedish README have the same shape: 14 second-level and 32 third-level headings, 13 tables with 121 rows and 26 code blocks each |
 | English and Swedish README | The same 14 second-level and 32 third-level headings, 13 tables with 121 rows and 26 code blocks each. The code blocks are the same, except translated comments, the three mermaid diagrams and the help menu, which the English file shows in English and the Swedish file in Swedish (`--lang sv --help`). The English file has the headings of the teacher's list |
-| Line references in the two walkthroughs | Script: 105 table rows in the Swedish walkthrough and 43 references in the English code walkthrough checked against the sources. All match. The C excerpt in the Swedish walkthrough is lines 72 to 94 of `src/decoy_loader.c`, word for word |
+| Line references in the two walkthroughs | Script: 106 table rows in the Swedish walkthrough and 44 references in the English code walkthrough checked against the sources. All match. The C excerpt in the Swedish walkthrough is lines 72 to 94 of `src/decoy_loader.c`, word for word |
 | SHA-256 values in the documents | Every value is the hash of a file that exists: the two packages of version 0.2.0 with their programs, the two local packages of the original school project, `loader.exe` and the 296 bytes of the demo payload |
 | The examples of the README | Each command was run in the clean copy. All ended with code 0 and printed what the README says. The programs it built are the same as those in the packages, except build time and checksum. The help text in both README files is the actual output of `--help` |
 
@@ -193,18 +233,20 @@ The banner, checked by hand on Linux:
 
 | Point | Why |
 | --- | --- |
-| The 29 automated tests on Windows | Not run: no Windows machine |
+| The 29 automated tests on Windows | 21 of the 29 passed on the GitHub Windows runner (section 0.9); eight were not run |
+| The eight tests with the marker `payload` on Windows | Not run |
 | Colours in Windows Terminal, PowerShell and cmd | Not seen: needs Windows |
-| The interface test: title, menus, shortcuts, status bar, icon, layout, end | Not run: it needs Windows |
+| The interface test: title, menus, shortcuts, status bar, icon, layout, end | Passed on the GitHub Windows runner for both reference programs (section 0.9). Not seen on Windows 10 or 11 |
 | DPI scaling at 125 or 150 percent | Not run |
 | The look of the windows: theme, icon, sharpness | Not seen |
-| Defender's reaction to the reference programs and to the programs of 0.2.0 | Not run |
+| Defender's reaction to the reference programs and to the programs of 0.2.0 | Not run. On the runner Defender was read only, with real-time protection off: that says nothing about a detection |
 | Running `Anteckningar.exe` and `Kalkylark.exe` of version 0.2.0 on Windows | Never run |
 | The patched demo payload at run time | Verified by computing hashes only |
 | Behaviour-based detection, EDR, other antivirus engines | Not available in the lab |
-| Building on Windows and macOS | Not run there |
-| The workflow for GitHub Actions | Prepared, never run |
+| Building on macOS | Not run there. Building on Windows passed on the GitHub Windows runner (section 0.9) |
+| The workflow for GitHub Actions | Has run: three runs on 2026-12-15, the third with every step green (section 0.9) |
 | Building through the builder's window | Not tested: the window was only looked at |
+| The builder's window on Windows | Not run |
 
 The sections from here on are the results of the original school project, measured on 2026-12-07 and 2026-12-08: three programs, with the option to build with a custom payload. They are kept unchanged as the record of that state.
 

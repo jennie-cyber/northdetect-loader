@@ -16,8 +16,8 @@
 # 2026-12-07. Update them together, to the commit of a tag and not to the tag
 # alone.
 #
-# The workflow starts only by hand (workflow_dispatch). It has not run yet:
-# the project owner approves the first run.
+# The workflow starts only by hand (workflow_dispatch). It first ran on 2026-12-15,
+# after the project owner's approval; the third run passed every step.
 name: Windows reference tests
 
 on:

@@ -53,7 +53,7 @@ wget https://github.com/jennie-cyber/northdetect-loader/releases/download/v0.2.0
 git clone https://github.com/jennie-cyber/northdetect-loader.git   # the builder and its source, to build on Linux
 ```
 
-While the repository is private, use the GitHub CLI instead: `gh release download v0.2.0 -R jennie-cyber/northdetect-loader` and `gh repo clone jennie-cyber/northdetect-loader`.
+The repository is public, so the links work without an account. The GitHub CLI works too: `gh release download v0.2.0 -R jennie-cyber/northdetect-loader`.
 
 ## What is new since 0.1.0
 
@@ -69,10 +69,10 @@ Isolated lab environment only, or systems you have written permission to test. T
 
 ## Verification status
 
-Building and the automated tests are verified on Linux: 27 passed, 2 skipped. The two programs are byte for byte the same as before the builder was simplified. On Windows, neither the programs nor the interface test has been run yet. The results are in `docs/test-matrix.md` and `docs/test-results.md`.
+Building and the automated tests are verified on Linux: 27 passed, 2 skipped. On a GitHub Windows runner (Windows Server 2025), 21 of the 29 tests passed, the reference package's checksums matched, and the interface test passed for both reference programs: 24 and 21 checks. The demonstration programs with the payload have not been run on Windows. The results are in `docs/test-matrix.md` and `docs/test-results.md`.
 ````
 
-Copy the text into a file first: the command names that file.
+The text above was published with the release on 2026-12-15 and updated the same day with the results of the GitHub Windows runner (`gh release edit v0.2.0 --notes-file <file>`).
 
 After approval:
 

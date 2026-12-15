@@ -6,7 +6,7 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) and 
 
 ## [0.2.0] - 2026-12-15
 
-The distribution version. A new look for the two programs, reference programs without payload and an interface test. The builder takes the demo payload or a payload file of one's own, as in 0.1.0, and there are two programs instead of three. The payload, the payload thread and the five memory steps are unchanged. Not published yet, and not run on Windows.
+The distribution version. A new look for the two programs, reference programs without payload and an interface test. The builder takes the demo payload or a payload file of one's own, as in 0.1.0, and there are two programs instead of three. The payload, the payload thread and the five memory steps are unchanged. Published on 2026-12-15; what has run on Windows is in `docs/test-results.md`, section 0.9.
 
 The work on this version was started on 2026-12-07 and finished on 2026-12-15. During that time the text editor was removed. The option to build with a payload of one's own stayed. The version was published on 2026-12-15 as release `v0.2.0` in the repository `northdetect-loader`, which was renamed from `decoy-loader-lab` and made public the same day.
 
@@ -27,6 +27,7 @@ The work on this version was started on 2026-12-07 and finished on 2026-12-15. D
 - `make_release.py` takes an argument, `--reference`.
 - The texts of the command line are English by default and Swedish with `--lang sv`. The builder's window, its dialogs and the error messages are still Swedish.
 - `README.md` follows the teacher's list of sections: Project Overview, Architecture, Project Structure, System Requirements, Installation, How the Loader Demonstration Works, Command-Line Interface, Python argparse, Verified Benign Usage Examples, Testing, Security Considerations, Limitations and Licensing. It has a table of every argument and flag, and the actual help text of `--help`. `README.sv.md` is its Swedish mirror.
+- The repository was published on 2026-12-15: `northdetect-loader`, public, with release `v0.2.0`.
 
 ### Added
 
@@ -42,7 +43,8 @@ The work on this version was started on 2026-12-07 and finished on 2026-12-15. D
 - Tests for the manifest and for the default icon.
 - A test that each program built without `--payload` holds the 296 bytes of `src/payload_demo.h` plus the closing zero exactly once.
 - `docs/test-matrix.md`, with every check for Linux and Windows, and `docs/release-notes.md`, with the repository description and the release notes in English.
-- A workflow for GitHub Actions, `.github/workflows/windows-reference.yml`. On a Windows runner it runs the tests that build nothing with a payload, builds the reference package and compares its checksums, and runs the interface test against the two reference programs. It starts only by hand, uses no secret, changes nothing in Defender, and is pinned: one runner image, three actions at the commit of their version, and one version of pytest. It has not run.
+- A workflow for GitHub Actions, `.github/workflows/windows-reference.yml`. On a Windows runner it runs the tests that build nothing with a payload, builds the reference package and compares its checksums, and runs the interface test against the two reference programs. It starts only by hand, uses no secret, changes nothing in Defender, and is pinned: one runner image, three actions at the commit of their version, and one version of pytest.
+- The results of the workflow on a GitHub Windows runner (Windows Server 2025) on 2026-12-15: 21 of the 29 tests, the reference package and the interface test for both reference programs passed. The two earlier runs of the same day failed in the interface test's own way of reading the other program: `SetWindowText` and `EM_GETSEL` from another process did not work on the notepad's rich edit control there. The test was corrected in `tests/ui_probe.c` (`put_text`, and the selection read through the status bar); `src/decoy_loader.c` was not changed.
 - The pytest marker `payload` on the eight tests that build a program with a payload, registered in `tests/conftest.py`. `python -m pytest -m "not payload"` runs the other 21.
 - The interface test reports checks that the session cannot do as `SKIP`: Ctrl+A and Ctrl+N through the keyboard without an interactive desktop, and the copy of a row in the spreadsheet without a clipboard. Its last line is `SUMMARY passed=<n> failed=<n> skipped=<n>`.
 - A comparison before the release: the programs of version 0.2.0 and a build of the source of the original school project were compiled with the same compiler and the same options. Every section of the four programs is byte for byte the same.
@@ -55,9 +57,9 @@ The work on this version was started on 2026-12-07 and finished on 2026-12-15. D
 
 - Microsoft Defender detects the demo payload as `Trojan:Win64/Meterpreter.E`. The tool does not try to evade antivirus.
 - The builder does not inspect a payload. With `--payload` it embeds the bytes of any file unchanged, and the program runs them.
-- Version 0.2.0 has not been run on Windows. The look, the menus and the status bar are unconfirmed at run time, and the interface test has never run.
-- The workflow for GitHub Actions has never run. A session without an interactive desktop skips the keyboard checks of the interface test; they then have to be made by hand.
-- Building on Windows and macOS is untested.
+- The demonstration programs and the eight tests with the marker `payload` have not been run on Windows. What passed on the GitHub Windows runner is the reference programs, the interface test and 21 tests, on Windows Server 2025, not on a Windows 10 or 11 desktop.
+- The workflow for GitHub Actions has run: three runs on 2026-12-15. It starts only by hand, and it cannot check the demonstration programs. A session without an interactive desktop skips the keyboard checks of the interface test; they then have to be made by hand.
+- Building on macOS is untested. Building on Windows has passed only on a GitHub Windows runner (Windows Server 2025), with the runner's MinGW-w64 15.2.0.
 - No licence has been chosen.
 
 ## [0.1.0] - 2026-12-06

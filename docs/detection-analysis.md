@@ -22,7 +22,7 @@ What Microsoft Defender found in the lab, what that means, and what is still unk
 | **Confirmed risk** | The programs contain Metasploit shellcode as plain bytes and use the loader technique (private memory made executable, thread started in it) | Source code and the built file |
 | **Confirmed risk** | The builder embeds and the program runs any payload it is given, unchecked | Source code |
 | **Suspected false positive** | None in the technical sense. The detection is right about the content. The name `Meterpreter` is broader than what the demo payload does | Reasoning below |
-| **Not verified** | The same for version 0.2.0: its programs were never scanned or run on Windows. Which file of 0.1.0 gave which of the two names is not recorded. Reaction at run time without an exclusion; behaviour-based detection; other antivirus engines | Not tested |
+| **Not verified** | The same for version 0.2.0: its demonstration programs were never scanned or run on Windows. On 2026-12-15 the workflow read Defender on a GitHub Windows runner with real-time protection off, which says nothing about a detection. Which file of 0.1.0 gave which of the two names is not recorded. Reaction at run time without an exclusion; behaviour-based detection; other antivirus engines | Not tested |
 
 ## What was observed
 
@@ -125,6 +125,7 @@ Done on 2026-12-15 on Linux, on the programs of the two packages of 0.2.0, witho
 | What happens when a program runs without a Defender exclusion | The only run was from an excluded folder | Remove the exclusion, start the program, read `Get-MpThreat` |
 | Why the copy to `%TEMP%` was not blocked at write time | Two explanations fit | `Get-MpPreference` lists the exclusions; a read of the file by another program shows if real-time protection reacts then |
 | Which protection reacted at the download, and with which name | Not recorded | Defender's protection history: `Get-MpThreatDetection` |
+| What Defender does with the programs of version 0.2.0 on the GitHub runner | The workflow of 2026-12-15 built nothing with a payload, and the runner's Defender had real-time protection off (`RealTimeProtectionEnabled: False`), so the run says nothing about a detection | Nothing: the runner cannot answer it. A scan on a Windows machine, as in the rows above |
 | Behaviour-based detection and EDR products | None was used | Sysmon or an EDR in the lab, if the course provides one |
 | Other antivirus engines | Not tested | Not planned. Uploading the file to a public multi-engine service would publish it |
 | That the patched demo payload really ends only its thread | By computation only | Start a program and see if the window stays open |

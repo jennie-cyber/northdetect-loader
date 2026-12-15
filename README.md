@@ -63,22 +63,22 @@ The project has several parts that are easy to mix up:
 | **The Windows programs** (`Anteckningar.exe`, `Kalkylark.exe`) | What the builder makes: 64-bit Windows programs | On Windows only |
 | **Reference programs** (`--reference`) | The same two windows, built without payload: no shellcode and no payload thread. They are used in the examples and for testing the interface | Built anywhere, run on Windows |
 | **The interface test** (`ui_probe.exe`) | A small program that starts a reference program and checks its window: title, menus, shortcuts, status bar, icon, layout and scale | On Windows, together with the reference programs |
-| **The Windows workflow** (`.github/workflows/windows-reference.yml`) | A workflow for GitHub Actions: on a Windows runner it runs the tests without payload, the reference package with its checksums, and the interface test | On a Windows runner at GitHub. Prepared, **not run**. It starts only by hand |
+| **The Windows workflow** (`.github/workflows/windows-reference.yml`) | A workflow for GitHub Actions: on a Windows runner it runs the tests without payload, the reference package with its checksums, and the interface test | On a Windows runner at GitHub. **Ran on 2026-12-15: every step passed.** It starts only by hand |
 
 What is supported, and what is verified:
 
 | Part | Linux | Windows | macOS |
 | --- | --- | --- | --- |
-| Builder, command line | Tested and supported | Expected to work, not tested | Unknown |
+| Builder, command line | Tested and supported | The command line: tested on a GitHub Windows runner (Windows Server 2025). The window: expected to work, not tested | Unknown |
 | Builder's window | Tested on Linux, on a virtual display | Expected to work, not tested | Unknown |
-| Banner, colours and help menu of the command line | Tested: the text, the widths 40, 60 and 80, the colour codes in a pseudo-terminal | **Not verified.** The colours in Windows Terminal, PowerShell and cmd have not been seen | Not run |
-| Automated tests (`pytest`) | 27 passed, 2 skipped. The two skipped are the interface tests: they need Windows | Not run. All 29 are written to run there | Not run |
-| Building the release packages | Tested and supported | Not tested | Not run |
-| Windows programs and reference programs | Cannot run: they are Windows programs | **Not verified.** None of them has been run on Windows yet | Cannot run |
-| Interface test | Not applicable | **Not run** | Not applicable |
-| Windows tests on a GitHub Windows runner | Not applicable | **Not run.** The workflow is prepared and starts only by hand | Not applicable |
+| Banner, colours and help menu of the command line | Tested: the text, the widths 40, 60 and 80, the colour codes in a pseudo-terminal | The text and the colour mode: tested on a GitHub Windows runner. **The colours themselves are not verified:** Windows Terminal, PowerShell and cmd have not been seen | Not run |
+| Automated tests (`pytest`) | 27 passed, 2 skipped. The two skipped are the interface tests: they need Windows | 21 passed on a GitHub Windows runner, the two interface tests among them. The 8 tests with payload were not run | Not run |
+| Building the release packages | Tested and supported | The reference package: tested on a GitHub Windows runner. The normal package: not tested | Not run |
+| Windows programs and reference programs | Cannot run: they are Windows programs | The reference programs ran on a GitHub Windows runner (Windows Server 2025): window, menus, status bar, icon, layout and About box. **The demonstration programs with the payload have never been run on Windows** | Cannot run |
+| Interface test | Not applicable | **Passed** on a GitHub Windows runner: 24 and 21 checks, 0 failed, at 96 DPI | Not applicable |
+| Windows tests on a GitHub Windows runner | Not applicable | **Ran on 2026-12-15:** 21 tests passed, the reference package's checksums matched, the interface test passed for both reference programs. The workflow starts only by hand | Not applicable |
 
-Verified compatibility is exactly what these tables say: Linux (Kali) with Python 3.14.10, MinGW-w64 GCC 16 and GNU windres 2.47, and nothing on Windows yet. Dependencies and versions are in [System Requirements](#system-requirements), the limits in [Limitations](#limitations), and every single check with its result in [docs/test-matrix.md](docs/test-matrix.md).
+Verified compatibility is exactly what these tables say: Linux (Kali) with Python 3.14.10, MinGW-w64 GCC 16 and GNU windres 2.47, and a GitHub Windows runner (Windows Server 2025) with Python 3.14.10, MinGW-w64 GCC 15.2.0 and GNU windres 2.46.0, for everything except the eight tests with payload and the demonstration programs. Dependencies and versions are in [System Requirements](#system-requirements), the limits in [Limitations](#limitations), and every single check with its result in [docs/test-matrix.md](docs/test-matrix.md).
 
 ### Reference programs without payload
 
@@ -225,11 +225,11 @@ Built files (`*.exe`) and `dist/` are not kept in version control. Ready-built p
 | System | Task | Status | Needed |
 | --- | --- | --- | --- |
 | Linux (Debian, Ubuntu, Kali) | Build | Tested and supported | `python3`, `gcc-mingw-w64-x86-64`, and `python3-tk` for the window |
-| Windows | Run a built program | Expected to work, not verified | Nothing. 64-bit Windows 10 or later |
-| Windows | Build and run the automated tests | Expected to work, not tested | Python 3.11 or newer with Tk, and MinGW-w64, for example w64devkit or MSYS2 |
+| Windows | Run a built program | The reference programs ran on Windows Server 2025. The demonstration programs: expected to work, not verified | Nothing. 64-bit Windows 10 or later |
+| Windows | Build and run the automated tests | Tested on a GitHub Windows runner: 21 of the 29 tests. Not tested on a Windows 10 or 11 desktop | Python 3.11 or newer with Tk, and MinGW-w64, for example w64devkit or MSYS2 |
 | macOS | Build | Unknown | MinGW-w64 must be installed separately |
 
-Verified on Linux with Python 3.14.10, MinGW-w64 GCC 16 and GNU windres 2.47. Building on Windows and macOS is untested. None of the two programs has been run on Windows yet. The simple console loader with the same payload did run on Windows.
+Verified on Linux with Python 3.14.10, MinGW-w64 GCC 16 and GNU windres 2.47. Building was tested on a GitHub Windows runner (Windows Server 2025) with the 21 tests that need no payload; on a Windows desktop and on macOS it is untested. The reference programs, which have the same windows as the demonstration programs, ran there. Neither demonstration program with the payload has been run on Windows yet. The simple console loader with the same payload did run on Windows.
 
 ## Installation
 
@@ -582,22 +582,22 @@ python3 -m pytest -q
 
 | Check | Linux (2026-12-15) | Windows |
 | --- | --- | --- |
-| Automated tests | 27 passed, 2 skipped | Not run |
-| Tests without payload on a GitHub Windows runner (workflow "Windows reference tests") | Not applicable | **Not run.** The workflow is prepared and starts only by hand |
+| Automated tests | 27 passed, 2 skipped | 21 passed on a GitHub Windows runner; the 8 tests with payload not run |
+| Tests without payload on a GitHub Windows runner (workflow "Windows reference tests") | Not applicable | **21 passed, 8 deselected** on 2026-12-15. The workflow starts only by hand |
 | The two programs build for both skins and are window programs (GUI subsystem) with the demo payload, their version information, their default icon and the manifest | Passed | Not run |
 | A program built without `--payload` holds the demo payload, 296 bytes plus the closing zero, exactly once | Passed | Not run |
 | A custom payload is embedded byte for byte | Passed | Not run |
-| The manifest names the program and turns on the Windows theme | Passed | Not run |
-| Reference programs contain no shellcode and no memory or thread function of the loader | Passed | Not run |
+| The manifest names the program and turns on the Windows theme | Passed | Passed on a GitHub Windows runner |
+| Reference programs contain no shellcode and no memory or thread function of the loader | Passed | Passed on a GitHub Windows runner |
 | A custom icon is embedded as a resource | Passed | Not run |
-| Invalid input (unknown skin, bad or reserved file names, a missing payload or icon file, an empty payload, reference combined with payload) is refused with a clear message | Passed | Not run |
-| Both release ZIPs hold their programs and `Readme.txt`, and every value in `SHA256SUMS` matches | Passed | Not run |
+| Invalid input (unknown skin, bad or reserved file names, a missing payload or icon file, an empty payload, reference combined with payload) is refused with a clear message | Passed | Passed on a GitHub Windows runner |
+| Both release ZIPs hold their programs and `Readme.txt`, and every value in `SHA256SUMS` matches | Passed | The reference package: passed on a GitHub Windows runner. The normal package: not run |
 | Compiler warnings for every skin and for the interface test (`-Wall -Wextra`) | None | Not run |
-| Build from a clean, unpacked copy of the project | Passed | Not run |
+| Build from a clean, unpacked copy of the project | Passed | Passed: the runner's checkout of the source |
 | Builder's window opens with all its fields | Passed, on a virtual display | Not run |
-| Banner, colours and help menu: the approved art, one line in a narrow terminal, colour codes only in a terminal, both help menus | Passed | Same source |
+| Banner, colours and help menu: the approved art, one line in a narrow terminal, colour codes only in a terminal, both help menus | Passed | Passed on a GitHub Windows runner; the colours themselves not seen |
 | Machine code unchanged by the simplification of version 0.2.0: every section of the four programs equal to a build of the source of the original school project | Passed | Same source |
-| Interface of the reference programs: title, menus, shortcuts, status bar, icon, layout, scale (`ui_probe.exe`) | Skipped: Windows programs | **Not run** |
+| Interface of the reference programs: title, menus, shortcuts, status bar, icon, layout, scale (`ui_probe.exe`) | Skipped: Windows programs | **Passed** on a GitHub Windows runner: 24 and 21 checks, 0 failed, at 96 DPI |
 | Running the demonstration programs | Not possible | Not run |
 | Payload and payload thread compared with version 0.1.0 | Unchanged | Same source |
 
@@ -694,8 +694,8 @@ The project's own tests recompute every value of both packages and compare it wi
 ## Limitations
 
 - Antivirus detects the demo payload. The tool shows how a loader looks to a user; it is not made to avoid detection.
-- Neither of the two programs has been run on Windows, and the interface test has never run. The look, the menu commands, the shortcuts, the status bar and the DPI scaling are unconfirmed at run time.
-- The workflow for GitHub Actions has never run. It cannot check everything either: a session without an interactive desktop skips the keyboard checks of the interface test, and the display scale and the look of the windows need a person at a Windows machine.
+- Neither demonstration program with the payload has been run on Windows, so Calculator has not been seen on Windows in version 0.2.0. The reference programs, which have the same windows, passed the interface test on a GitHub Windows runner (Windows Server 2025, 96 DPI): the window, the menu commands, the shortcuts, the status bar, the icon and the layout work there. The look on a real screen and other display scales are not seen.
+- The workflow for GitHub Actions ran three times on 2026-12-15; the third run passed every step. It starts only by hand and cannot check everything: a session without an interactive desktop skips the keyboard checks of the interface test, and the display scale and the look of the windows need a person at a Windows machine.
 - The builder's window, its dialogs and the error messages are in Swedish, and so are the built windows (menu names, titles, column headers, sample rows). The command line is English by default and Swedish with `--lang sv`.
 - The colours of the banner were checked in a terminal on Linux only. Windows Terminal, PowerShell and cmd have not been seen.
 - The spreadsheet shows a table with sample rows. It does not calculate.

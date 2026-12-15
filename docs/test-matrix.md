@@ -13,8 +13,8 @@ Every check of the project, for Linux and for Windows, with how it is run and wh
 | System | Automated tests | Interface test | Result |
 | --- | --- | --- | --- |
 | Linux (Kali), 2026-12-15 | 27 passed, 2 skipped | Skipped: the programs are Windows programs | Everything that can run on Linux passed |
-| Windows | Not run | Not run | Open. No Windows machine was used for version 0.2.0 |
-| Windows, GitHub runner | **Not run.** The workflow is prepared and starts only by hand | Not run | Open. The owner approves the first run |
+| Windows | Not run | Not run | Open. No Windows machine was used for version 0.2.0. The eight tests with the marker `payload` and the demonstration programs did not run on the GitHub runner either |
+| Windows, GitHub runner (`windows-2025`, Windows Server 2025), 2026-12-15 | 21 passed, 8 deselected | Passed for both reference programs: `SUMMARY passed=24 failed=0 skipped=0` and `SUMMARY passed=21 failed=0 skipped=0` | The run that counts: [49561934880](https://github.com/jennie-cyber/northdetect-loader/actions/runs/49561934880), every step green. Details in [test-results.md](test-results.md), section 0.9 |
 
 The interface tests use the **reference programs**: the same two windows built with `--reference`, without any shellcode and without the payload thread. Nothing in them needs an antivirus exclusion, and Defender can stay on.
 
@@ -24,26 +24,26 @@ The interface tests use the **reference programs**: the same two windows built w
 
 | ID | Area | Check | How | Linux | Windows |
 | --- | --- | --- | --- | --- | --- |
-| B1 | Builder | Invalid input is refused with a clear message: unknown skin, three bad file names, missing payload, empty payload and reference combined with payload (7 tests) | pytest | Passed | Not run |
-| B2 | Builder | Every byte of a payload survives the conversion to a C header (1 test) | pytest | Passed | Not run |
-| B2b | Builder | A program built without `--payload` holds the demo payload, 296 bytes plus the closing zero, exactly once (2 tests) | pytest | Passed | Not run |
-| B3 | Builder | Resource script and manifest carry the right names and version (2 tests) | pytest | Passed | Not run |
-| B4 | Builder | The two programs build for every skin: window program, demo payload, version information, default icon, manifest (2 tests) | pytest | Passed | Not run |
-| B5 | Builder | A custom payload and a custom icon are embedded (2 tests) | pytest | Passed | Not run |
-| B6 | Builder | The command line builds the file and reports it with `[ OK  ] Built <path>`; errors come without a traceback (2 tests) | pytest | Passed | Not run |
-| B7 | Builder | Both release packages hold their programs and `Readme.txt`, and every value in `SHA256SUMS` matches (2 tests) | pytest | Passed | Not run |
-| B8 | Builder | Reference programs contain no shellcode, no command text and no memory or thread function of the loader (2 tests) | pytest | Passed | Not run |
-| B9 | Builder | The interface test builds as a console program (1 test) | pytest | Passed | Not run |
+| B1 | Builder | Invalid input is refused with a clear message: unknown skin, three bad file names, missing payload, empty payload and reference combined with payload (7 tests) | pytest | Passed | Passed: GitHub runner |
+| B2 | Builder | Every byte of a payload survives the conversion to a C header (1 test) | pytest | Passed | Passed: GitHub runner |
+| B2b | Builder | A program built without `--payload` holds the demo payload, 296 bytes plus the closing zero, exactly once (2 tests) | pytest | Passed | Not run: the test has the marker `payload` |
+| B3 | Builder | Resource script and manifest carry the right names and version (2 tests) | pytest | Passed | Passed: GitHub runner |
+| B4 | Builder | The two programs build for every skin: window program, demo payload, version information, default icon, manifest (2 tests) | pytest | Passed | Not run: the test has the marker `payload` |
+| B5 | Builder | A custom payload and a custom icon are embedded (2 tests) | pytest | Passed | Not run: the test has the marker `payload` |
+| B6 | Builder | The command line builds the file and reports it with `[ OK  ] Built <path>`; errors come without a traceback (2 tests) | pytest | Passed | `test_command_line_reports_errors_without_traceback` passed on the GitHub runner; `test_command_line_builds_and_reports_the_file` not run: it has the marker `payload` |
+| B7 | Builder | Both release packages hold their programs and `Readme.txt`, and every value in `SHA256SUMS` matches (2 tests) | pytest | Passed | `test_reference_zip_holds_programs_probe_and_matching_checksums` passed on the GitHub runner; `test_release_zip_holds_programs_and_matching_checksums` not run: it has the marker `payload` |
+| B8 | Builder | Reference programs contain no shellcode, no command text and no memory or thread function of the loader (2 tests) | pytest | Passed | Passed: GitHub runner |
+| B9 | Builder | The interface test builds as a console program (1 test) | pytest | Passed | Passed: GitHub runner |
 | B10 | Builder | The builder's window opens with the title and all its fields | Started on a virtual display; the fields checked in a screenshot | Passed | Not run |
 | B11 | Builder | Compiler warnings for every skin, normal and reference, and for the interface test (`-Wall -Wextra`) | gcc | None | Not run |
 | B12 | Builder | A clean unpacked copy: tests, release build, `sha256sum -c` | Copy outside the project | Passed | Not run |
 | B13 | Builder | Payload thread is the same as in version 0.1.0 | Text comparison with commit `037a572` | Identical | Same source |
 | B14 | Builder | The simplification of 0.2.0 changed no program: every section of the four programs (two skins, normal and reference) equals a build of the source of the original school project | Both sources compiled with GCC 16 and the same options; the sections compared byte by byte | Passed | Same source |
 | B15 | Builder | Static review of the release programs: import table, strings, payload position, signature, payload hash | `x86_64-w64-mingw32-objdump -h` and `-p`; a search for the payload and the command text; a C static assertion | Passed | Not run |
-| B16 | Builder | Without a terminal the banner is exactly the approved 13-line art, 62 characters wide, ASCII except the author's name; the Swedish tagline is right (1 test) | pytest | Passed | Same source |
-| B17 | Builder | In a narrow terminal the banner is one line: width 60 gives the name, the version and `isolated lab only`; width 40 gives the name and the version (1 test) | pytest | Passed | Same source |
-| B18 | Builder | Colour codes only in a terminal that allows it: 16 colours, true colour with `COLORTERM=truecolor`, none with `NO_COLOR` or `TERM=dumb`; the codes add no character to the banner (1 test) | pytest | Passed | Same source |
-| B19 | Builder | `--version` prints one line and ends with 0; both help menus start with the usage line, contain the banner, have no colour code and end with 0; `--lang de` ends with 2 (1 test) | pytest | Passed | Same source |
+| B16 | Builder | Without a terminal the banner is exactly the approved 13-line art, 62 characters wide, ASCII except the author's name; the Swedish tagline is right (1 test) | pytest | Passed | Passed: GitHub runner |
+| B17 | Builder | In a narrow terminal the banner is one line: width 60 gives the name, the version and `isolated lab only`; width 40 gives the name and the version (1 test) | pytest | Passed | Passed: GitHub runner |
+| B18 | Builder | Colour codes only in a terminal that allows it: 16 colours, true colour with `COLORTERM=truecolor`, none with `NO_COLOR` or `TERM=dumb`; the codes add no character to the banner (1 test) | pytest | Passed | Passed: GitHub runner. On Windows true colour is the terminal's mode; the colours were not looked at in a Windows terminal |
+| B19 | Builder | `--version` prints one line and ends with 0; both help menus start with the usage line, contain the banner, have no colour code and end with 0; `--lang de` ends with 2 (1 test) | pytest | Passed | Passed: GitHub runner |
 | D1 | Documentation | Relative links, heading anchors, tables and code fences in all documents | Script | Passed | Not applicable |
 | D2 | Documentation | English and Swedish README say the same thing | Read side by side | Passed | Not applicable |
 | T1 | Toolkit | Catalogue entry accepted by the validator; card, search and filters work | Isolated copy of the Toolkit | Passed | Not applicable |
@@ -51,30 +51,30 @@ The interface tests use the **reference programs**: the same two windows built w
 | T3 | Toolkit | The phase of the entry on the information page: not `Unknown` | Isolated copy of commit `432df0d`, window drawn offscreen | Passed: `Manual testing` | Not applicable |
 | T4 | Toolkit | The five test files with the entry and the proposed changes to three of them | Isolated copies of commits `b2001e5` and `62abeb8`; then a pristine copy with both patches applied | 164 passed, every time | Not applicable |
 | T5 | Toolkit | Nine wrong states of the entry or the catalogue are still caught by the changed tests | Each one made by hand in the copy | 9 of 9 caught | Not applicable |
-| W1 | Interface | The program starts and opens its window | probe | Skipped | **Not run** |
-| W2 | Interface | Window title | probe | Skipped | **Not run** |
-| W3 | Interface | Menu bar with the right menus | probe | Skipped | **Not run** |
-| W4 | Interface | Content control of the skin exists | probe | Skipped | **Not run** |
-| W5 | Interface | Status bar with two parts and the right text at start | probe | Skipped | **Not run** |
-| W6 | Interface | The window has its icon | probe | Skipped | **Not run** |
-| W7 | Interface | Window width follows the screen's DPI | probe | Skipped | **Not run** |
-| W8 | Interface | Layout: content fills the width, status bar at the bottom | probe | Skipped | **Not run** |
-| W9 | Interface | Notepad: character count, Markera allt, Ny | probe | Skipped | **Not run** |
-| W10 | Interface | Notepad: Ctrl+A and Ctrl+N through the keyboard. Needs an interactive desktop; reported as `SKIP` in a session without one | probe | Skipped | **Not run** |
-| W11 | Interface | Spreadsheet: arrow key moves the selection, Kopiera rad fills the clipboard, Ny selects the first row. The copy check is reported as `SKIP` where the session has no clipboard | probe | Skipped | **Not run** |
-| W12 | Interface | Statusrad hides and shows the status bar; the menu item follows | probe | Skipped | **Not run** |
-| W13 | Interface | Om opens a dialog that names the tool | probe | Skipped | **Not run** |
-| W14 | Interface | Closing the window ends the program with exit code 0 | probe | Skipped | **Not run** |
+| W1 | Interface | The program starts and opens its window | probe | Skipped | Passed: GitHub runner, both reference programs |
+| W2 | Interface | Window title | probe | Skipped | Passed: GitHub runner, both reference programs |
+| W3 | Interface | Menu bar with the right menus | probe | Skipped | Passed: GitHub runner, both reference programs |
+| W4 | Interface | Content control of the skin exists | probe | Skipped | Passed: GitHub runner, both reference programs |
+| W5 | Interface | Status bar with two parts and the right text at start | probe | Skipped | Passed: GitHub runner, both reference programs |
+| W6 | Interface | The window has its icon | probe | Skipped | Passed: GitHub runner, both reference programs |
+| W7 | Interface | Window width follows the screen's DPI | probe | Skipped | Passed: GitHub runner, at DPI 96 |
+| W8 | Interface | Layout: content fills the width, status bar at the bottom | probe | Skipped | Passed: GitHub runner, both reference programs |
+| W9 | Interface | Notepad: character count, Markera allt, Ny | probe | Skipped | Passed: GitHub runner |
+| W10 | Interface | Notepad: Ctrl+A and Ctrl+N through the keyboard. Needs an interactive desktop; reported as `SKIP` in a session without one | probe | Skipped | Passed: GitHub runner, which had an interactive desktop |
+| W11 | Interface | Spreadsheet: arrow key moves the selection, Kopiera rad fills the clipboard, Ny selects the first row. The copy check is reported as `SKIP` where the session has no clipboard | probe | Skipped | Passed: GitHub runner, 21 checks, none skipped |
+| W12 | Interface | Statusrad hides and shows the status bar; the menu item follows | probe | Skipped | Passed: GitHub runner, both reference programs |
+| W13 | Interface | Om opens a dialog that names the tool | probe | Skipped | Passed: GitHub runner, both reference programs |
+| W14 | Interface | Closing the window ends the program with exit code 0 | probe | Skipped | Passed: GitHub runner, both reference programs |
 | W15 | Scaling | The same checks at 150 percent: `DPI: 144`, wider window, same layout | probe after changing the display scale | Not possible | **Not run** |
 | W16 | Look | Windows theme, icon in title bar and taskbar, sharp text, no cut-off controls | By eye | Not possible | **Not run** |
 | W17 | Defender | Defender leaves the reference programs alone | `Get-MpThreat`, `MpCmdRun.exe -Scan` | Not possible | **Not run** |
 | W18 | Programs | A demonstration program runs from an excluded folder: window, Calculator, window stays | By hand | Not possible | **Not run** |
 | W19 | Defender | Detection name for the two demonstration programs | `MpCmdRun.exe -Scan -DisableRemediation` | Not possible | **Not run** |
 | W20 | Defender | What happens when a demonstration program runs without an exclusion | By hand | Not possible | **Not run** |
-| G1 | GitHub runner | The 21 tests without payload on Windows, among them the two interface tests | Workflow step "Tests without payload" | The same selection: 19 passed, 2 skipped, 8 deselected | **Not run** |
-| G2 | GitHub runner | Reference package built on Windows; every value in `SHA256SUMS` equals the hash of its file | Workflow step. The comparison was tried under PowerShell 7.6.6 on Linux: 4 times OK; a changed value and a missing program end it with exit code 1 | Not possible | **Not run** |
-| G3 | GitHub runner | The workflow file: valid YAML, every PowerShell step without syntax errors, the three actions pinned to commits, no secret and no personal data in it | Parsed with PyYAML; each step parsed by PowerShell 7.6.6 on 2026-12-07 and by PowerShell 7.6.10 on 2026-12-15; a search for `secrets.`, Defender commands, uploads, paths and addresses | Passed | **Not run** |
-| G4 | GitHub runner | Defender's status and list of threats, read only | `Get-MpComputerStatus`, `Get-MpThreat`; nothing is changed | Not possible | **Not run** |
+| G1 | GitHub runner | The 21 tests without payload on Windows, among them the two interface tests | Workflow step "Tests without payload" | The same selection: 19 passed, 2 skipped, 8 deselected | **Passed on 2026-12-15:** 21 passed, 8 deselected in 22.57 s. The two interface tests ran here and passed |
+| G2 | GitHub runner | Reference package built on Windows; every value in `SHA256SUMS` equals the hash of its file | Workflow step. The comparison was tried under PowerShell 7.6.6 on Linux: 4 times OK; a changed value and a missing program end it with exit code 1 | Not possible | **Passed on 2026-12-15:** `Anteckningar-reference.exe`, `Kalkylark-reference.exe` and `ui_probe.exe`: 3 times `OK` |
+| G3 | GitHub runner | The workflow file: valid YAML, every PowerShell step without syntax errors, the three actions pinned to commits, no secret and no personal data in it | Parsed with PyYAML; each step parsed by PowerShell 7.6.6 on 2026-12-07 and by PowerShell 7.6.10 on 2026-12-15; a search for `secrets.`, Defender commands, uploads, paths and addresses | Passed | **Not run**: the workflow has run, but this check of the file is made on Linux |
+| G4 | GitHub runner | Defender's status and list of threats, read only | `Get-MpComputerStatus`, `Get-MpThreat`; nothing is changed | Not possible | **Read on 2026-12-15:** `AMRunningMode: Normal`, `RealTimeProtectionEnabled: False`; no threat listed. The workflow changed nothing in Defender: the runner came that way. That says nothing about a detection |
 
 ## Windows checklist
 
@@ -119,13 +119,13 @@ What you need: a 64-bit Windows 10 or 11 machine in the isolated lab and PowerSh
    python build_loader.py --skin installer --out $env:TEMP\x.exe
    echo $LASTEXITCODE
    ```
-   Expected: `29 passed`. The two tests that are skipped on Linux run here. With `python -m pytest -q -m "not payload"` only the 21 tests that build nothing with a payload run; that is what the GitHub workflow does. The help text is the one in the README, `--version` prints `build_loader.py 0.2.0`, and the wrong skin gives the usage, an error line and exit code 2.
+   Expected on a Windows machine: `29 passed`. The two tests that are skipped on Linux run here. With `python -m pytest -q -m "not payload"` only the 21 tests that build nothing with a payload run; that is what the GitHub workflow does, and on the runner `21 passed, 8 deselected` was measured on 2026-12-15. The help text is the one in the README, `--version` prints `build_loader.py 0.2.0`, and the wrong skin gives the usage, an error line and exit code 2.
 8. **Optional: the demonstration programs.** They contain the demo payload and need the exclusion of the lab folder. The steps are in the [user guide](user-guide.md#5-run-and-observe). Do this last, and remove the exclusion afterwards.
 9. **Send the results back**: the `SUMMARY` lines from steps 4 and 5, the output of step 7, every `FAIL` and `SKIP` line, and what Defender said in step 3. They are then entered in this matrix and in [test-results.md](test-results.md).
 
 ## GitHub Actions workflow
 
-`.github/workflows/windows-reference.yml` runs on a Windows runner at GitHub what cannot run on Linux. **It has never run.** It starts only by hand (on GitHub: **Actions** → **Windows reference tests** → **Run workflow**), and the owner approves the first run. The file reaches GitHub only when it is committed and pushed.
+`.github/workflows/windows-reference.yml` runs on a Windows runner at GitHub what cannot run on Linux. It ran three times on 2026-12-15; the third run, [49561934880](https://github.com/jennie-cyber/northdetect-loader/actions/runs/49561934880), passed every step. The results are in [test-results.md](test-results.md), section 0.9. It starts only by hand (on GitHub: **Actions** → **Windows reference tests** → **Run workflow**). The file reaches GitHub only when it is committed and pushed.
 
 What it does, in order:
 
@@ -141,13 +141,13 @@ Nothing that contains a payload is built, started or uploaded. The reference pro
 | --- | --- |
 | Building on Windows with MinGW-w64 | Yes |
 | Starting a reference program; window title, menu bar, status bar, icon, layout, menu commands, the end of the program | Yes, through `ui_probe.exe` |
-| Ctrl+A and Ctrl+N through the keyboard | Only if the session of the runner has an interactive desktop. GitHub's Windows runners do not guarantee one ([source](https://amruthvvkp.github.io/flaui-uiautomation-wrapper/ci-cd)). Without it the test reports `SKIP` for these two checks, and they stay on the checklist for a Windows machine you sit at |
-| The spreadsheet's copy of a row to the clipboard | Only if the session has a clipboard; otherwise `SKIP` |
+| Ctrl+A and Ctrl+N through the keyboard | Only if the session of the runner has an interactive desktop. GitHub's Windows runners do not guarantee one ([source](https://amruthvvkp.github.io/flaui-uiautomation-wrapper/ci-cd)). Without it the test reports `SKIP` for these two checks, and they stay on the checklist for a Windows machine you sit at. The run of 2026-12-15 had an interactive desktop: both checks passed |
+| The spreadsheet's copy of a row to the clipboard | Only if the session has a clipboard; otherwise `SKIP`. The run of 2026-12-15 passed all 21 checks, none skipped |
 | Display scale above 100 percent | No. The scale cannot be changed on the runner |
 | The look: theme, icon in the title bar and the taskbar, sharp text | No. Nobody is at the screen |
-| What Defender does with the reference programs | Partly. The step only reads, and it says something only if Defender runs on the runner (`AMRunningMode` is `Normal`) |
+| What Defender does with the reference programs | Partly. The step only reads, and it says something only if Defender runs on the runner (`AMRunningMode` is `Normal`). On 2026-12-15 `AMRunningMode` was `Normal` but `RealTimeProtectionEnabled` was `False`, so the run says nothing about a detection |
 
-Checked before the first run, on 2026-12-07: the file is valid YAML, and every PowerShell step passes the syntax check of PowerShell 7.6.6. The runner image is fixed (`windows-2025`), the three actions stand at the commits their version tags pointed to that day, and pytest is installed in one version (9.1.1). The checksum comparison ran under PowerShell 7.6.6 on Linux against the reference package: four times `OK`, and a changed value or a missing program ends the step with exit code 1. Checked again on 2026-12-15, after the line for the text editor was removed: valid YAML, and the seven `run` steps pass the syntax check of PowerShell 7.6.10. Nothing else of the workflow has run anywhere.
+Checked before the first run, on 2026-12-07: the file is valid YAML, and every PowerShell step passes the syntax check of PowerShell 7.6.6. The runner image is fixed (`windows-2025`), the three actions stand at the commits their version tags pointed to that day, and pytest is installed in one version (9.1.1). The checksum comparison ran under PowerShell 7.6.6 on Linux against the reference package: four times `OK`, and a changed value or a missing program ends the step with exit code 1. Checked again on 2026-12-15, after the line for the text editor was removed: valid YAML, and the seven `run` steps pass the syntax check of PowerShell 7.6.10.
 
 A review of what the workflow takes in and lets out, 2026-12-07:
 
@@ -156,7 +156,7 @@ A review of what the workflow takes in and lets out, 2026-12-07:
 - **Nothing with a payload is built, started or uploaded.** The tests are selected with `-m "not payload"`, only the reference package is built, and what leaves the runner is two log files of the interface test.
 - **Defender is read, never changed.** The workflow has no command that adds, changes or removes an exclusion or a setting.
 - **What the checkout contains.** It is the whole private repository, among it the three source files that hold the demo payload as text: `payload.h`, `loader.c` and `src/payload_demo.h`. They are part of the repository; the workflow neither builds nor uploads them. Built programs (`loader.exe`, `dist/`) are not in the repository.
-- **Not pinned yet.** The fallback `choco install mingw` takes whatever version Chocolatey offers. The first run shows whether that path is used at all; pin the version then.
+- **Not pinned yet.** The fallback `choco install mingw` takes whatever version Chocolatey offers. The runs of 2026-12-15 installed nothing: the workflow found `gcc.exe` 15.2.0 (MinGW-Builds) and GNU windres 2.46.0.20260210 in the runner's `C:\msys64\mingw64\bin`. The fallback was not used, so its path is still not run.
 
 **The manual tests remain required.** The owner decided on 2026-12-07 that the workflow complements them and does not replace them. The checks in the [Windows checklist](#windows-checklist) of the interface, menus, shortcuts, icons, status bar and scaling are made by a person at a Windows machine, with Defender and every other protection on, before the project is finished.
 

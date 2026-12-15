@@ -29,7 +29,7 @@ The text was split into six requirements. Test results refer to [test-results.md
 
 | # | Requirement, in short | Status |
 | --- | --- | --- |
-| 1 | Build a loader, for education | **Fulfilled.** Running the two programs on Windows is not verified |
+| 1 | Build a loader, for education | **Fulfilled.** Running the two programs on Windows is not verified. The reference programs and 21 tests passed on a GitHub Windows runner |
 | 2 | Publish on GitHub so the teacher can test it | **Partly fulfilled.** Repository and release exist; the rename and the teacher's access wait for the owner's decision |
 | 3 | Look like another program and be it, so nothing looks strange | **Partly fulfilled.** A working window of a program type, not a document file |
 | 4 | Really be a loader | **Fulfilled** |
@@ -44,8 +44,8 @@ The text was split into six requirements. Test results refer to [test-results.md
 | Status | **Fulfilled** |
 | Implementation | `src/decoy_loader.c` runs a payload in a thread of the program's own process in five steps: `VirtualAlloc`, `CopyMemory`, `VirtualProtect`, call, `VirtualFree`. `build_loader.py` builds the program from it, with the demo payload or with a payload file of one's own (`--payload`). `loader.c` is the same loader in its simplest form, as step 1 |
 | Files | `src/decoy_loader.c` (the function `payload_thread`), `build_loader.py`, `src/payload_demo.h`, `loader.c`, `payload.h` |
-| How it was verified | Three automated tests build the two programs and check that each is a window program that contains the demo payload. One test embeds a custom payload byte for byte. Two tests check that a program built without `--payload` holds the demo payload, 296 bytes plus the closing zero, exactly once. The step-1 loader was started on the lab's Windows machine and opened Calculator |
-| Result | 27 passed, 2 skipped (the interface tests need Windows) on 2026-12-15. Calculator opened on Windows when the step-1 loader was run on 2026-12-06. The two programs of this release were not run on Windows |
+| How it was verified | Three automated tests build the two programs and check that each is a window program that contains the demo payload. One test embeds a custom payload byte for byte. Two tests check that a program built without `--payload` holds the demo payload, 296 bytes plus the closing zero, exactly once. The step-1 loader was started on the lab's Windows machine and opened Calculator. On a GitHub Windows runner on 2026-12-15, 21 of the 29 tests passed: both packages were built there, and the two interface tests passed against the reference programs. The eight tests with the marker `payload` did not run there |
+| Result | 27 passed, 2 skipped (the interface tests need Windows) on 2026-12-15. Calculator opened on Windows when the step-1 loader was run on 2026-12-06. The two programs of this release were not run on Windows; the reference programs were, on a GitHub Windows runner (`docs/test-results.md`, section 0.9) |
 | Deviation | None against the requirement. The runtime behaviour of the window program is unverified |
 
 ## Requirement 2: Publish on GitHub for the teacher to test
@@ -53,12 +53,12 @@ The text was split into six requirements. Test results refer to [test-results.md
 | | |
 | --- | --- |
 | Requirement | "som vi ska lägga ut på github så läraren kan testa den" |
-| Status | **Fulfilled for the publication.** The run on Windows is open |
+| Status | **Fulfilled for the publication.** The run of the demonstration programs on a Windows machine is open; the reference programs, the interface test and 21 tests passed on a GitHub Windows runner on 2026-12-15 |
 | Implementation | A public repository, `jennie-cyber/northdetect-loader`, with the source. Release `v0.1.0` holds the three programs of that version. Release `v0.2.0` holds the two programs of this version, `Readme.txt` and `SHA256SUMS`, and a second package with the reference programs without payload. README files in English and Swedish have a download part and explain how to test safely |
 | Files | The repository on GitHub; `README.md`, `README.sv.md`, `docs/user-guide.md`, `make_release.py` |
 | How it was verified | The repository and the release `v0.1.0` were read back from GitHub on 2026-12-06. On 2026-12-15 the repository was renamed to `northdetect-loader`, made public, and release `v0.2.0` was published with both packages, built from a clean copy of the project. The same day both packages were downloaded again without an account: both downloads gave the file, and its SHA-256 value was the one in `docs/test-results.md`. The old address `decoy-loader-lab` redirects to the new one |
 | Result | The project is on GitHub and anyone can download it |
-| Deviation and limitations | No licence has been chosen; until one is, all rights reserved. The two programs of this release have not been run on a Windows machine by the project: what the tests on a GitHub Windows runner showed is in `docs/test-results.md`, section 0 |
+| Deviation and limitations | No licence has been chosen; until one is, all rights reserved. The two programs of this release have not been run on a Windows machine by the project: what the tests on a GitHub Windows runner showed is in `docs/test-results.md`, section 0.9 |
 
 ## Requirement 3: Look like another program and be it
 
@@ -68,9 +68,9 @@ The text was split into six requirements. Test results refer to [test-results.md
 | Status | **Partly fulfilled** |
 | Implementation | Two skins: a notepad, and a spreadsheet with a table, name box and formula bar. The window is a real window with working controls. Since version 0.2.0 every program has the Windows theme, its own icon, a menu bar with working commands and a status bar. The program is built as a window program, so no console window appears. The file's version information names the skin, not the loader |
 | Files | `src/decoy_loader.c` (the two skin blocks and `create_menu`), `build_loader.py` (`resource_text`), `src/icons/`, `tests/ui_probe.c` |
-| How it was verified | Automated tests check for every skin that the program is a window program (GUI subsystem) and that the version information, the icon and the manifest are in the file. The builder's window was checked on a virtual display. The built windows were not seen on Windows. An interface test (`ui_probe.exe`) and a workflow that would run it on a Windows runner at GitHub are prepared; neither has run |
-| Result | 27 passed, 2 skipped (the interface tests need Windows) on 2026-12-15. How the window looks and behaves on Windows was not verified |
-| Deviation and limitations | (1) The example in the assignment names an Excel **file**. The project imitates types of **programs**, not a document file, and it does not use Microsoft's names, icons or logos. (2) "It is also that" holds only in part: you can type and format, but nothing can be opened or saved, and the spreadsheet does not calculate. (3) The windows and the builder's window are in Swedish; the command line is English by default and Swedish with `--lang sv`. The look introduced in version 0.2.0 (theme, icon, menu bar, status bar) has not been seen on Windows. (4) The skins do not use the assignment's example of a document file on purpose: a file that pretends to be a document is the trick of real malicious mail, and the teacher should say whether it is required |
+| How it was verified | Automated tests check for every skin that the program is a window program (GUI subsystem) and that the version information, the icon and the manifest are in the file. The builder's window was checked on a virtual display. The built windows were not seen on Windows. The interface test (`ui_probe.exe`) passed against both reference programs on a GitHub Windows runner on 2026-12-15: it confirmed title, menu bar, content control, status bar, icon, width at DPI 96, layout, the commands of the menus, Ctrl+A and Ctrl+N, and the end with code 0 |
+| Result | 27 passed, 2 skipped (the interface tests need Windows) on 2026-12-15. On the GitHub Windows runner the interface test passed for both reference programs (`SUMMARY passed=24 failed=0 skipped=0` and `SUMMARY passed=21 failed=0 skipped=0`). How the window looks on a real Windows 10 or 11 screen was not verified; the demonstration programs were not run on Windows |
+| Deviation and limitations | (1) The example in the assignment names an Excel **file**. The project imitates types of **programs**, not a document file, and it does not use Microsoft's names, icons or logos. (2) "It is also that" holds only in part: you can type and format, but nothing can be opened or saved, and the spreadsheet does not calculate. (3) The windows and the builder's window are in Swedish; the command line is English by default and Swedish with `--lang sv`. The look introduced in version 0.2.0 (theme, icon, menu bar, status bar) has been confirmed by the interface test on a GitHub Windows runner (Windows Server 2025) for the reference programs, but not seen on a real Windows screen, and not for the demonstration programs. (4) The skins do not use the assignment's example of a document file on purpose: a file that pretends to be a document is the trick of real malicious mail, and the teacher should say whether it is required |
 
 ## Requirement 4: Really be a loader
 

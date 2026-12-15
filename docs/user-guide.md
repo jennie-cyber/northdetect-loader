@@ -45,7 +45,7 @@ cd northdetect-loader
 python3 -m pytest -q
 ```
 
-Expected on Linux: `27 passed, 2 skipped`. The two skipped are the interface tests: they run on Windows. On Windows all 29 are meant to run. The selection without payload (`-m "not payload"`) has 21 tests: 19 that pass on Linux and the two interface tests. If tests are skipped with `MinGW-w64 saknas`, the compiler was not found.
+Expected on Linux: `27 passed, 2 skipped`. The two skipped are the interface tests: they run on Windows. On Windows all 29 are meant to run. The selection without payload (`-m "not payload"`) has 21 tests: 19 that pass on Linux and the two interface tests; on a GitHub Windows runner `21 passed, 8 deselected` was measured on 2026-12-15. If tests are skipped with `MinGW-w64 saknas`, the compiler was not found.
 
 ## 2. Build a program
 
@@ -310,9 +310,9 @@ The addresses in the entry name the planned repository, `northdetect-loader`. Ve
 
 ## 13. Windows tests on GitHub Actions
 
-The workflow `.github/workflows/windows-reference.yml` runs on a Windows runner at GitHub what cannot run on Linux. It is prepared and **has never run**. It builds and starts nothing that contains a payload, and it changes nothing in Defender. It runs the 21 tests that build nothing with a payload; the eight tests with the marker `payload` are deselected.
+The workflow `.github/workflows/windows-reference.yml` runs on a Windows runner at GitHub what cannot run on Linux. It ran three times on 2026-12-15. The third run passed every step: [run 49561934880](https://github.com/jennie-cyber/northdetect-loader/actions/runs/49561934880). The two earlier runs failed in the interface test's own way of reading the other program: `SetWindowText` and `EM_GETSEL`, sent from another process, did not work on the notepad's rich edit control on Windows Server 2025. That was corrected in `tests/ui_probe.c`, which now gives the text as `WM_CHAR` and reads the selection through the status bar. The results are in [test-results.md](test-results.md), section 0.9. The workflow builds and starts nothing that contains a payload, and it changes nothing in Defender. It runs the 21 tests that build nothing with a payload; the eight tests with the marker `payload` are deselected.
 
-Starting it, when the file is on GitHub and the owner has approved the first run:
+Starting it:
 
 1. Open the repository on GitHub and choose **Actions**.
 2. Choose **Windows reference tests** on the left and press **Run workflow**.
@@ -330,7 +330,7 @@ Reading the result:
 
 A line with `SKIP` in the interface test means that the runner's session could not do that check. Ctrl+A and Ctrl+N through the keyboard need an interactive desktop, and the spreadsheet's copy of a row needs a clipboard. GitHub's Windows runners do not guarantee either. Those checks then stay on the [Windows checklist](test-matrix.md#windows-checklist), together with the display scale above 100 percent and the look of the windows, which the workflow cannot check at all.
 
-What was verified about the workflow before its first run is in [test-matrix.md](test-matrix.md#github-actions-workflow).
+What was verified about the workflow before its first run, and what the runs of 2026-12-15 showed, is in [test-matrix.md](test-matrix.md#github-actions-workflow).
 
 ## The commands in this guide
 
