@@ -4,9 +4,9 @@
 dist/
 build/
 
-# De två färdiga demonstrationsprogrammen följer med i repot, så att ZIP-filen
-# under Code → Download ZIP håller dem. Mappen windows/ håller samma fyra filer
-# som paketet northdetect-loader-<version>-win64.zip.
+# Det färdiga endpointprogrammet följer med i repot, så att ZIP-filen under
+# Code → Download ZIP håller det. Mappen windows/ håller samma fyra filer som
+# paketet northdetect-loader-<version>-win64.zip.
 !windows/*.exe
 
 # Python
