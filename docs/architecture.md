@@ -7,7 +7,7 @@ How NorthDetect Loader is built, what the built file contains, and what the prog
 - [The payload from a REST endpoint](#the-payload-from-a-rest-endpoint)
 - [The PE file](#the-pe-file)
 - [Runtime: process, threads and memory](#runtime-process-threads-and-memory)
-- [The window and the two skins](#the-window-and-the-two-skins)
+- [The window and the three skins](#the-window-and-the-three-skins)
 - [Menu bar, shortcuts and status bar](#menu-bar-shortcuts-and-status-bar)
 - [Windows API functions used](#windows-api-functions-used)
 - [The demo payload](#the-demo-payload)
@@ -21,7 +21,7 @@ How NorthDetect Loader is built, what the built file contains, and what the prog
 | Builder | `build_loader.py` (Python, standard library and Tk only) | Turns a choice of skin, file name, payload (a file, or an address for `--endpoint`) and icon into a Windows program |
 | Reference endpoint | `endpoint_server.py` (Python, standard library only) | Answers a payload as JSON on `/payload`, for the lab and the tests; a program built with `--endpoint` fetches from it when it starts |
 | Program | `src/decoy_loader.c` with `src/payload_demo.h` as the payload header, and `src/endpoint_decode.h` for the endpoint program | The program that is built: the window, the skins and the payload thread |
-| Packaging | `make_release.py` | Builds the endpoint program and packs it with `endpoint.txt`, `Readme.txt` and `SHA256SUMS`. The two demonstration programs are built by `build_loader.py` only; they are not in the package |
+| Packaging | `make_release.py` | Builds the calculator as the endpoint program, `Kalkylator-endpoint.exe`, and packs it with `endpoint.txt`, `Readme.txt` and `SHA256SUMS`. The two demonstration programs are built by `build_loader.py` only; they are not in the package |
 
 The builder needs two external tools: `gcc` and `windres` from MinGW-w64, which compiles Windows programs from Linux, Windows or macOS. The builder itself never runs a payload and never runs the program it builds.
 
@@ -44,7 +44,7 @@ flowchart TD
     out --> clean["8. Remove the temporary folder"]
 ```
 
-**1. Validate.** The skin must be one of the two known names. The file name must end in `.exe`, its stem must match `^[A-Za-z0-9][A-Za-z0-9 _-]{0,39}$` and must not be a reserved Windows device name. A payload file or an icon file that is named must exist, a payload file must not be empty, and `--reference` cannot be combined with a payload. `--endpoint` cannot be combined with `--payload` or `--reference`, and its address is checked here: `http://` or `https://`, a host, a port that is a number, ASCII only, no whitespace, quotation marks or backslashes, at most 2048 characters. Without an icon of one's own, the skin's default icon file must be there. The compiler must be found. Each failed check stops the build with a `BuildError` and a message for the user.
+**1. Validate.** The skin must be one of the three known names. The file name must end in `.exe`, its stem must match `^[A-Za-z0-9][A-Za-z0-9 _-]{0,39}$` and must not be a reserved Windows device name. A payload file or an icon file that is named must exist, a payload file must not be empty, and `--reference` cannot be combined with a payload. `--endpoint` cannot be combined with `--payload` or `--reference`, and its address is checked here: `http://` or `https://`, a host, a port that is a number, ASCII only, no whitespace, quotation marks or backslashes, at most 2048 characters. Without an icon of one's own, the skin's default icon file must be there. The compiler must be found. Each failed check stops the build with a `BuildError` and a message for the user.
 
 **2. Temporary folder.** `tempfile.TemporaryDirectory(prefix="decoy-loader-")` creates a folder that only the user may read, and removes it when the build ends, also after an error.
 
@@ -98,7 +98,7 @@ The compiler's output is captured. If a command fails, the last 1 500 characters
 | Normal (without `--reference` and `--endpoint`) | `payload.h`: the demo payload or the file given with `--payload` | Yes, in `.data` | Runs the five steps on the array `payload` |
 | Endpoint (`--endpoint URL`) | `-DDECOY_ENDPOINT=L"<address>"`, `-lwinhttp`, no `payload.h` | None; the address as a UTF-16 string, and the file name `endpoint.txt` | `endpoint_from_file()` reads `endpoint.txt` next to the program and `endpoint_address()` checks the line; the address from the build is the fallback. Then `endpoint_payload()` fetches the bytes and `run_payload()` runs the five steps on them |
 
-The four programs built without `--endpoint` (the two demo programs and the two reference programs) are unchanged section for section by the endpoint program. Everything below about the window, the menus, the payload bytes and the PE file describes them.
+The four notepad and spreadsheet programs built without `--endpoint` (the two demo programs and the two reference programs) are unchanged section for section by the endpoint program. Everything below about the window, the menus, the payload bytes and the PE file describes them.
 
 ### The payload from a REST endpoint
 
@@ -130,7 +130,7 @@ The builder does not know what the endpoint will answer, and the program does no
 | `GET /` | `{"name": "NorthDetect Loader reference endpoint", "payload_url": "/payload", "bytes": 296, "sha256": "8aa47dcf594680ceb9f7e68d8468065109f4b75388d884949a1568675a9b72b2"}` |
 | `GET /payload` | `{"payload": "<the payload in base64>"}`; by default the 296 bytes of the demo payload |
 
-Any other path gets status 404. Its default address is `build_loader.ENDPOINT_URL`, `http://127.0.0.1:8000/payload`. So the lab needs one machine: unpack the package, start `python3 endpoint_server.py`, then start `Anteckningar-endpoint.exe`; `endpoint.txt` next to it holds `http://127.0.0.1:8000/payload`. An endpoint on another machine is started with `python3 endpoint_server.py --host <that machine's address>`, and `endpoint.txt` then holds `http://<that address>:8000/payload`. No new build is needed for either; only `127.0.0.1` was tested. The endpoint program has not been run on Windows.
+Any other path gets status 404. Its default address is `build_loader.ENDPOINT_URL`, `http://127.0.0.1:8000/payload`. So the lab needs one machine: unpack the package, start `python3 endpoint_server.py`, then start `Kalkylator-endpoint.exe`: it opens its own calculator window, and Windows' Calculator comes from the payload only when the endpoint answers; `endpoint.txt` next to it holds `http://127.0.0.1:8000/payload`. An endpoint on another machine is started with `python3 endpoint_server.py --host <that machine's address>`, and `endpoint.txt` then holds `http://<that address>:8000/payload`. No new build is needed for either; only `127.0.0.1` was tested. The endpoint program has not been run on Windows.
 
 ## The PE file
 
@@ -174,11 +174,11 @@ What a build of `Anteckningar.exe` contains:
 | `COMCTL32.dll` (1) | `InitCommonControlsEx` | Common controls: list view and status bar |
 | `msvcrt.dll` (27) | `memcpy`, `memset` and 25 C runtime functions such as `malloc`, `strlen` and `exit` | The copy step and clearing structures; the rest is C runtime |
 
-The spreadsheet adds 11 functions: the clipboard functions (`OpenClipboard`, `EmptyClipboard`, `SetClipboardData`, `CloseClipboard`), `GlobalAlloc`, `GlobalLock`, `GlobalUnlock`, `GlobalFree`, `wcscat`, `wcslen` and `SetFocus`.
+The spreadsheet adds 11 functions: the clipboard functions (`OpenClipboard`, `EmptyClipboard`, `SetClipboardData`, `CloseClipboard`), `GlobalAlloc`, `GlobalLock`, `GlobalUnlock`, `GlobalFree`, `wcscat`, `wcslen` and `SetFocus`. The calculator reaches the same clipboard functions through `copy_text_to_clipboard()`.
 
 There is no import for networking (no `ws2_32.dll`), none for files or the registry (`CreateFile`, `RegOpenKey`), and none for writing into another process (`WriteProcessMemory`, `CreateRemoteThread`). The program cannot do any of that. The payload, however, resolves its own functions at run time, so the import table says nothing about what a payload can do.
 
-**The endpoint program** (`Anteckningar-endpoint.exe`, 73 728 bytes) imports one library more: `WINHTTP.dll` (11): `WinHttpOpen`, `WinHttpConnect`, `WinHttpOpenRequest`, `WinHttpSendRequest`, `WinHttpReceiveResponse`, `WinHttpQueryHeaders`, `WinHttpQueryDataAvailable`, `WinHttpReadData`, `WinHttpCrackUrl`, `WinHttpSetTimeouts`, `WinHttpCloseHandle`. For `endpoint.txt` its `KERNEL32.dll` holds the four file functions `GetModuleFileNameW`, `CreateFileW`, `ReadFile` and `CloseHandle`; `WriteFile` is not in the import table. The file holds no payload bytes and no `calc.exe` text; the address lies at file offset 15 400 and the file name at 15 460, both as UTF-16LE. Its sections: `.text` 0x34f0, `.data` 0xe0, `.rdata` 0xe38, `.pdata` 0x294, `.xdata` 0x224, `.bss` 0x1c0, `.idata` 0xeb4, `.tls` 0x10, `.rsrc` 0xb630, `.reloc` 0x70.
+**The endpoint program** (`Kalkylator-endpoint.exe`, 107 008 bytes) imports one library more: `WINHTTP.dll` (11): `WinHttpOpen`, `WinHttpConnect`, `WinHttpOpenRequest`, `WinHttpSendRequest`, `WinHttpReceiveResponse`, `WinHttpQueryHeaders`, `WinHttpQueryDataAvailable`, `WinHttpReadData`, `WinHttpCrackUrl`, `WinHttpSetTimeouts`, `WinHttpCloseHandle`. For `endpoint.txt` its `KERNEL32.dll` holds the four file functions `GetModuleFileNameW`, `CreateFileW`, `ReadFile` and `CloseHandle`; `WriteFile` is not in the import table. The file holds no payload bytes and no `calc.exe` text; the address lies at file offset 40 984 and the file name at 41 044, both as UTF-16LE. Its sections: `.text` 0x9700, `.data` 0x310, `.rdata` 0x14b8, `.pdata` 0x468, `.xdata` 0x41c, `.bss` 0xcf0, `.idata` 0x1154, `.tls` 0x10, `.rsrc` 0xc988, `.reloc` 0xc0.
 
 **Where the payload lies.** The payload is a C array with initial values, so it lies in `.data`, as plain bytes. In the notepad program it starts at file offset `0x2e20`; the command string `C:\Windows\System32\calc.exe` lies 267 bytes later. In `Kalkylark.exe` the payload starts at `0x3220`. A hex editor shows the payload, and so does a signature scan. A reference program has neither.
 
@@ -222,18 +222,19 @@ sequenceDiagram
 
 **How the process ends.** When the user closes the window, `WM_DESTROY` makes the main thread call `PostQuitMessage`, the message loop ends and `WinMain` returns 0. The exit code is always 0, whatever the payload did. A payload that ends the whole process, for example with `ExitProcess`, closes the window at once.
 
-## The window and the two skins
+## The window and the three skins
 
-One source file contains both skins: the notepad in its own block (`#if SKIN == 1`) and the spreadsheet in its own (`#elif SKIN == 3`). The compile option `-D` selects one. Version 0.1.0 had a third skin, a text editor; version 0.2.0 removed it.
+One source file contains three skins: the notepad in its own block (`#if SKIN == 1`), the spreadsheet in its own (`#elif SKIN == 3`) and the calculator in its own (`#elif SKIN == 2`). The compile option `-D` selects one. Version 0.1.0 had a text editor as third skin; version 0.2.0 removed it and added the calculator late on 2026-12-15.
 
 | Skin | Window title | Size | Content control | What the user can do |
 | --- | --- | --- | --- | --- |
 | `notes` | Anteckningar | 760 × 600 | Rich edit control (`RICHEDIT50W` from `msftedit.dll`) in the system font | Type text; Enter gives a new line |
 | `sheet` | Tabell1 – Kalkylark | 900 × 600 | List view in report mode with grid lines, three columns and eight sample rows | Select a row; the name box shows `A1` to `A8` and the formula bar shows the first cell of the row |
+| `calc` | Kalkylator | 360 × 560 | A read-only text field as the display, and twenty buttons in five rows of four | Calculate with the four operations; `C`, `CE` and `←`; copy the result |
 
 All sizes are scaled with the screen's DPI: `px()` multiplies every pixel value with the DPI and divides by 96. On a screen at 100 percent nothing changes.
 
-The window has the usual frame: title bar, minimize, maximize and close buttons, and it can be resized, down to a smallest size of 520 × 360 pixels. On every size change, `layout` moves the controls so that they fill the window above the status bar. The notepad has a white background; the spreadsheet has the standard grey of dialogs.
+The window has the usual frame: title bar, minimize, maximize and close buttons, and it can be resized, down to a smallest size of 520 × 360 pixels (the calculator 280 × 440). On every size change, `layout` moves the controls so that they fill the window above the status bar. The notepad has a white background; the spreadsheet and the calculator have the standard grey of dialogs.
 
 The window is a normal Win32 window: a registered window class (`DecoyLoaderWindow`) with a window procedure that receives a message for every event. The procedure handles these and passes everything else to Windows:
 
@@ -246,16 +247,29 @@ The window is a normal Win32 window: a registered window class (`DecoyLoaderWind
 | `WM_NOTIFY` | The control reports a change | Notepad: the caret moved, so the status bar updates. Sheet: a row was selected |
 | `WM_DESTROY` | The window is closed | Ends the message loop |
 
+### The calculator skin
+
+The calculator is the window of the endpoint program `Kalkylator-endpoint.exe`. It is a calculator of the program's own that works; Windows' Calculator is started by the payload only, when the endpoint answers. Line numbers are those of `src/decoy_loader.c` of version 0.2.0.
+
+- **Display.** `create_content` (line 724) makes a read-only text field (`EDIT` with `ES_READONLY | ES_RIGHT`, 64 pixels high) that holds the number being typed, right aligned.
+- **Keys.** `create_toolbar` (line 735) makes the twenty buttons of `KEY_LABELS` (line 710): `C`, `CE`, `←`, `÷` / `7 8 9 ×` / `4 5 6 −` / `1 2 3 +` / `± 0 , =`. Each button sends its `WM_COMMAND` to `on_skin_command` (line 990), which hands it to `key_pressed` (line 848).
+- **The calculation.** The entry is text, `gEntry`, with a decimal comma; `entry_value` (line 790) reads it as a number, and `number_text` (line 776) writes a number back with at most twelve significant digits and a comma. `key_pressed` appends digits and the comma, and an operation sign stores the entry in `gStored` with the sign in `gPending`. `compute` (line 814) then does the four operations `+ − × ÷` on the stored number and the entry: `7 + 8 =` gives `15`, `9 × 6 =` gives `54`, `1,5 − 1 =` gives `0,5`. Division by zero (`5 ÷ 0 =`) puts `Division med noll` on the display and in the status bar; the next key but `C` starts over through `reset` (line 802).
+- **The keyboard.** `create_accelerators` (line 967) makes an accelerator table with the same keys as the buttons: the digits, `,` or `.`, `+ - * /` (also on the numeric key pad), Enter, Backspace, Esc (C) and Delete (CE). The message loop calls `TranslateAcceleratorW` first, so a key becomes a `WM_COMMAND`.
+- **The status bar.** `show_expression` (line 769) puts the expression in the first part (`7 + 8 = 15`); `show_initial_status` (line 941) puts `Standard` in the second.
+- **The menu.** `append_edit_menu` (line 957) adds **Kopiera resultat** (Ctrl+C) to **Redigera**; it calls `copy_text_to_clipboard` (line 354), which the spreadsheet's Kopiera rad uses too. **Arkiv → Ny** calls `reset`.
+- **The layout.** `layout` (line 746) gives the display and the keys a margin of 10 pixels and a gap of 6, and puts the pixels that do not divide evenly on the last row, so the keys reach the bottom margin.
+
 ## Menu bar, shortcuts and status bar
 
 Every skin has a menu bar that is created in `create_menu`. The commands are real: each one does what its name says.
 
 | Menu | Command | Shortcut | What it does |
 | --- | --- | --- | --- |
-| **Arkiv** | Ny | Ctrl+N | Notepad: empties the text. Sheet: selects the first row |
+| **Arkiv** | Ny | Ctrl+N | Notepad: empties the text. Sheet: selects the first row. Calculator: starts over |
 | **Arkiv** | Avsluta | | Closes the window |
 | **Redigera** | Ångra, Klipp ut, Kopiera, Klistra in, Ta bort, Markera allt | Ctrl+Z, Ctrl+X, Ctrl+C, Ctrl+V, Delete, Ctrl+A | Notepad: sent to the text control |
 | **Redigera** | Kopiera rad | Ctrl+C | Sheet: copies the selected row to the clipboard, cells separated by tabs |
+| **Redigera** | Kopiera resultat | Ctrl+C | Calculator: copies what the display shows to the clipboard |
 | **Visa** | Statusrad | | Shows or hides the status bar; the menu item shows a check mark |
 | **Hjälp** | Om | | A message box that names the program and says that it is a training demo from NorthDetect Loader |
 
@@ -269,6 +283,7 @@ The **status bar** (`msctls_statusbar32`) has two parts and shows only what is t
 | --- | --- | --- |
 | `notes` | `Rad 12, Kolumn 3`: the line and column of the caret, counted from 1 | `148 tecken`: the number of characters in the text |
 | `sheet` | `Rad 2 av 8`: the selected row | The cells of the selected row, separated by a vertical bar |
+| `calc` | The expression, for example `7 + 8 = 15` | `Standard` |
 
 The text control reports every move of the caret (`EN_SELCHANGE`) and every change of the text (`EN_CHANGE`), and the list view reports every new selection (`LVN_ITEMCHANGED`); the window procedure updates the status bar on each. When the window is created, `show_initial_status` fills the status bar at once, so it is never empty.
 
@@ -294,7 +309,7 @@ The text control reports every move of the caret (`EN_SELCHANGE`) and every chan
 | `SetWindowTextW`, `SetFocus` | user32 | Update the formula bar and set the focus in the spreadsheet |
 | `MessageBoxW` | user32 | The About box |
 | `wsprintfW` | user32 | Format the text of the status bar |
-| `OpenClipboard`, `EmptyClipboard`, `SetClipboardData`, `CloseClipboard`; `GlobalAlloc`, `GlobalLock`, `GlobalUnlock`, `GlobalFree` | user32; kernel32 | The spreadsheet's Kopiera rad |
+| `OpenClipboard`, `EmptyClipboard`, `SetClipboardData`, `CloseClipboard`; `GlobalAlloc`, `GlobalLock`, `GlobalUnlock`, `GlobalFree` | user32; kernel32 | The spreadsheet's Kopiera rad and the calculator's Kopiera resultat, through `copy_text_to_clipboard()` |
 
 All names that have a wide variant end in `W`: the program is compiled with `UNICODE`, so every text function is the variant that takes UTF-16 text. `CreateMenu`, `CreatePopupMenu` and the clipboard functions take no text.
 

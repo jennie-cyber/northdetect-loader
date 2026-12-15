@@ -15,7 +15,7 @@ The tool demonstrates the technique that trojans use. It is built to be studied,
 
 - runs the payload it is built with in its **own process and thread**. The builder embeds `src/payload_demo.h` or the bytes of a payload file given with `--payload`. A program built with `--endpoint` holds no payload: its payload thread fetches the bytes from the endpoint when the program starts. It does not write into another process and does not inject into one;
 - allocates memory as **read-and-write**, copies the payload, then changes it to **read-and-execute**. The memory is never writable and executable at the same time;
-- imports **no function for writing files or for the registry**. A program built without `--endpoint` also imports no file function for reading and no function for networking, and it opens no connection. A program built with `--endpoint` imports `WINHTTP.dll`, makes one connection, to the endpoint, each time it starts (see the next section), and imports four file functions to read `endpoint.txt`: `GetModuleFileNameW`, `CreateFileW`, `ReadFile` and `CloseHandle`. `WriteFile` is not in its import table. The program writes no file and changes no setting. The only thing that leaves the program is the spreadsheet's **Kopiera rad**, which puts the selected row on the clipboard;
+- imports **no function for writing files or for the registry**. A program built without `--endpoint` also imports no file function for reading and no function for networking, and it opens no connection. A program built with `--endpoint` imports `WINHTTP.dll`, makes one connection, to the endpoint, each time it starts (see the next section), and imports four file functions to read `endpoint.txt`: `GetModuleFileNameW`, `CreateFileW`, `ReadFile` and `CloseHandle`. `WriteFile` is not in its import table. The program writes no file and changes no setting. The only thing that leaves the window is text on the clipboard: the spreadsheet's **Kopiera rad** puts the selected row there, and the calculator's **Kopiera resultat** puts what the display shows, through the same `copy_text_to_clipboard()`;
 - installs **nothing** that survives a restart, and asks for **no administrator rights**;
 - is **not signed**;
 - carries an **application manifest** that turns on the Windows theme and declares that the program scales its window itself. It declares no execution level, so the program runs with the rights of the user, as before;
@@ -45,13 +45,13 @@ Microsoft Defender detects the demo payload as **`Trojan:Win64/Meterpreter.E`**.
 
 The detection was observed on the simple console loader of step 1, which holds the same payload apart from four bytes, and by the owner on the release of version 0.1.0. The programs of 0.2.0 contain the same payload bytes and were never scanned on Windows.
 
-Treat every file built with this tool as a detection: keep it in the lab, remove it afterwards, and do not upload it to a public multi-engine scanning service, which publishes the file. Defender was not run on the endpoint program `Anteckningar-endpoint.exe`: which name it gives that file is not known.
+Treat every file built with this tool as a detection: keep it in the lab, remove it afterwards, and do not upload it to a public multi-engine scanning service, which publishes the file. Defender was not run on the endpoint program `Kalkylator-endpoint.exe`: which name it gives that file is not known.
 
 The full analysis, with what is observed and what is not verified, is in [docs/detection-analysis.md](docs/detection-analysis.md).
 
 ## GitHub Actions workflow
 
-`.github/workflows/windows-reference.yml` builds and starts only programs without payload: the reference programs and `ui_probe.exe`. No test with a payload runs there, nothing with a payload is uploaded, and nothing in the workflow changes Defender or another protection; it only reads Defender's status. The tests of `--endpoint` that run there need no package beyond `pytest`: they compile the JSON and base64 reader and the check of `endpoint.txt` in plain C, check the address, and build one endpoint program for the release test. The workflow has run eight times on 2026-12-15; the last one, [run 49632413266](https://github.com/jennie-cyber/northdetect-loader/actions/runs/49632413266), passed every step.
+`.github/workflows/windows-reference.yml` builds and starts only programs without payload: the reference programs and `ui_probe.exe`. No test with a payload runs there, nothing with a payload is uploaded, and nothing in the workflow changes Defender or another protection; it only reads Defender's status. The tests of `--endpoint` that run there need no package beyond `pytest`: they compile the JSON and base64 reader and the check of `endpoint.txt` in plain C, check the address, and build one endpoint program for the release test. The workflow has run ten times on 2026-12-15; the last one, [run 49644721745](https://github.com/jennie-cyber/northdetect-loader/actions/runs/49644721745), passed every step.
 
 `.github/workflows/windows-endpoint.yml` would build and start an endpoint program on the runner with two harmless one- and two-byte answers. It is prepared and has not run; the owner decides whether it does.
 
@@ -61,7 +61,7 @@ Everything the builder and the program take from outside goes through these poin
 
 | Input | Who gives it | What the code does with it | Risk that remains |
 | --- | --- | --- | --- |
-| Skin (`--skin`) | The user | Must be one of two names, else the build stops | None |
+| Skin (`--skin`) | The user | Must be one of three names (`notes`, `sheet`, `calc`), else the build stops | None |
 | File name (`--out`) | The user | Must end in `.exe`, 1 to 40 characters from a fixed set of characters, no Windows device name. The same name goes into the version information and the manifest | The folder is not restricted. The command line overwrites an existing file without asking |
 | Icon (`--icon`) | The user | Must exist. Without one, the skin's own icon is used. Compiled by `windres` into the resource section | An invalid file stops the build with the compiler's message |
 | Payload (`--payload`) | The user | Must exist and must not be empty. The bytes are embedded unchanged and run when the program starts | The content is never checked. This is arbitrary code execution by design. A wrong file puts its bytes into the program |

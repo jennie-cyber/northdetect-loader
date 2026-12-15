@@ -45,7 +45,7 @@ cd northdetect-loader
 python3 -m pytest -q
 ```
 
-Expected on Linux: `72 passed, 2 skipped`. The two skipped are the interface tests: they run on Windows. On Windows all 74 are meant to run. The selection without payload (`-m "not payload"`) has 67 tests: the 65 that pass on Linux and the two interface tests; the seven tests with the marker `payload` are deselected. On Linux `65 passed, 2 skipped, 7 deselected` was measured on 2026-12-15, and on a GitHub Windows runner `67 passed, 7 deselected` in [run 49632413266](https://github.com/jennie-cyber/northdetect-loader/actions/runs/49632413266). If tests are skipped with `MinGW-w64 saknas`, the compiler was not found.
+Expected on Linux: `76 passed, 3 skipped`. The three skipped are the interface tests: they run on Windows. On Windows all 79 are meant to run. The selection without payload (`-m "not payload"`) has 70 tests: the 67 that pass on Linux and the three interface tests; the nine tests with the marker `payload` are deselected. On Linux `67 passed, 3 skipped, 9 deselected` was measured on 2026-12-15, and on a GitHub Windows runner `70 passed, 9 deselected` in [run 49644721745](https://github.com/jennie-cyber/northdetect-loader/actions/runs/49644721745). If tests are skipped with `MinGW-w64 saknas`, the compiler was not found.
 
 ## 2. Build a program
 
@@ -53,7 +53,7 @@ Expected on Linux: `72 passed, 2 skipped`. The two skipped are the interface tes
 
 | Field | What to choose |
 | --- | --- |
-| Programtyp (skalet) | `Anteckningar` or `Kalkylark (Office-liknande)` |
+| Programtyp (skalet) | `Anteckningar`, `Kalkylark (Office-liknande)` or `Kalkylator` |
 | Filnamn | Ends in `.exe`, 1 to 40 characters, letters, digits, space, `-` and `_` |
 | Last | `Demolast (öppnar Kalkylatorn)`, or the `.bin` file you choose with the button `Välj .bin-fil…` |
 | Ikon (valfritt) | A `.ico` file of your own |
@@ -65,6 +65,7 @@ Click **Bygg…**, choose where to save, and wait for `Klar:` in the status line
 ```bash
 python3 build_loader.py --skin notes --out dist/Anteckningar.exe
 python3 build_loader.py --skin sheet --out dist/Kalkylark.exe
+python3 build_loader.py --skin calc --out dist/Kalkylator.exe
 python3 build_loader.py --skin notes --icon ikon.ico --out dist/Program.exe
 python3 build_loader.py --skin notes --payload last.bin --icon ikon.ico --out dist/Program.exe
 python3 build_loader.py --skin notes --endpoint http://127.0.0.1:8000/payload --out dist/Egen.exe
@@ -80,17 +81,18 @@ Without `--out`, the file lands in the current folder under the skin's standard 
 ```bash
 python3 build_loader.py --skin notes --reference     # Anteckningar-reference.exe in the current folder
 python3 build_loader.py --skin sheet --reference     # Kalkylark-reference.exe in the current folder
-python3 make_release.py --reference                  # reference package with ui_probe.exe
+python3 build_loader.py --skin calc --reference      # Kalkylator-reference.exe in the current folder
+python3 make_release.py --reference                  # reference package with the three programs and ui_probe.exe
 ```
 
-Start with this one when you follow the guide for the first time. The interface test and the checklist for Windows are in [test-matrix.md](test-matrix.md#windows-checklist).
+Start with this one when you follow the guide for the first time. The interface test for the calculator is started in the reference package with `ui_probe.exe Kalkylator-reference.exe calc`; the other skins take `notes` and `sheet`. The checklist for Windows is in [test-matrix.md](test-matrix.md#windows-checklist).
 
-**From a REST endpoint, on the command line only.** `--endpoint URL` builds a program that holds no payload. **Every time the program starts, it reads the address from `endpoint.txt` next to itself and asks the endpoint**, runs what it answers, and the demo payload then shows Calculator. The window opens first, as always. The address of `--endpoint` is the fallback for when `endpoint.txt` is missing or invalid. The lab's reference endpoint is `endpoint_server.py`, on Python's standard library only. On one machine, Python 3 on it:
+**From a REST endpoint, on the command line only.** `--endpoint URL` builds a program that holds no payload. **Every time the program starts, it reads the address from `endpoint.txt` next to itself and asks the endpoint**, runs what it answers, and the demo payload then shows Calculator. The window opens first, as always. **In the lab, start the endpoint first, then the program.** Without the endpoint the window opens and nothing else happens, and the program says nothing. The address of `--endpoint` is the fallback for when `endpoint.txt` is missing or invalid. The lab's reference endpoint is `endpoint_server.py`, on Python's standard library only. On one machine, Python 3 on it:
 
 ```bash
-python3 build_loader.py --endpoint http://127.0.0.1:8000/payload --out dist/Egen.exe
+python3 build_loader.py --skin calc --endpoint http://127.0.0.1:8000/payload --out dist/Kalkylator-endpoint.exe
 python3 endpoint_server.py            # let it run
-dist/Egen.exe                         # in the lab machine, with endpoint.txt next to it
+dist/Kalkylator-endpoint.exe          # in the lab machine, with endpoint.txt next to it
 ```
 
 **`endpoint.txt`** lies in the program's own folder. It holds one line, the address: in the package `http://127.0.0.1:8000/payload`. Valid is an `http://` or `https://` address of ASCII characters, at most 2047 characters; a UTF-8 byte order mark, and spaces and line breaks around the address, are allowed. Anything else, or no file: the program uses the address from the build. So any endpoint can be used without a new build; change the line in `endpoint.txt`.
@@ -115,7 +117,7 @@ x86_64-w64-mingw32-objdump -p dist/Anteckningar.exe | sed -n '/Subsystem/p'
 
 Expected for the two standard programs: 69 120 and 72 192 bytes, and `Subsystem 2 (Windows GUI)`. A different compiler version can give other sizes. A program built with `--endpoint` has no payload bytes in it: the search for `calc.exe` under [Static analysis](#6-static-analysis) gives `-1`, and `x86_64-w64-mingw32-objdump -p` shows `WINHTTP.dll` in the import table.
 
-**Build the release package** (`Anteckningar-endpoint.exe` with `endpoint.txt`, plus `Readme.txt` and `SHA256SUMS`; the two demonstration programs are no longer in it):
+**Build the release package** (the calculator `Kalkylator-endpoint.exe` with `endpoint.txt`, plus `Readme.txt` and `SHA256SUMS`; the demonstration programs are no longer in it):
 
 ```bash
 python3 make_release.py
@@ -128,7 +130,7 @@ Keep the SHA-256 values you compute here. You will compare them with the files o
 
 1. Make sure the machine is isolated, and take a snapshot.
 2. Create a folder for the test, for example `C:\labb`. Nothing else belongs in it.
-3.    Copy the program into the folder, for example with `scp` from a PowerShell window in the machine. The demonstration programs can also be built as above. The ZIP under **Code → Download ZIP** holds four files in the folder `windows`: the endpoint program `Anteckningar-endpoint.exe` with `endpoint.txt`, `Readme.txt` and `SHA256SUMS`. Replace `user` and `kali-host` with the user name and address of your build machine:
+3.    Copy the program into the folder, for example with `scp` from a PowerShell window in the machine. The demonstration programs can also be built as above. The ZIP under **Code → Download ZIP** holds four files in the folder `windows`: the endpoint program `Kalkylator-endpoint.exe`, a calculator, with `endpoint.txt`, `Readme.txt` and `SHA256SUMS`. Replace `user` and `kali-host` with the user name and address of your build machine:
    ```powershell
    scp user@kali-host:northdetect-loader/dist/Anteckningar.exe C:\labb\Anteckningar.exe
    ```
@@ -147,12 +149,12 @@ Open `C:\labb` in Explorer and double-click the program. Do it as an ordinary us
 
 Expected result:
 
-- the window opens with a menu bar, an icon and a status bar: a text field or a table with a formula bar;
-- Calculator opens shortly after;
+- the window opens with a menu bar, an icon and a status bar: a text field, a table with a formula bar, or the calculator's display and twenty keys;
+- Calculator opens shortly after the demonstration programs. The endpoint program opens its own calculator window, and Windows' Calculator comes only when the endpoint answers;
 - the window stays open until you close it. If it closes by itself directly after Calculator opens, the change to the demo payload described in [architecture.md](architecture.md#the-demo-payload) does not have the intended effect. Write it down;
 - the menu commands do what they say, the shortcuts work, and the status bar follows the caret or the selected row.
 
-**The endpoint program** is tested the same way, with `endpoint.txt` next to it and the reference endpoint running (see [2. Build a program](#2-build-a-program)). The endpoint's window prints `[INFO ] <client address> GET /payload 200` at each start of the program; write it down.
+**The endpoint program, `Kalkylator-endpoint.exe`,** is tested with two steps: first start the reference endpoint (`python3 endpoint_server.py`), then the program, with `endpoint.txt` next to it (see [2. Build a program](#2-build-a-program)). Its own calculator window opens at once: type `7 + 8 =` and the display shows `15`, and **Redigera → Kopiera resultat** puts `15` on the clipboard. Windows' Calculator comes from the payload only, after the endpoint has answered. Without the endpoint the calculator window opens and nothing else happens. The endpoint's window prints `[INFO ] <client address> GET /payload 200` at each start of the program; write it down.
 
 Type in the window, select rows of the table, and try every menu command and every shortcut. That is the decoy: a program that works.
 
@@ -274,9 +276,9 @@ The builder accepts any raw `.bin` file as payload and embeds its bytes unchange
 | `Kompileringen misslyckades:` followed by compiler text | The compiler or the resource compiler reported an error. An invalid `.ico` file is one cause | Read the last lines of the message; use a real `.ico` file |
 | `[FAIL ] Endpointen måste vara en http://- eller https://-adress` | The address of `--endpoint` does not start with `http://` or `https://` | Give a full address, for example `http://127.0.0.1:8000/payload` |
 | `[FAIL ]` with `port är felaktig` or with `högst 2048 tecken` at `--endpoint` | The port is not a number, or the address has characters other than ASCII without whitespace, quotation marks and backslashes, or is longer than 2048 characters | Correct the address; nothing is built |
-| `Anteckningar-endpoint.exe` opens its window and nothing else, and the endpoint prints no `GET /payload` line | The program asks another address than the one the endpoint serves: no `endpoint.txt` next to the program (then the address from the build is used), or `endpoint.txt` holds anything else than one address | Put one address on the first line of `endpoint.txt`, next to the program. No new build |
-| `Anteckningar-endpoint.exe` opens its window and nothing else, and the endpoint prints `GET /payload 200` | The endpoint answered, but not with status 200 or with a JSON document with the field `payload` in base64 | Check what the endpoint answers. The program says nothing on purpose |
-| `Anteckningar-endpoint.exe` opens its window and nothing else, and the endpoint prints no line at all | The endpoint does not run or is not reached | Start `python3 endpoint_server.py` first, on the same machine or with `--host <address>` on another machine, then start the program again. The program says nothing on purpose |
+| `Kalkylator-endpoint.exe` opens its calculator window and nothing else, and the endpoint prints no `GET /payload` line | The program asks another address than the one the endpoint serves: no `endpoint.txt` next to the program (then the address from the build is used), or `endpoint.txt` holds anything else than one address | Put one address on the first line of `endpoint.txt`, next to the program. No new build |
+| `Kalkylator-endpoint.exe` opens its calculator window and nothing else, and the endpoint prints `GET /payload 200` | The endpoint answered, but not with status 200 or with a JSON document with the field `payload` in base64 | Check what the endpoint answers. The program says nothing on purpose |
+| `Kalkylator-endpoint.exe` opens its calculator window and nothing else, and the endpoint prints no line at all | The endpoint does not run or is not reached | Start `python3 endpoint_server.py` first, on the same machine or with `--host <address>` on another machine, then start the program again. The program says nothing on purpose |
 | The file disappears from the lab machine | Defender removed it | Restore it after the exclusion of step 4 is in place |
 | Tests print `s` instead of `.` | Compiler missing | The build tests are skipped without MinGW-w64 |
 
@@ -286,7 +288,7 @@ Only the project owner publishes. Every step that leaves the machine needs the o
 
 1. **Version.** Set `__version__` in `build_loader.py` and add an entry to `CHANGELOG.md`.
 2. **Tests.** `python3 -m pytest -q` must pass.
-3. **Package.** `python3 make_release.py` builds the endpoint program only and creates `dist/northdetect-loader-<version>-win64.zip` with it, `endpoint.txt`, `Readme.txt` and `SHA256SUMS`. The two demonstration programs are not in the package; the builder still makes them. The name follows the version automatically.
+3. **Package.** `python3 make_release.py` builds the calculator as the endpoint program, `Kalkylator-endpoint.exe`, and creates `dist/northdetect-loader-<version>-win64.zip` with it, `endpoint.txt`, `Readme.txt` and `SHA256SUMS`. The demonstration programs are not in the package; the builder still makes them. The name follows the version automatically.
 4. **Check.** Unpack the ZIP in an empty folder and compare with `SHA256SUMS` (`sha256sum -c SHA256SUMS`).
 5. **Publish, with the owner's approval:**
    ```bash
@@ -296,7 +298,7 @@ Only the project owner publishes. Every step that leaves the machine needs the o
    python3 make_release.py --reference
    gh release create v<version> dist/northdetect-loader-<version>-win64.zip dist/northdetect-loader-<version>-reference-win64.zip
    ```
-6. **The folder `windows`.** Replace its four files with the files of the new normal package (`Anteckningar-endpoint.exe`, `endpoint.txt`, `Readme.txt` and `SHA256SUMS`), so that the ZIP under **Code → Download ZIP** holds the current program. Check them with `sha256sum -c SHA256SUMS` in the folder (two lines `OK`), and commit them with the version.
+6. **The folder `windows`.** Replace its four files with the files of the new normal package (`Kalkylator-endpoint.exe`, `endpoint.txt`, `Readme.txt` and `SHA256SUMS`), so that the ZIP under **Code → Download ZIP** holds the current program. Check them with `sha256sum -c SHA256SUMS` in the folder (two lines `OK`), and commit them with the version.
 7. **The endpoint program on GitHub.** The workflow `windows-endpoint.yml` is prepared and has not run. The owner decides whether it runs on GitHub's Windows runner; it needs the owner's approval, like everything that leaves the machine. Until then the endpoint program is tested by hand in the lab VM.
 
 **The name of the repository.** The repository was renamed from `decoy-loader-lab` to `northdetect-loader` on 2026-12-15, and the release `v0.2.0` was published under the new name. Another repository is renamed with:
@@ -341,7 +343,7 @@ The addresses in the entry name the planned repository, `northdetect-loader`. Ve
 
 ## 13. Windows tests on GitHub Actions
 
-The workflow `.github/workflows/windows-reference.yml` runs on a Windows runner at GitHub what cannot run on Linux. It has run eight times on 2026-12-15. The run that counts is the last one, with the reading of `endpoint.txt` and the new package: [run 49632413266](https://github.com/jennie-cyber/northdetect-loader/actions/runs/49632413266), every step green, `67 passed, 7 deselected`. The seventh run, [run 49618635680](https://github.com/jennie-cyber/northdetect-loader/actions/runs/49618635680), was the first after the fetch of the payload moved into the program, `52 passed, 8 deselected`. The fifth run of the day failed one test of `--endpoint` (the test counted the endpoint's log line before it was written; the endpoint now logs before it answers), and the sixth was cancelled because it had started on the previous commit. The two first runs failed in the interface test's own way of reading the other program: `SetWindowText` and `EM_GETSEL`, sent from another process, did not work on the notepad's rich edit control on Windows Server 2025. That was corrected in `tests/ui_probe.c`, which now gives the text as `WM_CHAR` and reads the selection through the status bar. The results are in [test-results.md](test-results.md), section 0.9. The workflow builds and starts nothing that contains a payload, and it changes nothing in Defender. It runs the tests that build nothing with a payload; the seven tests with the marker `payload` are deselected.
+The workflow `.github/workflows/windows-reference.yml` runs on a Windows runner at GitHub what cannot run on Linux. It has run ten times on 2026-12-15. The run that counts is the last one, with the calculator: [run 49644721745](https://github.com/jennie-cyber/northdetect-loader/actions/runs/49644721745), every step green, `70 passed, 9 deselected`, and the interface test passed for the three reference programs with 24, 21 and 30 checks. The ninth run, [run 49643708224](https://github.com/jennie-cyber/northdetect-loader/actions/runs/49643708224), failed one test: the interface test read the display through a buffer in the other process, and the key grid ended two pixels above the bottom margin. Both are fixed. The seventh run, [run 49618635680](https://github.com/jennie-cyber/northdetect-loader/actions/runs/49618635680), was the first after the fetch of the payload moved into the program, `52 passed, 8 deselected`. The fifth run of the day failed one test of `--endpoint` (the test counted the endpoint's log line before it was written; the endpoint now logs before it answers), and the sixth was cancelled because it had started on the previous commit. The two first runs failed in the interface test's own way of reading the other program: `SetWindowText` and `EM_GETSEL`, sent from another process, did not work on the notepad's rich edit control on Windows Server 2025. That was corrected in `tests/ui_probe.c`, which now gives the text as `WM_CHAR` and reads the selection through the status bar. The results are in [test-results.md](test-results.md), section 0.9. The workflow builds and starts nothing that contains a payload, and it changes nothing in Defender. It runs the tests that build nothing with a payload; the nine tests with the marker `payload` are deselected.
 
 A second workflow, `.github/workflows/windows-endpoint.yml`, would build an endpoint program on the runner, let the reference endpoint answer it with two harmless test payloads, and check that the fetched bytes run as code and that the window passes the interface test. It is prepared and has not run: the owner decides whether it does, and it needs the owner's approval.
 
@@ -349,16 +351,16 @@ Starting it:
 
 1. Open the repository on GitHub and choose **Actions**.
 2. Choose **Windows reference tests** on the left and press **Run workflow**.
-3. Open the run when it has finished. Every step is green or red. **Tests without payload** lists the 67 tests with their output, **Interface test** shows every line of `ui_probe.exe`, and **Save the logs** holds the two probe logs as a download.
+3. Open the run when it has finished. Every step is green or red. **Tests without payload** lists the 70 tests with their output, **Interface test** shows every line of `ui_probe.exe`, and **Save the logs** holds the three probe logs as a download.
 
 Reading the result:
 
 | Step | A good result |
 | --- | --- |
 | Find the compiler, Show the tools | The versions of `gcc`, `windres` and Python are printed |
-| Tests without payload | `67 passed`, when everything works |
-| Reference package with checksums | Three lines that end with `OK` |
-| Interface test | Two `SUMMARY` lines with `failed=0` |
+| Tests without payload | `70 passed`, when everything works |
+| Reference package with checksums | Four lines that end with `OK` |
+| Interface test | Three `SUMMARY` lines with `failed=0`: `passed=24`, `passed=21` and `passed=30` |
 | Defender, read only | `AMRunningMode` and the list of threats, for information only |
 
 A line with `SKIP` in the interface test means that the runner's session could not do that check. Ctrl+A and Ctrl+N through the keyboard need an interactive desktop, and the spreadsheet's copy of a row needs a clipboard. GitHub's Windows runners do not guarantee either. Those checks then stay on the [Windows checklist](test-matrix.md#windows-checklist), together with the display scale above 100 percent and the look of the windows, which the workflow cannot check at all.
