@@ -16,7 +16,7 @@ Every result below comes from the command named next to it, run on the day that 
 
 ## 0. Version 0.2.0, 2026-12-15
 
-Version 0.2.0 is the distribution version: the builder takes the demo payload or a payload file of one's own, and the text editor is gone. The argument `--endpoint` was added on 2026-12-15 in the same version number: the built program holds no payload and fetches it from a REST endpoint when it starts. What changed is in `CHANGELOG.md`. What has run on Windows is in section 0.9: 52 of the 60 tests, the reference programs and the interface test, on a GitHub Windows runner. Section 0.10 holds the owner's manual test: both demonstration programs were started on a Windows machine and opened Calculator. Section 0.13 is about the endpoint program: it has not been run on Windows.
+Version 0.2.0 is the distribution version: the builder takes the demo payload or a payload file of one's own, and the text editor is gone. The argument `--endpoint` was added on 2026-12-15 in the same version number: the built program holds no payload and fetches it from a REST endpoint when it starts. Since the evening of 2026-12-15 the package holds only that program, `Anteckningar-endpoint.exe`, with `endpoint.txt`: the program reads the address from the file next to itself at every start, and falls back to the address from the build when the file is missing or invalid. The two demonstration programs are no longer distributed; the builder still makes them. What changed is in `CHANGELOG.md`. What has run on Windows is in section 0.9: 67 of the 74 tests, the reference programs and the interface test, on a GitHub Windows runner. Section 0.10 holds the owner's manual tests: both demonstration programs were started on a Windows machine and opened Calculator; the endpoint program of the previous build opened the window but no Calculator. Section 0.13 is about the endpoint program: the current build has not been run.
 
 ### 0.1 Environment
 
@@ -29,17 +29,17 @@ Version 0.2.0 is the distribution version: the builder takes the demo payload or
 | Compiler | `x86_64-w64-mingw32-gcc` 16-win32 (GCC) |
 | Resource compiler | GNU windres 2.47 |
 | Project version | 0.2.0 (`python3 build_loader.py --version` prints `build_loader.py 0.2.0`) |
-| `--endpoint` | `python3 build_loader.py --skin notes --endpoint http://127.0.0.1:8765/payload --out Egen.exe`, 2026-12-15: after the banner `[INFO ] The program fetches the payload from this endpoint when it starts: http://127.0.0.1:8765/payload`, then `[INFO ] Building` and `[ OK  ] Built`, 71 680 bytes, exit code 0. The built file holds no payload; the address is in it as a UTF-16 string; `WINHTTP.dll` is imported |
-| Tests | 60 tests. The tests of the endpoint use the reference endpoint on the loopback address with plain HTTP; the decoder is compiled with the machine's own C compiler |
+| `--endpoint` | `python3 build_loader.py --skin notes --endpoint http://127.0.0.1:8765/payload --out Egen.exe`, 2026-12-15: after the banner `[INFO ] Fallback endpoint, used by the program when endpoint.txt next to it is missing or invalid: http://127.0.0.1:8765/payload`, then `[INFO ] Building` and `[ OK  ] Built`, 73 216 bytes, exit code 0. The built file holds no payload; the address and the file name `endpoint.txt` are in it as UTF-16 strings; `WINHTTP.dll` and the file functions are imported |
+| Tests | 74 tests. The tests of the endpoint use the reference endpoint on the loopback address with plain HTTP; the decoder and the check of `endpoint.txt` are compiled with the machine's own C compiler |
 | Windows | The tests that need Windows ran on a GitHub runner: `windows-2025`, Microsoft Windows Server 2025, image 20261207.648, Python 3.14.10, `gcc.exe` 15.2.0 (MinGW-Builds), GNU windres 2.46.0.20260210; the step "Install pytest" installs `pytest==9.1.1`. The owner's manual test of the two demonstration programs (section 0.10) ran on a Windows machine whose version was not reported |
 
 ### 0.2 Automated tests on Linux
 
 Command, run in the project folder: `python3 -m pytest -q`
 
-Result: **58 passed, 2 skipped, 0 failed, 0 warnings** in 9.42 s. The two skipped tests are the interface tests: they start Windows programs and run only on Windows. They passed on the GitHub Windows runner (section 0.9).
+Result, 2026-12-15 in a clean copy of 41 files: **72 passed, 2 skipped, 0 failed, 0 warnings** in 8.25 s. Earlier the same day: 58 passed, 2 skipped in 9.42 s. The two skipped tests are the interface tests: they start Windows programs and run only on Windows. They passed on the GitHub Windows runner (section 0.9).
 
-`python3 -m pytest -q -m "not payload" --strict-markers` selects the tests that build nothing with a payload: **50 passed, 2 skipped, 8 deselected** in 4.33 s. The marker `payload` sits on exactly the eight tests that build a program with a payload. It is registered in `tests/conftest.py`; the same selection passes with `--strict-markers`. `pytest.ini` makes a start without arguments look in the folder `tests` only. The GitHub workflow runs this selection.
+`python3 -m pytest -q -m "not payload" --strict-markers` selects the tests that build nothing with a payload: **65 passed, 2 skipped, 7 deselected** in 4.90 s (earlier the same day: 50 passed, 2 skipped, 8 deselected in 4.33 s). The marker `payload` sits on exactly the seven tests that build a program with a payload; the test of the normal package lost the marker because the package holds no payload. It is registered in `tests/conftest.py`; the same selection passes with `--strict-markers`. `pytest.ini` makes a start without arguments look in the folder `tests` only. The GitHub workflow runs this selection.
 
 | Test | What it verifies | Result |
 | --- | --- | --- |
@@ -55,7 +55,7 @@ Result: **58 passed, 2 skipped, 0 failed, 0 warnings** in 9.42 s. The two skippe
 | `test_program_holds_exactly_the_demo_payload` (2 cases) | A program built without `--payload` holds the 296 bytes of `src/payload_demo.h` plus the closing zero exactly once | Passed |
 | `test_command_line_builds_and_reports_the_file` | The command line builds a file and prints `[ OK  ] Built <path>` and the file with its size and SHA-256 | Passed |
 | `test_command_line_reports_errors_without_traceback` | A bad file name gives exit code 2 and `[FAIL ] Filnamnet` (Swedish `[FEL  ] Filnamnet`), without a traceback | Passed |
-| `test_release_zip_holds_programs_and_matching_checksums` | The normal package holds the three programs and `Readme.txt`; every value in `SHA256SUMS` is right; the endpoint program holds no payload and the address | Passed |
+| `test_release_zip_holds_program_endpoint_file_and_matching_checksums` | The normal package holds `Anteckningar-endpoint.exe`, `endpoint.txt` and `Readme.txt`; every value in `SHA256SUMS` is right; the endpoint program holds no payload and the address as UTF-16LE; `endpoint.txt` holds the address. No marker `payload` | Passed, on Linux and on the GitHub runner |
 | `test_builds_with_an_icon` | The pixel data of an icon you give yourself is in the program | Passed |
 | `test_builds_a_reference_program_without_payload` (2 cases) | The reference program has no shellcode, no `VirtualAlloc`, `VirtualFree` or `CreateThread`, and is marked `Reference build: no payload` | Passed |
 | `test_builds_the_interface_probe` | `ui_probe.exe` builds as a console program | Passed |
@@ -72,26 +72,27 @@ Result: **58 passed, 2 skipped, 0 failed, 0 warnings** in 9.42 s. The two skippe
 | `test_every_byte_of_a_payload_survives_the_endpoint_answer` | 300 marked bytes and the 296 bytes of the demo payload make the round trip through base64 and the decoder | Passed |
 | `test_endpoint_address_is_checked_before_building` (7 cases) | `ftp://`, an address without a host, a port that is not a number, a space, a quotation mark, a non-ASCII letter and an address over 2048 characters are each refused with their own message, exit code 2, and nothing is built | Passed |
 | `test_endpoint_cannot_be_combined_with_payload_or_reference` | `--endpoint` with `--payload` and with `--reference` both end with exit code 2 before anything is built | Passed |
-| `test_builds_a_program_that_fetches_the_payload_when_it_starts` | A program built with `--endpoint` is a window program that holds the address as UTF-16, imports `WINHTTP.dll` and `WinHttpOpen`, holds no payload byte and no `calc.exe`, and keeps the five memory steps; the `[INFO ]` line names the address | Passed |
+| `test_endpoint_file_holds_one_address` (14 cases) | `tests/decode_probe.c endpoint`: the address for a line with an address, also with a byte order mark and with spaces and line breaks around it, for an `https` address with a port, a query and a fragment, and for exactly 2047 characters; nothing for no scheme, `ftp://`, `http://` alone, a space, a tab, a non-ASCII host, two lines, 2048 characters, an empty file, and a file with only a byte order mark and line breaks | Passed, on Linux and on the GitHub runner |
+| `test_builds_a_program_that_fetches_the_payload_when_it_starts` | A program built with `--endpoint` is a window program that holds the address and the file name `endpoint.txt` as UTF-16, imports `WINHTTP.dll`, `WinHttpOpen` and the four file functions `GetModuleFileNameW`, `CreateFileW`, `ReadFile` and `CloseHandle`, holds no payload byte, no `calc.exe` and no `WriteFile`, and keeps the five memory steps; the `[INFO ]` line names the fallback address | Passed, on Linux and on the GitHub runner |
 
-The test `test_custom_payload_is_refused` of the morning is removed because it checked the opposite. The thirteen tests of the fetch at build time went with the fetch; the endpoint program and its decoder have thirty tests in their place. Expected on a Windows machine, not run: `58 passed`. On the GitHub Windows runner `52 passed, 8 deselected` was measured (section 0.9).
+The test `test_custom_payload_is_refused` of the morning is removed because it checked the opposite. The thirteen tests of the fetch at build time went with the fetch; the endpoint program, its decoder and `endpoint.txt` have 45 tests in their place. Expected on a Windows machine, not run: `74 passed`. On the GitHub Windows runner `67 passed, 7 deselected` was measured (section 0.9).
 
 ### 0.3 Build from a clean unpacked copy
 
-Purpose: show that the project works from the files alone, as a download from GitHub will hold them after a commit. Method: copy every file that the commit will hold (36 files, the folder `windows/` left out because it is made by this step) into an empty folder outside the project, and work only there.
+Purpose: show that the project works from the files alone, as a download from GitHub will hold them after a commit. Method: copy every file that the commit will hold (41 files in the evening of 2026-12-15; 36 files earlier that day, the folder `windows/` left out because it is made by this step) into an empty folder outside the project, and work only there.
 
 | Step | Result |
 | --- | --- |
-| `python3 -m pytest -q` | 58 passed, 2 skipped in 9.43 s. Measured on the committed source with the endpoint program |
-| `python3 -m pytest -q -m "not payload" --strict-markers` | 50 passed, 2 skipped, 8 deselected in 4.25 s |
-| README example 4: `python3 endpoint_server.py --port 8765 &`, then `python3 build_loader.py --skin notes --endpoint http://127.0.0.1:8765/payload --out dist/Egen.exe` | The endpoint prints `[ OK  ] Endpoint http://127.0.0.1:8765/payload serves 296 bytes. Ctrl+C stops it.` The builder prints `[INFO ] The program fetches the payload from this endpoint when it starts: http://127.0.0.1:8765/payload`, then `[INFO ] Building` and `[ OK  ] Built dist/Egen.exe`, 71 680 bytes, exit code 0. The endpoint logs nothing at the build: the program asks when it starts, on Windows |
-| `python3 make_release.py` | The banner, three `[INFO ]` lines, then `[ OK  ] Built dist/northdetect-loader-0.2.0-win64.zip` with size and SHA-256 |
+| `python3 -m pytest -q` | 72 passed, 2 skipped in 8.25 s (evening). Earlier that day: 58 passed, 2 skipped in 9.43 s, measured on the committed source with the endpoint program |
+| `python3 -m pytest -q -m "not payload" --strict-markers` | 65 passed, 2 skipped, 7 deselected in 4.90 s. Earlier that day: 50 passed, 2 skipped, 8 deselected in 4.25 s |
+| README example 4: `python3 endpoint_server.py --port 8765 &`, then `python3 build_loader.py --skin notes --endpoint http://127.0.0.1:8765/payload --out dist/Egen.exe` | Run again in the evening of 2026-12-15, after `endpoint.txt` was added: the endpoint prints `[ OK  ] Endpoint http://127.0.0.1:8765/payload serves 296 bytes. Ctrl+C stops it.` The builder printed `[INFO ] Fallback endpoint, used by the program when endpoint.txt next to it is missing or invalid: http://127.0.0.1:8765/payload`, then `[INFO ] Building dist/Egen.exe` and `[ OK  ] Built dist/Egen.exe`, 73 216 bytes, exit code 0. The endpoint logs nothing at the build: the program asks when it starts, on Windows |
+| `python3 make_release.py` | The banner, one `[INFO ]` line (three earlier that day), then `[ OK  ] Built dist/northdetect-loader-0.2.0-win64.zip` with size and SHA-256 |
 | `python3 make_release.py --reference` | The banner, two `[INFO ]` lines, then `[ OK  ] Built dist/northdetect-loader-0.2.0-reference-win64.zip` with size and SHA-256 |
-| Unpack the normal ZIP, then `sha256sum -c SHA256SUMS` | 3 times `OK` |
+| Unpack the normal ZIP, then `sha256sum -c SHA256SUMS` | 2 times `OK` (evening; 3 times earlier that day) |
 | Unpack the reference ZIP, then `sha256sum -c SHA256SUMS` | 3 times `OK` |
 | `python3 build_loader.py --version` | `build_loader.py 0.2.0` |
-| The four programs built without `--endpoint` and the published programs of the previous commit | Every section the same (`.text`, `.data`, `.rdata`, `.pdata`, `.xdata`, `.idata`, `.tls`, `.rsrc`, `.reloc`), for `Anteckningar.exe`, `Kalkylark.exe`, `Anteckningar-reference.exe` and `Kalkylark-reference.exe`; `ui_probe.exe` too, except its `.rsrc`, which it does not have |
-| The files of `windows/` after the copy | The five files of the normal package of this build, byte for byte: 3 times `OK` |
+| The four programs built without `--endpoint` and the published programs of the previous commit | Every section the same (`.text`, `.data`, `.rdata`, `.pdata`, `.xdata`, `.idata`, `.tls`, `.rsrc`, `.reloc`), for `Anteckningar.exe`, `Kalkylark.exe`, `Anteckningar-reference.exe` and `Kalkylark-reference.exe`; `ui_probe.exe` too, except its `.rsrc`, which it does not have. Measured earlier that day |
+| The files of `windows/` after the copy | The four files of the normal package, byte for byte: 2 times `OK` (evening). Earlier that day, with five files: 3 times `OK` |
 
 ### 0.4 Machine code compared with the source of the original school project
 
@@ -114,17 +115,18 @@ Built on 2026-12-15 from the clean copy of section 0.3 and published the same da
 
 #### Normal package
 
-Built again on 2026-12-15 from the clean copy of section 0.3 after the endpoint program was added, and published the same day in the place of the earlier assets of release `v0.2.0`.
+Built again on 2026-12-15 in the evening, after the two demonstration programs were removed from the package and `endpoint.txt` was added, and published the same day in the place of the earlier assets of release `v0.2.0`.
 
-`northdetect-loader-0.2.0-win64.zip`: 90 007 bytes, SHA-256 `43d9276a02b98a4e51419c8fa1e165694bcd6260fca17b30139f88f2e1c796d7`.
+`northdetect-loader-0.2.0-win64.zip`: 31 959 bytes, SHA-256 `bf279aaaa73f991cb73822a826bc9ff30f553fc7a177cef421e993ebbe32eaf3`.
 
 | File | Size (bytes) | SHA-256 |
 | --- | --- | --- |
-| `Anteckningar.exe` | 69 120 | `071b3c3a6741a82bf216b6f84f92e3ff57c8a95b80e183bdee5c5afcd454fd43` |
-| `Kalkylark.exe` | 72 192 | `0c978a5a8a142196b7d107af4ab1651bfeed9d5892879087a2fd5b8109238849` |
-| `Anteckningar-endpoint.exe` | 72 192 | `4847780f909aed3ded85bb75f8220508de69dee43a75af4270d6e5bdd5604734` |
-| `Readme.txt` | 1 423 | Text file, not a program, so it is not in `SHA256SUMS` |
-| `SHA256SUMS` | 255 | Holds the three values above |
+| `Anteckningar-endpoint.exe` | 73 728 | `839e9332f059a34a24f2f476270250c5169291fe8f204915ac7483444c28a80f` |
+| `endpoint.txt` | 30 | `0117b46ade1a1f83e3e9fea7e03333d8c1fd7bce0a15a497ae7291a011a13cca`. Holds `http://127.0.0.1:8000/payload` and one line break |
+| `Readme.txt` | 2 146 | `dac78f3dbfa7cd9cff29cd6c2b7e8c6397f287fa1066c28d1ba6b44eff45e7b4`. Text file, not a program, so it is not in `SHA256SUMS` |
+| `SHA256SUMS` | 171 | `0499b2a110db9899e641807384cf1fb29c78fd902de8eb30b8f22d65c17d324d`. Holds the values of the program and of `endpoint.txt` |
+
+Earlier that day the package held three programs: `northdetect-loader-0.2.0-win64.zip` was 90 007 bytes with SHA-256 `43d9276a02b98a4e51419c8fa1e165694bcd6260fca17b30139f88f2e1c796d7`, `Anteckningar.exe` 69 120 bytes, `Kalkylark.exe` 72 192 bytes and `Anteckningar-endpoint.exe` 72 192 bytes.
 
 #### Reference package
 
@@ -138,11 +140,11 @@ Built again on 2026-12-15 from the clean copy of section 0.3 after the endpoint 
 | `Readme.txt` | 831 | Text file, not a program, so it is not in `SHA256SUMS` |
 | `SHA256SUMS` | 262 | Holds the three values above |
 
-Every value was recomputed from the files in the ZIPs and compared with `SHA256SUMS`: all six match. The two demonstration programs and the reference package were built again: their SHA-256 values changed with the build time and the checksum in the header, and every section is the same as before (section 0.4). What is new is `Anteckningar-endpoint.exe`, with its line in `Readme.txt`.
+In the evening every value was recomputed from the files in the ZIPs and compared with `SHA256SUMS`: 2 times `OK` for the normal package and 3 times `OK` for the reference package. Every build gives a new hash: two builds of the same source gave two different SHA-256 values while `.text`, `.rdata` and `.data` were identical (the PE time stamp and the checksum differ). The reference package is unchanged on the release.
 
 #### The folder `windows` in the repository
 
-On 2026-12-15, on the owner's request, the files of the normal package were committed to the repository as `windows/`, so that the ZIP under **Code → Download ZIP** on the page of the repository holds the programs without any other step. Since the endpoint program was added, the folder holds the five files of the normal package. Checked the same day after the push of commit `0d0598b`, without an account: that ZIP was downloaded (GitHub makes it anew at every download, so its size and its SHA-256 change with every commit), unpacked, and `sha256sum -c SHA256SUMS` in `windows/` gave 3 times `OK`. The three programs have the sizes and the SHA-256 values in the table above: they are byte for byte the files of the release package. The two packages on the release page were downloaded the same way, without an account, and their SHA-256 values are the two above.
+On 2026-12-15, on the owner's request, the files of the normal package were committed to the repository as `windows/`, so that the ZIP under **Code → Download ZIP** on the page of the repository holds the program without any other step. Since the evening the folder holds the four files of the normal package: `Anteckningar-endpoint.exe`, `endpoint.txt`, `Readme.txt` and `SHA256SUMS`. Checked the same day after the push of commit `0d0598b`, without an account, when the folder still held five files: that ZIP was downloaded (GitHub makes it anew at every download, so its size and its SHA-256 change with every commit), unpacked, and `sha256sum -c SHA256SUMS` in `windows/` gave 3 times `OK`. Those five files had the sizes and the SHA-256 values of the package of that time; the four files of the folder since the evening have the sizes and the SHA-256 values in the table above. The two packages on the release page were downloaded the same way, without an account, and their SHA-256 values are the two above.
 
 ### 0.6 Static facts of the built programs
 
@@ -154,10 +156,10 @@ Commands: `x86_64-w64-mingw32-objdump -h` and `-p` on the built programs; a sear
 | Digital signature | None. The certificate table of every program is empty |
 | Sections of `Anteckningar.exe` | `.text` 0x2850 at 0x400, `.data` 0x230 at 0x2e00, `.rdata` 0xd98 at 0x3200, `.pdata` 0x27c at 0x4000, `.xdata` 0x1ec at 0x4400, `.bss` 0x1c0 (not in the file), `.idata` 0xbbc at 0x4600, `.tls` 0x10 at 0x5200, `.rsrc` 0xb608 at 0x5400, `.reloc` 0x70 at 0x10c00 |
 | Sections of `Kalkylark.exe` | `.text` 0x2cd0 at 0x400, `.data` 0x230 at 0x3200, `.rdata` 0xf38 at 0x3600, `.pdata` 0x288 at 0x4600, `.xdata` 0x210 at 0x4a00, `.bss` 0x1c0 (not in the file), `.idata` 0xd14 at 0x4e00, `.tls` 0x10 at 0x5c00, `.rsrc` 0xb880 at 0x5e00, `.reloc` 0xa4 at 0x11800 |
-| Sections of `Anteckningar-endpoint.exe` | `.text` 0x30e0 at 0x400, `.data` 0xe0 at 0x3600, `.rdata` 0xe18 at 0x3800, `.pdata` 0x294 at 0x4800, `.xdata` 0x220 at 0x4c00, `.bss` 0x1c0 (not in the file), `.idata` 0xdf0 at 0x5000, `.tls` 0x10 at 0x5e00, `.rsrc` 0xb630 at 0x6000, `.reloc` 0x70 at 0x11800 |
-| Imported functions | `Anteckningar.exe`: `KERNEL32.dll` 18, `USER32.dll` 28, `msvcrt.dll` 27, `GDI32.dll` 3, `COMCTL32.dll` 1. `Kalkylark.exe` adds 11 functions for the clipboard and text. `Anteckningar-endpoint.exe`: as `Anteckningar.exe`, with `msvcrt.dll` 29 and `WINHTTP.dll` 11: `WinHttpCloseHandle`, `WinHttpConnect`, `WinHttpCrackUrl`, `WinHttpOpen`, `WinHttpOpenRequest`, `WinHttpQueryDataAvailable`, `WinHttpQueryHeaders`, `WinHttpReadData`, `WinHttpReceiveResponse`, `WinHttpSendRequest`, `WinHttpSetTimeouts` |
-| What is not imported | In the four programs without `--endpoint`: no network library, no file or registry function, no function for writing into another process. The endpoint program imports `WINHTTP.dll` with the eleven functions above and no other network library. No program imports a file or registry function, or a function for writing into another process. All six programs were compared with a list of such libraries and functions |
-| Payload position | `Anteckningar.exe` 0x2e20 (`11808`), `Kalkylark.exe` 0x3220 (`12832`). The command text lies 267 bytes later in each. `Anteckningar-endpoint.exe` has no payload byte and no `calc.exe`; its address lies at 0x3828 (`14376`) as a UTF-16 string, and the User-Agent `NorthDetect Loader/0.2.0` is in the file too |
+| Sections of `Anteckningar-endpoint.exe` (evening) | `.text` 0x34f0, `.data` 0xe0, `.rdata` 0xe38, `.pdata` 0x294, `.xdata` 0x224, `.bss` 0x1c0 (not in the file), `.idata` 0xeb4, `.tls` 0x10, `.rsrc` 0xb630, `.reloc` 0x70 |
+| Imported functions | `Anteckningar.exe`: `KERNEL32.dll` 18, `USER32.dll` 28, `msvcrt.dll` 27, `GDI32.dll` 3, `COMCTL32.dll` 1. `Kalkylark.exe` adds 11 functions for the clipboard and text. `Anteckningar-endpoint.exe`: as `Anteckningar.exe`, with `msvcrt.dll` 29 and `WINHTTP.dll` 11: `WinHttpCloseHandle`, `WinHttpConnect`, `WinHttpCrackUrl`, `WinHttpOpen`, `WinHttpOpenRequest`, `WinHttpQueryDataAvailable`, `WinHttpQueryHeaders`, `WinHttpReadData`, `WinHttpReceiveResponse`, `WinHttpSendRequest`, `WinHttpSetTimeouts`. Since the evening it also imports the four file functions `GetModuleFileNameW`, `CreateFileW`, `ReadFile` and `CloseHandle` from `KERNEL32.dll`; `WriteFile` is not in the import table |
+| What is not imported | In the four programs without `--endpoint`: no network library, no file or registry function, no function for writing into another process. The endpoint program imports `WINHTTP.dll` with the eleven functions above and no other network library; it reads one file and imports no function that writes one. No program imports a registry function, or a function for writing into another process. All six programs were compared with a list of such libraries and functions |
+| Payload position | `Anteckningar.exe` 0x2e20 (`11808`), `Kalkylark.exe` 0x3220 (`12832`). The command text lies 267 bytes later in each. `Anteckningar-endpoint.exe` has no payload byte and no `calc.exe`; its address lies at file offset 15400 and the file name `endpoint.txt` at 15460, both as UTF-16 strings (evening), and the User-Agent `NorthDetect Loader/0.2.0` is in the file too |
 | Reference programs | No payload bytes and no command text. `KERNEL32.dll` 14 functions (`Kalkylark-reference.exe` 17): without `VirtualAlloc`, `VirtualFree`, `CreateThread` and `CloseHandle`. The C runtime's `VirtualProtect` and `VirtualQuery` remain in every build |
 | Interface test | Console program, 56 320 bytes, no payload bytes |
 | `sizeof(payload)` | 297 (296 bytes plus the closing zero), confirmed by a static assertion |
@@ -203,12 +205,12 @@ The banner, checked by hand on Linux:
 
 ### 0.9 Windows: the GitHub runner, 2026-12-15
 
-The workflow "Windows reference tests" (`.github/workflows/windows-reference.yml`) was started by hand on 2026-12-15. The run that counts is [49618635680](https://github.com/jennie-cyber/northdetect-loader/actions/runs/49618635680), on commit `ec622574fe`, 18:44 to 18:45 UTC, after the endpoint program was added. **Conclusion: success. Every step green.** The earlier runs [49606290481](https://github.com/jennie-cyber/northdetect-loader/actions/runs/49606290481), on commit `079b4a6b1e`, 17:45 to 17:46 UTC, when the fetch was still in the builder, and [49561934880](https://github.com/jennie-cyber/northdetect-loader/actions/runs/49561934880), on commit `d942b0d838`, 14:22 to 14:23 UTC, before that, had every step green too. The file still states `on: workflow_dispatch`, `permissions: contents: read` and `runs-on: windows-2025`; checked on 2026-12-15 on Linux: valid YAML (PyYAML), repeated after the install line changed; and the seventh run executed all seven `run` steps on the runner's PowerShell without error. The second workflow, [windows-endpoint.yml](https://github.com/jennie-cyber/northdetect-loader/blob/main/.github/workflows/windows-endpoint.yml), is valid YAML too and has not run.
+The workflow "Windows reference tests" (`.github/workflows/windows-reference.yml`) was started by hand on 2026-12-15, eight times in all. The run that counts is [49632413266](https://github.com/jennie-cyber/northdetect-loader/actions/runs/49632413266), on commit `954076ab8b`, in the evening, after the package was reduced to the endpoint program and `endpoint.txt`. **Conclusion: success. Every step green.** The run before it, [49618635680](https://github.com/jennie-cyber/northdetect-loader/actions/runs/49618635680), on commit `ec622574fe`, 18:44 to 18:45 UTC, after the endpoint program was added, had every step green too. The earlier runs [49606290481](https://github.com/jennie-cyber/northdetect-loader/actions/runs/49606290481), on commit `079b4a6b1e`, 17:45 to 17:46 UTC, when the fetch was still in the builder, and [49561934880](https://github.com/jennie-cyber/northdetect-loader/actions/runs/49561934880), on commit `d942b0d838`, 14:22 to 14:23 UTC, before that, had every step green too. The file still states `on: workflow_dispatch`, `permissions: contents: read` and `runs-on: windows-2025`; checked on 2026-12-15 on Linux: valid YAML (PyYAML), repeated after the install line changed; and the seventh run executed all seven `run` steps on the runner's PowerShell without error. The second workflow, [windows-endpoint.yml](https://github.com/jennie-cyber/northdetect-loader/blob/main/.github/workflows/windows-endpoint.yml), is valid YAML too and has not run.
 
 | Step | Result |
 | --- | --- |
-| Install pytest (`python -m pip install pytest==9.1.1`) | Installed. The step installed `requests` too until this run |
-| Tests without payload (`python -m pytest -q -rA -m "not payload"`) | **52 passed, 8 deselected** in 22.39 s. The two interface tests, which are skipped on Linux, ran here and passed, and so did the twenty decoder tests, compiled with the runner's MinGW-w64, the seven address checks and the build of the endpoint program. So 52 of the 60 tests have passed on Windows; the eight tests with the marker `payload` were not run |
+| Install pytest (`python -m pip install pytest==9.1.1`) | Installed. The step installed `requests` too until run 49618635680 |
+| Tests without payload (`python -m pytest -q -rA -m "not payload"`) | **67 passed, 7 deselected** in 20.82 s, in run 49632413266 (52 passed, 8 deselected in 22.39 s in run 49618635680). The two interface tests, which are skipped on Linux, ran here and passed, and so did the twenty decoder tests, the fourteen tests of `endpoint.txt`, compiled with the runner's MinGW-w64, the seven address checks, the build of the endpoint program and the test of the normal package, which built the endpoint program there. So 67 of the 74 tests have passed on Windows; the seven tests with the marker `payload` were not run |
 | Reference package with checksums (`python make_release.py --reference`, then `Get-FileHash` against `SHA256SUMS`) | `Anteckningar-reference.exe`, `Kalkylark-reference.exe` and `ui_probe.exe`: 3 times `OK` |
 | Interface test, `ui_probe.exe Anteckningar-reference.exe notes` | **SUMMARY passed=24 failed=0 skipped=0**, DPI 96, interactive desktop: yes |
 | Interface test, `ui_probe.exe Kalkylark-reference.exe sheet` | **SUMMARY passed=21 failed=0 skipped=0**, DPI 96, interactive desktop: yes |
@@ -233,22 +235,24 @@ The other runs of the same day:
 | https://github.com/jennie-cyber/northdetect-loader/actions/runs/49606290481 (commit `079b4a6b1e`), after the fetch with `requests` was added to the builder | 34 passed, 9 deselected | Every step green. The thirteen new tests without the marker `payload` passed, with their endpoints on the loopback address |
 | https://github.com/jennie-cyber/northdetect-loader/actions/runs/49617159078 (commit `50de073a42`), after the fetch moved into the program | 51 passed, 1 failed | The test of the reference endpoint counted two logged requests where three were made: the server wrote its log line after the answer, and the client of the 404 request had returned before it. The server now logs before it answers |
 | Run 49618193631 | Cancelled | It had started on the previous commit: the push and the dispatch went out at the same moment |
-| https://github.com/jennie-cyber/northdetect-loader/actions/runs/49618635680 (commit `ec622574fe`) | 52 passed, 8 deselected | Every step green. The run that counts |
+| https://github.com/jennie-cyber/northdetect-loader/actions/runs/49618635680 (commit `ec622574fe`) | 52 passed, 8 deselected | Every step green |
+| https://github.com/jennie-cyber/northdetect-loader/actions/runs/49632413266 (commit `954076ab8b`), after the package was reduced to the endpoint program and `endpoint.txt` | 67 passed, 7 deselected in 20.82 s | Every step green. The run that counts |
 
 So the two failures were in the test's way of reading the other program, not in the program: `SetWindowText` and `EM_GETSEL` from another process did not work on the notepad's rich edit control on Windows Server 2025. The tests changed (`tests/ui_probe.c`: `put_text`, and the selection read through the status bar; `tests/test_build_loader.py`: true colour on Windows). `src/decoy_loader.c` was not changed.
 
 Verified on a GitHub Windows runner (Windows Server 2025), not on a Windows 10 or 11 desktop:
 
-- Building on Windows with the runner's MinGW-w64 15.2.0: the reference programs, the interface test, the reference package, and the endpoint program (built, not started).
-- The JSON field and the base64 decoder of the endpoint program, compiled with the runner's MinGW-w64: their 20 tests passed.
+- Building on Windows with the runner's MinGW-w64 15.2.0: the reference programs, the interface test, the reference package, and the endpoint program (built, not started), with the file functions for `endpoint.txt` since the evening.
+- The JSON field and the base64 decoder of the endpoint program and the check of `endpoint.txt`, compiled with the runner's MinGW-w64: their 20 and 14 tests passed.
 - The builder's command line on Windows: the tests `test_command_line_reports_errors_without_traceback` and `test_version_has_no_banner_and_the_help_menu_has_it` passed there, so `--help`, `--lang sv --help`, `--lang de --help` and `--version` work on Windows.
 - The banner tests on Windows: the approved art, the narrow forms, and true colour as the mode of a terminal on Windows (`paint_mode()` returns `truecolor` there). The colours themselves were not looked at in a Windows terminal: no step of the workflow shows the banner.
-- 52 of the 60 automated tests.
+- 67 of the 74 automated tests.
 
-Not run by the workflow, and not reported by the owner either (the owner's own test is section 0.10):
+Not run by the workflow, and not reported by the owner either (the owner's own tests are section 0.10):
 
-- The eight tests with the marker `payload`.
+- The seven tests with the marker `payload`.
 - The endpoint program, started: that it asks the endpoint, gets the JSON and runs the bytes. The owner decided on 2026-12-15 that it does not run on GitHub's runner. `windows-endpoint.yml` is prepared for that run and has not run (section 0.13).
+- Reading `endpoint.txt` on Windows.
 - Defender's reaction to the programs of version 0.2.0. The runner's real-time protection was off, and the workflow builds nothing with a payload.
 - DPI scaling other than 96 (100 percent); the look on a real screen (theme, sharpness).
 - The builder's window (Tkinter) on Windows.
@@ -268,24 +272,29 @@ The owner tested the two demonstration programs by hand on a Windows machine and
 
 This is the first run of the demonstration programs of version 0.2.0 on Windows. It shows one thing: both start and open Calculator. Every other point about the demonstration programs on Windows stays as it was. Nothing was changed in the programs for this section, and no test was repeated.
 
+The two demonstration programs are no longer distributed since the evening of 2026-12-15: the package and the folder `windows/` hold only the endpoint program with `endpoint.txt`. The builder still makes them, and this test stands as evidence for the window code and the five memory steps that the endpoint program shares. It is not a test of the endpoint program.
+
+The owner's later test of the endpoint program, with the previous build on 2026-12-15: the window opened, Calculator did not. The cause is not established, because the program says nothing when the fetch fails. The current build, which reads the address from `endpoint.txt`, has not been run.
+
 ### 0.11 Documentation
 
 | Check | Result |
 | --- | --- |
-| Relative links and their anchors in the 14 Markdown files of the commit | Script, 2026-12-15, after the last change to the documents: 203 links checked, 0 problems. Every code fence is closed, every table row has as many cells as its table's header, and the English and Swedish README have the same shape: 14 second-level and 34 third-level headings, 13 tables with 142 rows and 28 code blocks each |
-| English and Swedish README | The same 14 second-level and 34 third-level headings, 13 tables with 142 rows and 28 code blocks each. The code blocks are the same, except translated comments, the three mermaid diagrams and the help menu, which the English file shows in English and the Swedish file in Swedish (`--lang sv --help`). The English file has the headings of the teacher's list |
-| Line references in the two walkthroughs | Script: 159 table rows in the Swedish walkthrough and 64 references in the English code walkthrough checked against the sources after the endpoint program was added. All match |
-| SHA-256 values in the documents | Every value is the hash of a file that exists: the two packages of version 0.2.0 with their programs, the five files of the folder `windows/` (those of the normal package), the two local packages of the original school project, `loader.exe` and the 296 bytes of the demo payload |
+| Relative links and their anchors in the 14 Markdown files of the commit | Script, 2026-12-15, after the last change to the documents: 205 links checked, 0 problems. Every code fence is closed, every table row has as many cells as its table's header, and the English and Swedish README have the same shape: 14 second-level and 34 third-level headings, 13 tables with 142 rows and 30 code blocks each |
+| English and Swedish README | The same 14 second-level and 34 third-level headings, 13 tables with 142 rows and 30 code blocks each. The code blocks are the same, except translated comments, the three mermaid diagrams and the help menu, which the English file shows in English and the Swedish file in Swedish (`--lang sv --help`). The English file has the headings of the teacher's list |
+| Line references in the two walkthroughs | Script: 170 table rows in the Swedish walkthrough and 75 references in the English code walkthrough checked against the sources after `endpoint.txt` was added. All match |
+| SHA-256 values in the documents | Every value is the hash of a file that exists: the two packages of version 0.2.0 with their programs (the normal package with the four files of the evening), the four files of the folder `windows/` (those of the normal package), the two local packages of the original school project, `loader.exe` and the 296 bytes of the demo payload |
 | The examples of the README | On 2026-12-15, after the endpoint program was added: example 4, the endpoint program, and the four new rows of the error table were run in a clean copy as written and printed what the README says; no command with exit code 2 made a file. Both `make_release.py` commands and the builds of both skins ran in the clean copy too, and gave the programs of the packages. The help text in both README files is the actual output of `--help` and `--lang sv --help`. The two `wget` commands of the installation part were run as written, without an account, after the push of commit `0d0598b`: each gave its file, `sha256sum -c SHA256SUMS` in `windows/` gave 3 times `OK`, and the package gave its SHA-256. The other examples ran earlier the same day on code that has not changed since. The PowerShell command names the same address as the `wget` command for Windows; it was not run on Windows |
 
 ### 0.12 Not verified
 
 | Point | Why |
 | --- | --- |
-| The 60 automated tests on Windows | 52 of the 60 passed on the GitHub Windows runner (section 0.9); eight were not run |
-| The eight tests with the marker `payload` on Windows | Not run |
-| The endpoint program, started: that it asks the endpoint, gets the JSON and runs the bytes | **Not run anywhere.** The owner decided on 2026-12-15 that it does not run on GitHub's runner (section 0.13) |
-| The endpoint program against an endpoint on another machine, with https and a certificate of its own | Not run. Nothing has started the program |
+| The 74 automated tests on Windows | 67 of the 74 passed on the GitHub Windows runner (section 0.9); seven were not run |
+| The seven tests with the marker `payload` on Windows | Not run |
+| The endpoint program, started: that it asks the endpoint, gets the JSON and runs the bytes | **Not run with the current build anywhere.** With the previous build the owner's test on 2026-12-15 opened the window but no Calculator; the cause is not established (section 0.10). The owner decided on 2026-12-15 that it does not run on GitHub's runner (section 0.13) |
+| Reading `endpoint.txt` on Windows | Not run. The check of the content is tested on Linux and on the runner, in plain C; the Windows calls around it are not |
+| The endpoint program against an endpoint on another machine, with https and a certificate of its own | Not run. `endpoint_server.py --host <address>` for another machine was not run either; only `127.0.0.1` was tested |
 | Colours in Windows Terminal, PowerShell and cmd | Not seen: needs Windows |
 | The interface test: title, menus, shortcuts, status bar, icon, layout, end | Passed on the GitHub Windows runner for both reference programs (section 0.9). Not seen on Windows 10 or 11 |
 | DPI scaling at 125 or 150 percent | Not run |
@@ -295,26 +304,29 @@ This is the first run of the demonstration programs of version 0.2.0 on Windows.
 | The patched demo payload at run time | It opened Calculator on Windows in the owner's test (section 0.10). That the window stays open afterwards, which is the purpose of the patch, was not reported |
 | Behaviour-based detection, EDR, other antivirus engines | Not available in the lab |
 | Building on macOS | Not run there. Building on Windows passed on the GitHub Windows runner (section 0.9) |
-| The workflow for GitHub Actions | Has run: seven runs on 2026-12-15, the last with every step green (section 0.9). The second workflow, `windows-endpoint.yml`, is prepared and has not run |
+| The workflow for GitHub Actions | Has run: eight runs on 2026-12-15, the last with every step green (section 0.9). The second workflow, `windows-endpoint.yml`, is prepared and has not run |
 | Building through the builder's window | Not tested: the window was only looked at |
 | The builder's window on Windows | Not run |
 
 ### 0.13 The endpoint program, 2026-12-15
 
-`Anteckningar-endpoint.exe` is new in the normal package and in the folder `windows/`. It holds no payload and asks `http://127.0.0.1:8000/payload` when it starts, with Windows' own WinHTTP.
+`Anteckningar-endpoint.exe` is since the evening of 2026-12-15 the only program in the normal package and in the folder `windows/`, next to `endpoint.txt`. It holds no payload. At every start it reads the address from `endpoint.txt` next to itself; when the file is missing or invalid it uses the address from the build, `http://127.0.0.1:8000/payload`. It asks that address with Windows' own WinHTTP.
 
 | Point | Result |
 | --- | --- |
-| The code | `endpoint_payload()` in `src/decoy_loader.c`: one GET, timeouts of 5, 5, 10 and 10 seconds, status 200, at most 16 MiB. `json_string_field()` and `base64_decode()` in `src/endpoint_decode.h`. Then the five memory steps through `run_payload()` |
-| Built on Linux | Yes: 72 192 bytes, in the package and in `windows/`. No compiler warning with `-Wall -Wextra`, for both skins |
-| Built on the GitHub Windows runner | Yes, in run 49618635680: `test_builds_a_program_that_fetches_the_payload_when_it_starts` passed there |
-| The decoder | 20 tests on Linux and 20 on the runner, with the machine's own C compiler in both places |
+| The code | `endpoint_from_file()` in `src/decoy_loader.c` reads `endpoint.txt` in the program's own folder (`GetModuleFileNameW`, `CreateFileW`, `ReadFile`, `CloseHandle`) and `endpoint_address()` in `src/endpoint_decode.h` checks the content: one line with an `http://` or `https://` address of ASCII characters from `!` to `~`, at most 2047 characters; a UTF-8 byte order mark and spaces and line breaks around the address are allowed. Then `endpoint_payload()`: one GET, timeouts of 5, 5, 10 and 10 seconds, status 200, at most 16 MiB. `json_string_field()` and `base64_decode()` in `src/endpoint_decode.h`. Then the five memory steps through `run_payload()`. The program reads one file and writes nothing: `WriteFile` is not imported |
+| `endpoint.txt` | 30 bytes: `http://127.0.0.1:8000/payload` and one line break. `SHA256SUMS` lists it with the program. For another machine: `python endpoint_server.py --host <that machine's address>` and `http://<that address>:8000/payload` in the file; no new build. Not run: only `127.0.0.1` was tested |
+| Trust | Whoever can write in the program's folder can point it at another endpoint; the answer is never checked. The program says nothing when the fetch fails, so a wrong address looks like no endpoint |
+| Built on Linux | Yes: 73 728 bytes, in the package and in `windows/`. No compiler warning with `-Wall -Wextra`, for the endpoint build of both skins and for `tests/decode_probe.c` with the system compiler |
+| Built on the GitHub Windows runner | Yes, in run 49632413266: `test_builds_a_program_that_fetches_the_payload_when_it_starts` passed there, and so did the test of the normal package |
+| The decoder and the file check | 20 and 14 tests on Linux and on the runner, with the machine's own C compiler in both places |
 | The address check | 7 cases on Linux and on the runner |
-| **Started on Windows** | **Not run.** The owner decided on 2026-12-15 that the program does not run on GitHub's runner. The workflow `.github/workflows/windows-endpoint.yml` is prepared for it: it would start the program twice against the reference endpoint on the runner, with two harmless answers of one and two bytes. It has not run. The owner tests the program in the lab VM |
+| **Started on Windows** | **The current build: not run.** With the previous build, on 2026-12-15, the owner's test opened the window but no Calculator; the cause is not established, because the program says nothing when the fetch fails. The owner decided on 2026-12-15 that the program does not run on GitHub's runner. The workflow `.github/workflows/windows-endpoint.yml` is prepared for it: it would start the program twice against the reference endpoint on the runner, with two harmless answers of one and two bytes. It has not run. The owner tests the program in the lab VM |
 | Started on Linux | Not possible: it is a Windows program and the machine has no Wine |
+| Defender on the endpoint program | Not tested. `Trojan:Win64/Meterpreter.E` was observed on the programs that hold the demo payload |
 | With the demo payload: Calculator opens | Not run and not seen |
 | An endpoint on another machine; https; a certificate of its own | Not run |
-| What happens when the endpoint fails to answer | Written from the code: the window stays and nothing runs. Not observed |
+| What happens when the endpoint fails to answer | Written from the code: the window stays and nothing runs. The owner's test of the previous build is consistent with it; the cause is not established |
 
 The sections from here on are the results of the original school project, measured on 2026-12-07 and 2026-12-08: three programs, with the option to build with a custom payload. They are kept unchanged as the record of that state.
 

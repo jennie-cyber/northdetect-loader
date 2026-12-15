@@ -21,7 +21,7 @@ How NorthDetect Loader is built, what the built file contains, and what the prog
 | Builder | `build_loader.py` (Python, standard library and Tk only) | Turns a choice of skin, file name, payload (a file, or an address for `--endpoint`) and icon into a Windows program |
 | Reference endpoint | `endpoint_server.py` (Python, standard library only) | Answers a payload as JSON on `/payload`, for the lab and the tests; a program built with `--endpoint` fetches from it when it starts |
 | Program | `src/decoy_loader.c` with `src/payload_demo.h` as the payload header, and `src/endpoint_decode.h` for the endpoint program | The program that is built: the window, the skins and the payload thread |
-| Packaging | `make_release.py` | Builds the two demonstration programs and the endpoint program, and packs them with `Readme.txt` and `SHA256SUMS` |
+| Packaging | `make_release.py` | Builds the endpoint program and packs it with `endpoint.txt`, `Readme.txt` and `SHA256SUMS`. The two demonstration programs are built by `build_loader.py` only; they are not in the package |
 
 The builder needs two external tools: `gcc` and `windres` from MinGW-w64, which compiles Windows programs from Linux, Windows or macOS. The builder itself never runs a payload and never runs the program it builds.
 
@@ -96,7 +96,7 @@ The compiler's output is captured. If a command fails, the last 1 500 characters
 | --- | --- | --- | --- |
 | Reference (`--reference`) | `-DDECOY_NO_PAYLOAD` | None, no thread | Nothing: `WinMain` starts no thread |
 | Normal (without `--reference` and `--endpoint`) | `payload.h`: the demo payload or the file given with `--payload` | Yes, in `.data` | Runs the five steps on the array `payload` |
-| Endpoint (`--endpoint URL`) | `-DDECOY_ENDPOINT=L"<address>"`, `-lwinhttp`, no `payload.h` | None; the address as a UTF-16 string | `endpoint_payload()` fetches the bytes, then `run_payload()` runs the five steps on them |
+| Endpoint (`--endpoint URL`) | `-DDECOY_ENDPOINT=L"<address>"`, `-lwinhttp`, no `payload.h` | None; the address as a UTF-16 string, and the file name `endpoint.txt` | `endpoint_from_file()` reads `endpoint.txt` next to the program and `endpoint_address()` checks the line; the address from the build is the fallback. Then `endpoint_payload()` fetches the bytes and `run_payload()` runs the five steps on them |
 
 The four programs built without `--endpoint` (the two demo programs and the two reference programs) are unchanged section for section by the endpoint program. Everything below about the window, the menus, the payload bytes and the PE file describes them.
 
@@ -105,18 +105,19 @@ The four programs built without `--endpoint` (the two demo programs and the two 
 With `--endpoint URL` the payload is nowhere on the build machine: the built program fetches it when it starts. The chain is:
 
 ```text
-the program starts → one GET with WinHTTP to the address → JSON, field "payload" → base64 → run_payload(): the five memory steps
+the program starts → endpoint.txt in the program's folder: one address, else the address from the build → one GET with WinHTTP to the address → JSON, field "payload" → base64 → run_payload(): the five memory steps
 ```
 
-**At build time** the builder checks the address (`http://` or `https://`, a host, a port that is a number, ASCII only, no whitespace, quotation marks or backslashes, at most 2048 characters), refuses `--endpoint` together with `--payload` or `--reference`, prints `[INFO ] The program fetches the payload from this endpoint when it starts: <address>` and builds with `-DDECOY_ENDPOINT`. Nothing is fetched.
+**At build time** the builder checks the address (`http://` or `https://`, a host, a port that is a number, ASCII only, no whitespace, quotation marks or backslashes, at most 2048 characters), refuses `--endpoint` together with `--payload` or `--reference`, prints an `[INFO ]` line that names the address as the fallback, the one used when `endpoint.txt` is missing or invalid, and builds with `-DDECOY_ENDPOINT`. Nothing is fetched.
 
 **At run time**, in `src/decoy_loader.c`, the window opens first as always: `WinMain` starts `payload_thread` and then creates the window. The thread does this:
 
-1. `endpoint_payload()` splits the address with `WinHttpCrackUrl`, opens a WinHTTP session with `WinHttpOpen`, sets the timeouts with `WinHttpSetTimeouts` (5 seconds for the name, 5 for the connection, 10 for the request, 10 for the answer) and makes one `GET` (`WinHttpConnect`, `WinHttpOpenRequest`, `WinHttpSendRequest`, `WinHttpReceiveResponse`). The User-Agent is `NorthDetect Loader/0.2.0`; the proxy is the user's system proxy setting. For `https` the certificate must be trusted by the machine; a certificate it does not trust fails.
-2. The status is read with `WinHttpQueryHeaders` and must be 200. The answer is read with `WinHttpQueryDataAvailable` and `WinHttpReadData`, at most 16 MiB (`ENDPOINT_LIMIT`).
-3. `json_string_field()` in `src/endpoint_decode.h` finds the first key named `payload` on any level of the JSON and returns its value as a string with the escapes read; `\u` is refused.
-4. `base64_decode()` in the same file decodes the string. Whitespace is skipped, padding may be absent, and the result must have at least one byte.
-5. `run_payload(bytes, length)` runs the same five memory steps as the demo payload, described under [Runtime](#runtime-process-threads-and-memory).
+1. `endpoint_from_file()` reads `endpoint.txt` in the program's own folder with `GetModuleFileNameW`, `CreateFileW`, `ReadFile` and `CloseHandle`, and hands the content to `endpoint_address()` in `src/endpoint_decode.h`, which is plain C and tested on Linux. Valid is one line with an `http://` or `https://` address of ASCII characters from `!` to `~`, at most 2047 characters; a UTF-8 byte order mark, and spaces and line breaks around the address, are allowed. Anything else, or no file: the address from the build is used. The program writes nothing: `WriteFile` is not in its import table.
+2. `endpoint_payload()` splits the address with `WinHttpCrackUrl`, opens a WinHTTP session with `WinHttpOpen`, sets the timeouts with `WinHttpSetTimeouts` (5 seconds for the name, 5 for the connection, 10 for the request, 10 for the answer) and makes one `GET` (`WinHttpConnect`, `WinHttpOpenRequest`, `WinHttpSendRequest`, `WinHttpReceiveResponse`). The User-Agent is `NorthDetect Loader/0.2.0`; the proxy is the user's system proxy setting. For `https` the certificate must be trusted by the machine; a certificate it does not trust fails.
+3. The status is read with `WinHttpQueryHeaders` and must be 200. The answer is read with `WinHttpQueryDataAvailable` and `WinHttpReadData`, at most 16 MiB (`ENDPOINT_LIMIT`).
+4. `json_string_field()` in `src/endpoint_decode.h` finds the first key named `payload` on any level of the JSON and returns its value as a string with the escapes read; `\u` is refused.
+5. `base64_decode()` in the same file decodes the string. Whitespace is skipped, padding may be absent, and the result must have at least one byte.
+6. `run_payload(bytes, length)` runs the same five memory steps as the demo payload, described under [Runtime](#runtime-process-threads-and-memory).
 
 When anything fails, `endpoint_payload()` returns `NULL` and the thread ends with the result 1: the program says nothing, the window stays and no code runs. Every handle is closed with `WinHttpCloseHandle`.
 
@@ -129,7 +130,7 @@ The builder does not know what the endpoint will answer, and the program does no
 | `GET /` | `{"name": "NorthDetect Loader reference endpoint", "payload_url": "/payload", "bytes": 296, "sha256": "8aa47dcf594680ceb9f7e68d8468065109f4b75388d884949a1568675a9b72b2"}` |
 | `GET /payload` | `{"payload": "<the payload in base64>"}`; by default the 296 bytes of the demo payload |
 
-Any other path gets status 404. Its default address is `build_loader.ENDPOINT_URL`, `http://127.0.0.1:8000/payload`. So the lab needs one machine: build `python3 build_loader.py --endpoint http://127.0.0.1:8000/payload --out Egen.exe`, start `python3 endpoint_server.py`, then start `Egen.exe`. That build was run on 2026-12-15: exit code 0, the line `[INFO ] The program fetches the payload from this endpoint when it starts: <address>`, and the built file held the address as UTF-16LE and no payload byte. The endpoint program has not been run on Windows.
+Any other path gets status 404. Its default address is `build_loader.ENDPOINT_URL`, `http://127.0.0.1:8000/payload`. So the lab needs one machine: unpack the package, start `python3 endpoint_server.py`, then start `Anteckningar-endpoint.exe`; `endpoint.txt` next to it holds `http://127.0.0.1:8000/payload`. An endpoint on another machine is started with `python3 endpoint_server.py --host <that machine's address>`, and `endpoint.txt` then holds `http://<that address>:8000/payload`. No new build is needed for either; only `127.0.0.1` was tested. The endpoint program has not been run on Windows.
 
 ## The PE file
 
@@ -177,7 +178,7 @@ The spreadsheet adds 11 functions: the clipboard functions (`OpenClipboard`, `Em
 
 There is no import for networking (no `ws2_32.dll`), none for files or the registry (`CreateFile`, `RegOpenKey`), and none for writing into another process (`WriteProcessMemory`, `CreateRemoteThread`). The program cannot do any of that. The payload, however, resolves its own functions at run time, so the import table says nothing about what a payload can do.
 
-**The endpoint program** (`Anteckningar-endpoint.exe`, 72 192 bytes) imports one library more: `WINHTTP.dll` (11): `WinHttpOpen`, `WinHttpConnect`, `WinHttpOpenRequest`, `WinHttpSendRequest`, `WinHttpReceiveResponse`, `WinHttpQueryHeaders`, `WinHttpQueryDataAvailable`, `WinHttpReadData`, `WinHttpCrackUrl`, `WinHttpSetTimeouts`, `WinHttpCloseHandle`. `msvcrt.dll` has 29 functions there. The file holds no payload bytes and no `calc.exe` text; the address lies at file offset 14 376 as UTF-16LE. Its sections: `.text` 0x30e0, `.data` 0xe0, `.rdata` 0xe18, `.idata` 0xdf0, `.rsrc` 0xb630.
+**The endpoint program** (`Anteckningar-endpoint.exe`, 73 728 bytes) imports one library more: `WINHTTP.dll` (11): `WinHttpOpen`, `WinHttpConnect`, `WinHttpOpenRequest`, `WinHttpSendRequest`, `WinHttpReceiveResponse`, `WinHttpQueryHeaders`, `WinHttpQueryDataAvailable`, `WinHttpReadData`, `WinHttpCrackUrl`, `WinHttpSetTimeouts`, `WinHttpCloseHandle`. For `endpoint.txt` its `KERNEL32.dll` holds the four file functions `GetModuleFileNameW`, `CreateFileW`, `ReadFile` and `CloseHandle`; `WriteFile` is not in the import table. The file holds no payload bytes and no `calc.exe` text; the address lies at file offset 15 400 and the file name at 15 460, both as UTF-16LE. Its sections: `.text` 0x34f0, `.data` 0xe0, `.rdata` 0xe38, `.pdata` 0x294, `.xdata` 0x224, `.bss` 0x1c0, `.idata` 0xeb4, `.tls` 0x10, `.rsrc` 0xb630, `.reloc` 0x70.
 
 **Where the payload lies.** The payload is a C array with initial values, so it lies in `.data`, as plain bytes. In the notepad program it starts at file offset `0x2e20`; the command string `C:\Windows\System32\calc.exe` lies 267 bytes later. In `Kalkylark.exe` the payload starts at `0x3220`. A hex editor shows the payload, and so does a signature scan. A reference program has neither.
 
@@ -287,6 +288,7 @@ The text control reports every move of the caret (`EN_SELCHANGE`) and every chan
 | `SystemParametersInfoW`, `CreateFontIndirectW` | user32, gdi32 | Read the system font and create fonts |
 | `GetDC`, `ReleaseDC`, `GetDeviceCaps`, `MulDiv` | user32, gdi32, kernel32 | Read the screen's DPI and scale pixel values with it |
 | `LoadLibraryW` | kernel32 | Loads `msftedit.dll`, which holds the rich edit control |
+| `GetModuleFileNameW`, `CreateFileW`, `ReadFile`, `CloseHandle` | kernel32 | Only in the endpoint program: find and read `endpoint.txt` in the program's folder |
 | `CreateMenu`, `CreatePopupMenu`, `AppendMenuW`, `CheckMenuItem` | user32 | Build the menu bar and mark the Statusrad item |
 | `CreateAcceleratorTableW`, `TranslateAcceleratorW`, `DestroyAcceleratorTable` | user32 | The keyboard shortcuts |
 | `SetWindowTextW`, `SetFocus` | user32 | Update the formula bar and set the focus in the spreadsheet |
@@ -363,5 +365,6 @@ The two payload headers are identical except for the four bytes that hold the ha
 | Any payload given is embedded unchanged: a file with `--payload` | `build()`, `write_payload_header()` | The builder does not know what a payload does. Only use payloads you generated yourself |
 | The endpoint program contacts a remote endpoint at every start and runs what it answers, unchecked | `endpoint_payload()`, `run_payload()` in `src/decoy_loader.c` | The endpoint decides what runs on the computer. `https` with a trusted certificate is the only protection on the way; there is no option that ignores certificate errors. Only use an endpoint you run yourself |
 | Programs without `--endpoint` open no connection | no network import | The address is in the file only in the endpoint program |
+| The endpoint program takes its address from `endpoint.txt` in its own folder; the address from the build is the fallback | `endpoint_from_file()`, `endpoint_address()` | Whoever can write in that folder chooses the endpoint. Nothing checks the answer, and a failed fetch is silent |
 | The compiler runs with an argument list, without a shell | `_run()` | File names cannot be mistaken for shell commands |
 | The temporary build folder is private and removed afterwards | `build()` | No leftover `payload.h` with the payload bytes on disk |

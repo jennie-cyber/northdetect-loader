@@ -110,13 +110,13 @@ Done on 2026-12-15 on Linux, on the programs of the two packages of 0.2.0, witho
 
 | Question | Result |
 | --- | --- |
-| What does the import table let the program do? | The notepad imports 77 functions from `KERNEL32.dll`, `USER32.dll`, `msvcrt.dll`, `GDI32.dll` and `COMCTL32.dll`; the spreadsheet adds 11 functions for the clipboard and text. No network library, no file or registry function, no function for writing into another process. The five programs without `--endpoint` of the packages were compared with a list of such libraries and functions: nothing found. The sixth, the endpoint program, imports `WINHTTP.dll` and nothing else of the list (next table) |
+| What does the import table let the program do? | The notepad imports 77 functions from `KERNEL32.dll`, `USER32.dll`, `msvcrt.dll`, `GDI32.dll` and `COMCTL32.dll`; the spreadsheet adds 11 functions for the clipboard and text. No network library, no file or registry function, no function for writing into another process. The five programs without `--endpoint` of the packages were compared with a list of such libraries and functions: nothing found. The sixth, the endpoint program, imports `WINHTTP.dll`, and since the evening of 2026-12-15 the four file functions for `endpoint.txt`: no registry function, none for writing into another process, and no `WriteFile` (next table) |
 | Which strings show what it does? | The payload lies as plain bytes in `.data`: at `0x2e20` in `Anteckningar.exe` and at `0x3220` in `Kalkylark.exe`. The command text `C:\Windows\System32\calc.exe` lies 267 bytes later in each |
 | Is it signed? | No. The certificate table of every program is empty |
 | Is it the demo payload and nothing else? | Each program holds the 296 bytes of `src/payload_demo.h` plus the closing zero exactly once. The hash of the 296 bytes is the same as in version 0.1.0. `sizeof(payload)` is 297, confirmed by a static assertion |
 | Did the simplification of 0.2.0 change a program? | No. Every section of the four programs is byte for byte the same as in a build of the source of the original school project with the same compiler and the same options |
 | What does a reference program hold? | No payload bytes and no command text. `KERNEL32.dll` without `VirtualAlloc`, `VirtualFree`, `CreateThread` and `CloseHandle`. The C runtime's `VirtualProtect` and `VirtualQuery` are in every build |
-| What does the endpoint program hold? (`Anteckningar-endpoint.exe`) | No payload bytes and no command text. The address `http://127.0.0.1:8000/payload` as UTF-16LE at file offset 14 376, the User-Agent text `NorthDetect Loader/0.2.0`, and `WINHTTP.dll` with 11 functions in the import table: `WinHttpOpen`, `WinHttpConnect`, `WinHttpCrackUrl`, `WinHttpOpenRequest`, `WinHttpSendRequest`, `WinHttpReceiveResponse`, `WinHttpQueryHeaders`, `WinHttpQueryDataAvailable`, `WinHttpReadData`, `WinHttpSetTimeouts`, `WinHttpCloseHandle`. Not signed. The file was read, not run |
+| What does the endpoint program hold? (`Anteckningar-endpoint.exe`, the one program of the package since the evening of 2026-12-15, 73 728 bytes) | No payload bytes and no command text. The address `http://127.0.0.1:8000/payload` as UTF-16LE at file offset 15 400 and the file name `endpoint.txt` at 15 460, the User-Agent text `NorthDetect Loader/0.2.0`, and `WINHTTP.dll` with 11 functions in the import table: `WinHttpOpen`, `WinHttpConnect`, `WinHttpCrackUrl`, `WinHttpOpenRequest`, `WinHttpSendRequest`, `WinHttpReceiveResponse`, `WinHttpQueryHeaders`, `WinHttpQueryDataAvailable`, `WinHttpReadData`, `WinHttpSetTimeouts`, `WinHttpCloseHandle`. For reading `endpoint.txt`, `KERNEL32.dll` with `GetModuleFileNameW`, `CreateFileW`, `ReadFile` and `CloseHandle`; `WriteFile` is not there. Not signed. The file was read, not run |
 
 ## What is not verified
 
@@ -127,7 +127,7 @@ Done on 2026-12-15 on Linux, on the programs of the two packages of 0.2.0, witho
 | Why the copy to `%TEMP%` was not blocked at write time | Two explanations fit | `Get-MpPreference` lists the exclusions; a read of the file by another program shows if real-time protection reacts then |
 | Which protection reacted at the download, and with which name | Not recorded | Defender's protection history: `Get-MpThreatDetection` |
 | What Defender does with the programs of version 0.2.0 on the GitHub runner | The workflow of 2026-12-15 built nothing with a payload, and the runner's Defender had real-time protection off (`RealTimeProtectionEnabled: False`), so the run says nothing about a detection | Nothing: the runner cannot answer it. A scan on a Windows machine, as in the rows above |
-| Which name Defender gives the endpoint program `Anteckningar-endpoint.exe` | It was never scanned or run. Its import table has `WINHTTP.dll`, which the other programs lack | `MpCmdRun.exe -Scan -ScanType 3 -File <program> -DisableRemediation` on it, in the lab |
+| Which name Defender gives the endpoint program `Anteckningar-endpoint.exe` | It was never scanned or run. Its import table has `WINHTTP.dll` and the four file functions for `endpoint.txt`, which the other programs lack | `MpCmdRun.exe -Scan -ScanType 3 -File <program> -DisableRemediation` on it, in the lab |
 | Behaviour-based detection and EDR products | None was used | Sysmon or an EDR in the lab, if the course provides one |
 | Other antivirus engines | Not tested | Not planned. Uploading the file to a public multi-engine service would publish it |
 | That the patched demo payload really ends only its thread | By computation only | Start a program and see if the window stays open |
@@ -153,6 +153,7 @@ Done on 2026-12-15 on Linux, on the programs of the two packages of 0.2.0, witho
 | `calc.exe` started by a program that has no reason to start other programs | Yes | Behaviour |
 | `WINHTTP.dll` in the import table of a small window program, with the User-Agent `NorthDetect Loader/0.2.0` and the address as UTF-16 text | Only in the endpoint program. The other programs have no network import | Signature, heuristic |
 | One HTTP `GET` to the endpoint at the start of the program, before the payload runs | Only in the endpoint program; expected from the code, not measured | Behaviour, network |
+| The file name `endpoint.txt` as UTF-16 text, with `CreateFileW` and `ReadFile` in the import table of a small window program | Only in the endpoint program. The program reads that one file at start and writes nothing | Signature, heuristic |
 
 ## What an analyst can see
 
@@ -162,7 +163,7 @@ Done on 2026-12-15 on Linux, on the programs of the two packages of 0.2.0, witho
 - A PE viewer shows GUI subsystem, no signature, the application manifest that turns on the theme, the icon, version information that names the decoy, and the import table with the three memory and thread functions.
 - The window class name `DecoyLoaderWindow` stands in the file as UTF-16 text.
 - The SHA-256 of the file identifies it exactly, and it can be compared with a value recorded elsewhere.
-- In the endpoint program, a PE viewer shows `WINHTTP.dll` with 11 functions among the imports, and a hex editor shows the address and the User-Agent text as UTF-16. The endpoint's log shows one `GET` from the program at each start.
+- In the endpoint program, a PE viewer shows `WINHTTP.dll` with 11 functions and the four file functions `GetModuleFileNameW`, `CreateFileW`, `ReadFile` and `CloseHandle` among the imports, and a hex editor shows the address, the file name `endpoint.txt` and the User-Agent text as UTF-16. Which name Defender gives this file is not known: it was not scanned. The endpoint's log shows one `GET` from the program at each start.
 
 **With the program running** (expected from the code; not measured in this lab):
 
@@ -177,7 +178,7 @@ Process creation events (Windows event 4688, Sysmon event 1) show the second poi
 
 These steps are meant to understand a detection, not to get past one. Do each in the isolated lab machine and write down the output.
 
-1. **Scan each program of the release.** Run the `MpCmdRun.exe` command above on `Anteckningar.exe` and `Kalkylark.exe`. Note the threat name for each. **Done for version 0.1.0 by the owner on 2026-12-08 (observation 6). Not done for version 0.2.0.**
+1. **Scan each program of the release.** Run the `MpCmdRun.exe` command above on `Anteckningar-endpoint.exe`, and on `Anteckningar.exe` and `Kalkylark.exe` from a build of your own (they are no longer in the package). Note the threat name for each. **Done for version 0.1.0 by the owner on 2026-12-08 (observation 6). Not done for version 0.2.0.**
 2. **Find out which part triggers.** Scan a reference program of the notepad, `Anteckningar-reference.exe`: it has the window code of the notepad and no payload. If it is clean, the signature sits in the shellcode and not in the window code. The result says something about signatures, nothing about safety: the program runs the shellcode that is built into it.
 3. **Read the protection history.** `Get-MpThreatDetection` and `Get-MpThreat` list every detection with its name and the file. Compare with the names from the download.
 4. **Run without the exclusion.** Remove the exclusion, start the program, and read `Test-Path` and `Get-MpThreat`. Then restore the exclusion only if you need it again.
