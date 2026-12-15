@@ -46,7 +46,7 @@ Språk: [English](README.md) | **Svenska**
 
 NorthDetect Loader är en byggare för utbildning. Från en C-källfil skapar den ett 64-bitars Windows-program som ser ut och fungerar som ett vanligt program: ett anteckningsblock eller ett kalkylark. Fönstret fungerar. Man kan skriva i det och använda dess menyer.
 
-Samtidigt kör programmet en last (shellcode) i en egen tråd, som användaren inte ser. Utan `--payload` är det projektets demolast: Kalkylatorn öppnas och mer händer inte. I ett isolerat labb kan `--payload` ge en egen lastfil.
+Samtidigt kör programmet en last (shellcode) i en egen tråd, som användaren inte ser. Utan `--payload` är det projektets demolast: Kalkylatorn öppnas och mer händer inte. I ett isolerat labb kan `--payload` ge en egen lastfil, och `--endpoint` kan hämta lasten från en REST-endpoint: verktyget frågar den med Pythons bibliotek `requests` och läser shellcoden ur JSON-fältet `payload`.
 
 Programmen har utseendet hos ett aktuellt Windows-program: Windows tema, systemteckensnittet, en egen ikon, en menyrad vars kommandon fungerar och en statusrad.
 
@@ -60,6 +60,7 @@ Projektet har flera delar som är lätta att blanda ihop:
 | --- | --- | --- |
 | **Byggaren** (`build_loader.py`) | Ett Pythonprogram som kompilerar Windows-program från en C-fil | På maskinen där du bygger, med Python och MinGW-w64 |
 | **Byggarens fönster** | Samma byggare med ett litet fönster där du väljer skal, filnamn, last och ikon. Det öppnas när `build_loader.py` startas utan argument | På samma maskiner. Det behöver Tkinter |
+| **Referensendpointen** (`endpoint_server.py`) | En liten HTTP-server på Pythons standardbibliotek som svarar med demolasten som JSON. Den är endpointen som `--endpoint` talar med i exemplen | På byggmaskinen eller i labbet. Den behöver bara Python |
 | **Windows-programmen** (`Anteckningar.exe`, `Kalkylark.exe`) | Det byggaren skapar: 64-bitars Windows-program. De två i releasen ligger i mappen `windows` i repot | Bara på Windows |
 | **Referensprogram** (`--reference`) | Samma två fönster, byggda utan last: ingen shellcode och ingen lasttråd. De används i exemplen och för att testa gränssnittet | Byggs var som helst, körs på Windows |
 | **Gränssnittstestet** (`ui_probe.exe`) | Ett litet program som startar ett referensprogram och kontrollerar dess fönster: titel, menyer, snabbtangenter, statusrad, ikon, layout och skala | På Windows, tillsammans med referensprogrammen |
@@ -70,15 +71,16 @@ Vad som stöds, och vad som är verifierat:
 | Del | Linux | Windows | macOS |
 | --- | --- | --- | --- |
 | Byggaren, kommandorad | Testat och stöds | Kommandoraden: testad på en Windows-runner hos GitHub (Windows Server 2025). Fönstret: förväntas fungera, inte testat | Okänt |
+| Last från en REST-endpoint (`--endpoint`) och referensendpointen | Testat och stöds: 13 tester med endpointar på loopbackadressen | Samma 13 tester godkända på en Windows-runner hos GitHub. Inte testat på ett Windows 10- eller 11-skrivbord | Ej kört |
 | Byggarens fönster | Testat på Linux, på virtuell display | Förväntas fungera, inte testat | Okänt |
 | Bannern, färgerna och hjälpmenyn på kommandoraden | Testat: texten, bredderna 40, 60 och 80, färgkoderna i en pseudoterminal | Texten och färgläget: testat på en Windows-runner hos GitHub. **Färgerna i sig är inte verifierade:** Windows Terminal, PowerShell och cmd har inte setts | Ej kört |
-| Automatiserade tester (`pytest`) | 27 godkända, 2 hoppade över. De två är gränssnittstesten: de kräver Windows | 21 godkända på en Windows-runner hos GitHub, de två gränssnittstesten bland dem. De 8 testerna med last kördes inte | Ej kört |
+| Automatiserade tester (`pytest`) | 41 godkända, 2 hoppade över. De två är gränssnittstesten: de kräver Windows | 34 godkända på en Windows-runner hos GitHub, de två gränssnittstesten bland dem. De 9 testerna med last kördes inte | Ej kört |
 | Bygga releasepaketen | Testat och stöds | Referenspaketet: testat på en Windows-runner hos GitHub. Det vanliga paketet: inte testat | Ej kört |
 | Windows-programmen och referensprogrammen | Kan inte köras: det är Windows-program | Referensprogrammen kördes på en Windows-runner hos GitHub (Windows Server 2025): fönster, menyer, statusrad, ikon, layout och Om-rutan. Ägaren startade demonstrationsprogrammen med lasten på en Windows-maskin 2026-12-15: **båda öppnar Kalkylatorn.** Inget annat från den körningen är rapporterat | Kan inte köras |
 | Gränssnittstestet | Inte aktuellt | **Godkänt** på en Windows-runner hos GitHub: 24 och 21 kontroller, 0 misslyckade, vid 96 DPI | Inte aktuellt |
-| Windows-tester på en Windows-runner hos GitHub | Inte aktuellt | **Kördes 2026-12-15:** 21 tester godkända, referenspaketets kontrollsummor stämde, gränssnittstestet godkänt för båda referensprogrammen. Arbetsflödet startar bara för hand | Inte aktuellt |
+| Windows-tester på en Windows-runner hos GitHub | Inte aktuellt | **Kördes fyra gånger 2026-12-15.** Den tredje körningen godkände alla steg med 21 tester; den fjärde, efter att `--endpoint` lades till, med 34 tester. Referenspaketets kontrollsummor stämde och gränssnittstestet godkändes för båda referensprogrammen. Arbetsflödet startar bara för hand | Inte aktuellt |
 
-Verifierad kompatibilitet är exakt vad tabellerna säger: Linux (Kali) med Python 3.14.10, MinGW-w64 GCC 16 och GNU windres 2.47, och en Windows-runner hos GitHub (Windows Server 2025) med Python 3.14.10, MinGW-w64 GCC 15.2.0 och GNU windres 2.46.0, för allt utom de åtta testerna med last och demonstrationsprogrammen. Beroenden och versioner finns under [systemkrav](#systemkrav), gränserna under [begränsningar](#begränsningar), och varje enskild kontroll med sitt resultat i [docs/test-matrix.md](docs/test-matrix.md).
+Verifierad kompatibilitet är exakt vad tabellerna säger: Linux (Kali) med Python 3.14.10, MinGW-w64 GCC 16 och GNU windres 2.47, och en Windows-runner hos GitHub (Windows Server 2025) med Python 3.14.10, MinGW-w64 GCC 15.2.0 och GNU windres 2.46.0, för allt utom de nio testerna med last och demonstrationsprogrammen. Beroenden och versioner finns under [systemkrav](#systemkrav), gränserna under [begränsningar](#begränsningar), och varje enskild kontroll med sitt resultat i [docs/test-matrix.md](docs/test-matrix.md).
 
 ### Referensprogram utan last
 
@@ -102,7 +104,7 @@ Projektet är en skoluppgift på en cybersäkerhetsutbildning med en red team-ku
 
 Syftet med projektet är att göra idén möjlig att studera på ett säkert sätt:
 
-- varje steg går att läsa i en C-fil på cirka 630 rader och en Pythonfil på cirka 560 rader;
+- varje steg går att läsa i en C-fil på cirka 630 rader och en Pythonfil på cirka 630 rader;
 - demolasten är ofarlig, så labben visar mekanismen utan att skada något;
 - gränssnittet kan studeras och testas med referensprogram som inte innehåller någon shellcode alls;
 - dokumentationen förklarar båda sidorna: hur tekniken fungerar, och hur en analytiker eller ett säkerhetsprogram känner igen den.
@@ -198,6 +200,7 @@ Inuti det byggda programmet körs lasttråden och fönstret parallellt från den
 northdetect-loader/
 ├── build_loader.py            # Byggaren: fönster och kommandorad
 ├── make_release.py            # Bygger release-ZIP:erna med SHA256SUMS
+├── endpoint_server.py         # Referensendpointen: en last som JSON för --endpoint
 ├── pytest.ini                 # Testinställningar: en start utan argument letar i mappen `tests`
 ├── src/
 │   ├── decoy_loader.c         # Det byggda programmet: fönster, menyer, skal och lasttråd
@@ -225,12 +228,12 @@ Filer du bygger själv (`*.exe`, `dist/`) följer inte med i versionshanteringen
 
 | System | Uppgift | Status | Behövs |
 | --- | --- | --- | --- |
-| Linux (Debian, Ubuntu, Kali) | Bygga | Testat och stöds | `python3`, `gcc-mingw-w64-x86-64` och `python3-tk` för fönstret |
+| Linux (Debian, Ubuntu, Kali) | Bygga | Testat och stöds | `python3`, `gcc-mingw-w64-x86-64` och `python3-tk` för fönstret, samt `python3-requests` för `--endpoint` |
 | Windows | Köra ett byggt program | Referensprogrammen kördes på Windows Server 2025. Demonstrationsprogrammen: startade av ägaren på en Windows-maskin 2026-12-15, båda öppnar Kalkylatorn | Inget. 64-bitars Windows 10 eller senare |
-| Windows | Bygga och köra de automatiserade testerna | Testat på en Windows-runner hos GitHub: 21 av de 29 testerna. Inte testat på ett Windows 10- eller 11-skrivbord | Python 3.11 eller senare med Tk, och MinGW-w64, till exempel w64devkit eller MSYS2 |
+| Windows | Bygga och köra de automatiserade testerna | Testat på en Windows-runner hos GitHub: 34 av de 43 testerna. Inte testat på ett Windows 10- eller 11-skrivbord | Python 3.11 eller senare med Tk och `requests`, samt MinGW-w64, till exempel w64devkit eller MSYS2 |
 | macOS | Bygga | Okänt | MinGW-w64 måste installeras separat |
 
-Verifierat på Linux med Python 3.14.10, MinGW-w64 GCC 16 och GNU windres 2.47. Att bygga är testat på en Windows-runner hos GitHub (Windows Server 2025) med de 21 testerna som inte behöver last; på ett Windows-skrivbord och på macOS är det otestat. Referensprogrammen, som har samma fönster som demonstrationsprogrammen, kördes där. Ägaren startade båda demonstrationsprogrammen med lasten på en Windows-maskin 2026-12-15, och båda öppnade Kalkylatorn; inget annat från den körningen är rapporterat. Den enkla konsolloadern med samma last körde på Windows 2026-12-06.
+Verifierat på Linux med Python 3.14.10, MinGW-w64 GCC 16 och GNU windres 2.47. Att bygga är testat på en Windows-runner hos GitHub (Windows Server 2025) med de 34 testerna som inte behöver last; på ett Windows-skrivbord och på macOS är det otestat. Referensprogrammen, som har samma fönster som demonstrationsprogrammen, kördes där. Ägaren startade båda demonstrationsprogrammen med lasten på en Windows-maskin 2026-12-15, och båda öppnade Kalkylatorn; inget annat från den körningen är rapporterat. Den enkla konsolloadern med samma last körde på Windows 2026-12-06.
 
 ## Installation
 
@@ -264,7 +267,7 @@ Hämta programmet, byggaren med sin källkod och sin dokumentation:
 ```bash
 git clone https://github.com/jennie-cyber/northdetect-loader.git
 cd northdetect-loader
-sudo apt install gcc-mingw-w64-x86-64 python3-tk
+sudo apt install gcc-mingw-w64-x86-64 python3-tk python3-requests
 ```
 
 Eller hämta samma sak utan Git: det är ZIP-filen under **Code**, så programmen ligger i `windows`.
@@ -328,6 +331,8 @@ Programmet gör två saker samtidigt:
 
 Ett referensprogram gör bara det andra.
 
+Programmets egen kod startar aldrig ett program: dess importtabell har ingen `WinExec`, ingen `CreateProcess` och ingen `ShellExecute`. Kalkylatorn startas av shellcoden själv, som slår upp `WinExec` vid körning. I vart och ett av de två programmen förekommer `calc.exe` en gång, inom lastens 296 bytes.
+
 ```mermaid
 flowchart TD
     start["Programmet startar"] --> thread["Lasttråden startar"]
@@ -360,12 +365,13 @@ python3 build_loader.py --skin notes --out dist/Anteckningar.exe       # anteckn
 python3 build_loader.py --skin sheet --out dist/Kalkylark.exe          # kalkylarket
 python3 build_loader.py --skin notes --reference --out dist/Anteckningar-reference.exe
 python3 build_loader.py --skin notes --payload egen.bin --out dist/Egen.exe   # bara i labbet: en egen last
+python3 build_loader.py --skin notes --endpoint http://127.0.0.1:8000/payload --out dist/Egen.exe   # lasten från en REST-endpoint
 python3 build_loader.py                                              # fönstret
 python3 build_loader.py --lang sv --help                             # hjälpmenyn på svenska
 python3 build_loader.py --version
 ```
 
-Varje start skriver ut bannern, utom `--version`. Texterna är engelska som standard och svenska med `--lang sv`. Ett lyckat bygge skriver `[KLART] Byggde <path>` och sedan filens storlek och SHA-256, och avslutas med slutkod 0. Ett felaktigt argument, eller ett fel som användaren kan rätta, skriver `[FEL  ]` och meddelandet och avslutar med slutkod 2 (på engelska `[ OK  ]` och `[FAIL ]`), och ingenting byggs. Byggaren har inga positionella argument och inga underkommandon. Programmen den bygger tar inga argument.
+Varje start skriver ut bannern, utom `--version`. Texterna är engelska som standard och svenska med `--lang sv`. Med `--endpoint` hämtas lasten först, och en rad säger var den kom ifrån: `[KLART] Last från endpointen <url>: <n> bytes`. Endpointen måste svara med status 200 och JSON `{"payload": "<shellcode i base64>"}`; certifikat verifieras, och det finns ingen option för att stänga av det. Ett lyckat bygge skriver `[KLART] Byggde <path>` och sedan filens storlek och SHA-256, och avslutas med slutkod 0. Ett felaktigt argument, eller ett fel som användaren kan rätta, skriver `[FEL  ]` och meddelandet och avslutar med slutkod 2 (på engelska `[ OK  ]` och `[FAIL ]`), och ingenting byggs. Byggaren har inga positionella argument och inga underkommandon. Programmen den bygger tar inga argument.
 
 ## Python argparse
 
@@ -377,6 +383,7 @@ Varje start skriver ut bannern, utom `--version`. Texterna är engelska som stan
     parser.add_argument("--skin", choices=list(SKINS), default="notes", help=texts["skin"])
     parser.add_argument("--out", help=texts["out"])
     parser.add_argument("--payload", help=texts["payload"])
+    parser.add_argument("--endpoint", help=texts["endpoint"])
     parser.add_argument("--icon", help=texts["icon"])
     parser.add_argument("--reference", action="store_true", help=texts["reference"])
     parser.add_argument("--lang", choices=list(TEXT), default="en", help=texts["lang"])
@@ -396,7 +403,7 @@ Varje anrop definierar ett valfritt argument. Dess nyckelordsargument är regler
 
 ### parse_args()
 
-`parser.parse_args(arguments)` läser listan med argumentsträngar, tillämpar reglerna och returnerar en namespace: `args.skin`, `args.out`, `args.icon`, `args.reference` och `args.lang`. `arguments` är `sys.argv[1:]`, eller listan som ges till `main()`. Så anropar testerna kommandoraden utan att starta en ny process. Ett felaktigt argument får argparse att skriva ut användningen och en felrad, och avsluta programmet med slutkod 2.
+`parser.parse_args(arguments)` läser listan med argumentsträngar, tillämpar reglerna och returnerar en namespace: `args.skin`, `args.out`, `args.payload`, `args.endpoint`, `args.icon`, `args.reference` och `args.lang`. `arguments` är `sys.argv[1:]`, eller listan som ges till `main()`. Så anropar testerna kommandoraden utan att starta en ny process. Ett felaktigt argument får argparse att skriva ut användningen och en felrad, och avsluta programmet med slutkod 2.
 
 ### Positionella argument
 
@@ -412,6 +419,7 @@ Programmet har inga egna korta flaggor. `-h` är den korta formen av `--help`, s
 |  | `--skin` | Vilket program fönstret ser ut som | sträng, ett val | nej | `notes` | `notes`, `sheet` |
 |  | `--out` | Sökväg till programmet som ska byggas | sökväg | nej | Skalets namn i den aktuella mappen: `Anteckningar.exe` eller `Kalkylark.exe`; med `--reference` `Anteckningar-reference.exe` eller `Kalkylark-reference.exe` | Ett filnamn som slutar med `.exe` och är 1 till 40 tecken: först en bokstav eller en siffra, sedan bokstäver, siffror, mellanslag, `-` och `_`; inte ett reserverat Windows-enhetsnamn |
 |  | `--payload` | Rå shellcode i en `.bin`-fil, bara för labbet. Utan den används demolasten | sökväg | nej | `src/payload_demo.h` | En `.bin`-fil som finns och inte är tom: x64-shellcode i rått format som avslutar sin egen tråd |
+|  | `--endpoint` | En REST-endpoint som svarar med JSON: shellcoden i fältet `payload`, i base64. Hämtas med `requests` och bäddas in som med `--payload`, bara för labbet | sträng, en URL | nej | inget: då gäller `--payload`, eller demolasten | Börjar med `http://` eller `https://`; svarar inom 10 sekunder med status 200 och ett JSON-objekt på högst 16 MiB vars `payload` är base64 för minst en byte; inte tillsammans med `--payload` eller `--reference` |
 |  | `--icon` | `.ico`-fil som programmets ikon | sökväg | nej | Skalets egen ikon, `src/icons/<skin>.ico` | En `.ico`-fil som finns |
 |  | `--reference` | Bygger referensversionen: samma fönster utan last och shellcode | boolesk flagga | nej | av | på, av |
 |  | `--lang` | Språk i hjälpmenyn och meddelandena | sträng, ett val | nej | `en` | `en`, `sv` |
@@ -436,15 +444,16 @@ Så `python3 build_loader.py` ensam på kommandoraden räcker inte för att bygg
 
 ### Indatavalidering
 
-Tre lager kontrollerar indatan, var och ett med sitt eget fel:
+Fyra lager kontrollerar indatan, var och ett med sitt eget fel:
 
 | Lager | Vad det kontrollerar | Exempel |
 | --- | --- | --- |
 | argparse | Formen på kommandoraden: ett argument måste vara känt, och `--skin` måste vara ett av sina val | `--skin installer` avvisas: `invalid choice: 'installer' (choose from 'notes', 'sheet')` |
-| `build()`, innan något kompileras | Filnamnet: det måste sluta med `.exe`, matcha `^[A-Za-z0-9][A-Za-z0-9 _-]{0,39}$` och inte vara ett reserverat Windows-enhetsnamn som `CON` eller `NUL`. En lastfil eller ikonfil som anges måste finnas, en lastfil får inte vara tom, och `--reference` kan inte kombineras med `--payload`. Kompilatorn måste hittas | `con.exe` avvisas med ett meddelande om filnamnet |
+| `main()` och `endpoint_payload()`, innan något hämtas eller kompileras | `--endpoint` kan inte kombineras med `--payload` eller `--reference`; det kontrolleras före varje förfrågan. Sedan måste adressen börja med `http://` eller `https://`, och endpointen måste svara inom 10 sekunder med status 200 och JSON på högst 16 MiB vars fält `payload` är en sträng med base64 för minst en byte | `--endpoint ftp://localhost/payload` avvisas: `Endpointen måste börja med http:// eller https://: ftp://localhost/payload` |
+| `build()`, innan något kompileras | Filnamnet: det måste sluta med `.exe`, matcha `^[A-Za-z0-9][A-Za-z0-9 _-]{0,39}$` och inte vara ett reserverat Windows-enhetsnamn som `CON` eller `NUL`. En lastfil eller ikonfil som anges måste finnas, en lastfil får inte vara tom, och `--reference` kan inte kombineras med en last. Kompilatorn måste hittas | `con.exe` avvisas med ett meddelande om filnamnet |
 | Kompilatorn | C-filen och resursfilen | En trasig `.ico`-fil får `windres` att misslyckas; de sista raderna i dess utdata visas |
 
-Koden i det andra lagret:
+Koden i det tredje lagret:
 
 ```python
     if skin not in SKINS:
@@ -463,13 +472,21 @@ Felen en användare kan rätta är en `BuildError`. `main()` fångar den, skrive
 
 ```python
     try:
+        if args.endpoint and args.payload:  # kontrollerna kommer före hämtningen
+            raise BuildError("Välj antingen --payload eller --endpoint.")
+        if args.endpoint and args.reference:
+            raise BuildError(REFERENCE_WITH_PAYLOAD)
+        payload_data = endpoint_payload(args.endpoint) if args.endpoint else None
+        if payload_data is not None:
+            report("ok", f"{texts['endpoint_ok']} {args.endpoint}: {len(payload_data)} bytes", language)
         default = DEFAULT_NAMES[args.skin]
         if args.reference:
             default = f"{Path(default).stem}-reference.exe"
         output = Path(args.out or default)
         report("info", f"{texts['building']} {output}", language)
         build(args.skin, output, Path(args.payload) if args.payload else None,
-              Path(args.icon) if args.icon else None, reference=args.reference)
+              Path(args.icon) if args.icon else None, reference=args.reference,
+              payload_data=payload_data)
     except BuildError as error:
         report_failure(error, language)
         return 2
@@ -477,7 +494,7 @@ Felen en användare kan rätta är en `BuildError`. `main()` fångar den, skrive
     return 0
 ```
 
-Det användaren ser, för nio kommandon som inte kan bygga. Bannern skrivs ut på standardutdata före meddelandet:
+Det användaren ser, för sexton kommandon som inte kan bygga. Bannern skrivs ut på standardutdata före meddelandet:
 
 | Kommando | Utdata på standardfel |
 | --- | --- |
@@ -489,7 +506,14 @@ Det användaren ser, för nio kommandon som inte kan bygga. Bannern skrivs ut p�
 | `python3 build_loader.py --skin notes --icon finns-inte.ico --out x.exe` | `[FEL  ] Ikonfilen finns inte: finns-inte.ico` |
 | `python3 build_loader.py --skin notes --payload finns-inte.bin --out x.exe` | `[FEL  ] Lastfilen finns inte: finns-inte.bin` |
 | Med en tom `tom.bin`: `python3 build_loader.py --skin notes --payload tom.bin --out x.exe` | `[FEL  ] Lastfilen är tom.` |
-| `python3 build_loader.py --skin notes --payload egen.bin --reference --out x.exe` | `[FEL  ] En referensversion har ingen last. Välj antingen --reference eller --payload.` |
+| `python3 build_loader.py --skin notes --payload egen.bin --reference --out x.exe` | `[FEL  ] En referensversion har ingen last. Välj antingen --reference, --payload eller --endpoint.` |
+| `python3 build_loader.py --skin notes --payload egen.bin --endpoint http://localhost:8000/payload --out x.exe` | `[FEL  ] Välj antingen --payload eller --endpoint.` |
+| `python3 build_loader.py --skin notes --endpoint http://localhost:8000/payload --reference --out x.exe` | `[FEL  ] En referensversion har ingen last. Välj antingen --reference, --payload eller --endpoint.` |
+| `python3 build_loader.py --skin notes --endpoint ftp://localhost/payload --out x.exe` | `[FEL  ] Endpointen måste börja med http:// eller https://: ftp://localhost/payload` |
+| `python3 build_loader.py --skin notes --endpoint http://127.0.0.1:1/payload --out x.exe` (inget lyssnar där) | `[FEL  ] Endpointen kunde inte nås: http://127.0.0.1:1/payload (ConnectionError)` |
+| `python3 build_loader.py --lang sv --skin notes --endpoint http://127.0.0.1:1/payload --out x.exe` | `[FEL  ] Endpointen kunde inte nås: http://127.0.0.1:1/payload (ConnectionError)` |
+| `python3 build_loader.py --skin notes --endpoint http://127.0.0.1:8000/ --out x.exe` (startsidan hos referensendpointen) | `[FEL  ] JSON från endpointen saknar fältet "payload" med lasten som en sträng.` |
+| `python3 build_loader.py --skin notes --endpoint http://127.0.0.1:8000/finns --out x.exe` | `[FEL  ] Endpointen svarade med status 404: http://127.0.0.1:8000/finns` |
 
 I fönstret visas samma meddelande i en dialogruta. Varje fel avslutar med slutkod 2 och bygger ingenting. Själva bygget körs i en tillfällig mapp som tas bort efteråt, även när det misslyckas.
 
@@ -499,8 +523,8 @@ Hjälpmenyn skrivs av argparse utifrån `help`-texterna i `TEXT`. Det här är d
 
 ```text
 usage: build_loader.py [-h] [--skin {notes,sheet}] [--out OUT]
-                       [--payload PAYLOAD] [--icon ICON] [--reference]
-                       [--lang {en,sv}] [--version]
+                       [--payload PAYLOAD] [--endpoint ENDPOINT] [--icon ICON]
+                       [--reference] [--lang {en,sv}] [--version]
 
        N
        |
@@ -519,7 +543,8 @@ usage: build_loader.py [-h] [--skin {notes,sheet}] [--out OUT]
 NorthDetect Loader är en loader för utbildning, säkerhetsforskning och
 labbtester med skriftligt tillstånd. Den bygger ett ofarligt
 demonstrationsprogram som öppnar Kalkylatorn och gör ingenting annat. I en
-isolerad labb kan --payload ge en egen last.
+isolerad labb kan --payload ge en egen last, och --endpoint hämta den från en
+REST-endpoint som svarar med JSON.
 
 options:
   -h, --help            show this help message and exit
@@ -529,6 +554,10 @@ options:
                         programmets namn i aktuell mapp)
   --payload PAYLOAD     rå shellcode i en .bin-fil, endast för isolerad labb.
                         Utan detta används demolasten
+  --endpoint ENDPOINT   en REST-endpoint (http:// eller https://) som svarar
+                        med JSON, {"payload": "<shellcode i base64>"}. Lasten
+                        hämtas med requests och bäddas in, endast för isolerad
+                        labb
   --icon ICON           .ico-fil som programmets ikon
   --reference           bygg en referensversion: samma fönster, men utan last
                         och shellcode
@@ -539,6 +568,7 @@ exempel:
   python build_loader.py --skin notes --out dist/Anteckningar.exe   # anteckningar
   python build_loader.py --skin sheet --reference --out dist/Kalkylark-reference.exe
   python build_loader.py --payload egen.bin --out dist/Egen.exe   # endast labb: en egen last
+  python build_loader.py --endpoint http://localhost:8000/payload --out Egen.exe   # lasten från en REST-endpoint
   python build_loader.py                                          # fönstret
 ```
 
@@ -587,6 +617,17 @@ Utdata: bannern, sedan `[INFO ] Bygger dist/Anteckningar.exe` och `[KLART] Byggd
 
 Den fullständiga guiden med analyssteg, Windows-testchecklistan, väntade observationer och städning: [docs/user-guide.md](docs/user-guide.md).
 
+### 4. Hämta lasten från en REST-endpoint
+
+Referensendpointen serverar demolasten som JSON. Starta den och bygg ett program vars last kommer från den:
+
+```bash
+python3 endpoint_server.py --port 8765 &
+python3 build_loader.py --endpoint http://127.0.0.1:8765/payload --out dist/Egen.exe
+```
+
+Utdata från det andra kommandot: bannern, sedan `[KLART] Last från endpointen http://127.0.0.1:8765/payload: 296 bytes`, sedan `[INFO ] Bygger dist/Egen.exe` och `[KLART] Byggde dist/Egen.exe` med filens storlek och SHA-256. Endpointen skriver `[INFO ] 127.0.0.1 GET /payload 200`. Programmet innehåller demolasten exakt en gång, som de i exempel 2, och körs på Windows som i exempel 3. En egen endpoint är en egen last: labbreglerna i [användarguiden](docs/user-guide.md) gäller.
+
 ## Testning
 
 Kör från projektets rotmapp:
@@ -597,14 +638,17 @@ python3 -m pytest -q
 
 | Kontroll | Linux (2026-12-15) | Windows |
 | --- | --- | --- |
-| Automatiserade tester | 27 godkända, 2 hoppade över | 21 godkända på en Windows-runner hos GitHub; de 8 testerna med last ej körda |
-| Tester utan last på en Windows-runner hos GitHub (arbetsflödet "Windows reference tests") | Inte aktuellt | **21 godkända, 8 avmarkerade** 2026-12-15. Arbetsflödet startar bara för hand |
+| Automatiserade tester | 41 godkända, 2 hoppade över | 34 godkända på en Windows-runner hos GitHub; de 9 testerna med last ej körda |
+| Tester utan last på en Windows-runner hos GitHub (arbetsflödet "Windows reference tests") | Inte aktuellt | **34 godkända, 9 avmarkerade** 2026-12-15, i körning [49606290481](https://github.com/jennie-cyber/northdetect-loader/actions/runs/49606290481). Arbetsflödet startar bara för hand |
 | De två programmen byggs för båda skalen och är fönsterprogram (GUI-subsystem) med demolast, sin versionsinformation, sin standardikon och manifestet | Godkänt | Ej kört |
 | Ett program byggt utan `--payload` innehåller demolasten, 296 bytes plus avslutande nolla, exakt en gång | Godkänt | Ej kört |
-| En egen last bäddas in byte för byte | Godkänt | Ej kört |
+| En egen last bäddas in byte för byte | Godkänt | Ej kört: testet har markeringen `payload` |
+| En last från en REST-endpoint bäddas in byte för byte, och raden med dess storlek skrivs ut | Godkänt | Ej kört: testet har markeringen `payload` |
 | Manifestet namnger programmet och slår på Windows tema | Godkänt | Godkänt på en Windows-runner hos GitHub |
 | Referensprogrammen innehåller ingen shellcode och ingen minnes- eller trådfunktion från loadern | Godkänt | Godkänt på en Windows-runner hos GitHub |
 | En egen ikon bäddas in som resurs | Godkänt | Ej kört |
+| Referensendpointen svarar med JSON: demolasten i base64 på `/payload`, antalet bytes på `/`, status 404 annars, varje förfrågan loggad | Godkänt | Godkänt på en Windows-runner hos GitHub |
+| `--endpoint` läser fältet `payload` i JSON. Sju felaktiga svar, en endpoint som inte kan nås, en adress utan `http`, ett paket `requests` som saknas och båda förbjudna kombinationerna avvisas med egna meddelanden | Godkänt | Godkänt på en Windows-runner hos GitHub |
 | Ogiltig indata (okänt skal, felaktiga eller reserverade filnamn, en saknad last- eller ikonfil, en tom last, referens kombinerad med last) avvisas med tydligt meddelande | Godkänt | Godkänt på en Windows-runner hos GitHub |
 | Båda release-ZIP:erna innehåller sina program och `Readme.txt`, och varje värde i `SHA256SUMS` stämmer | Godkänt | Referenspaketet: godkänt på en Windows-runner hos GitHub. Det vanliga paketet: ej kört |
 | De två programmen i `windows/` är samma som i paketet `northdetect-loader-0.2.0-win64.zip`: byte för byte, och varje värde i `SHA256SUMS` stämmer | Godkänt | Samma filer |
@@ -623,7 +667,7 @@ Kommandon, miljö och fullständiga resultat: [docs/test-results.md](docs/test-r
 
 ### Verktyget kör den last det byggs med
 
-Byggaren bäddar in demolasten från `src/payload_demo.h`, eller bytes i en lastfil som ges med `--payload`. Den kontrollerar inte vad en last gör. Ett program byggt utan `--payload` innehåller demolasten exakt en gång: ett test kontrollerar det för båda skalen. Ett program byggt med `--payload` innehåller exakt bytes i den filen. Bygg bara med laster du har genererat själv och förstår, och bara i det isolerade labbet. Tekniken är en loaders teknik, och nästa avsnitt säger vad det innebär.
+Byggaren bäddar in demolasten från `src/payload_demo.h`, eller bytes i en lastfil som ges med `--payload`. Den kontrollerar inte vad en last gör. Ett program byggt utan `--payload` innehåller demolasten exakt en gång: ett test kontrollerar det för båda skalen. Ett program byggt med `--payload` innehåller exakt bytes i den filen. Med `--endpoint` kommer bytes från en REST-endpoint: verktyget hämtar JSON med `requests` och bäddar in dess fält `payload`. Den förfrågan är verktygets enda nätverkstrafik, och den görs på byggmaskinen. Det byggda programmet öppnar ingen anslutning, oavsett på vilket sätt dess last gavs. Bygg bara med laster du har genererat själv och förstår, och bara i det isolerade labbet. Tekniken är en loaders teknik, och nästa avsnitt säger vad det innebär.
 
 ### Statisk analys och dynamisk analys
 
@@ -712,13 +756,15 @@ Projektets egna tester räknar om varje värde i båda paketen och jämför med 
 - Antivirus känner igen demolasten. Verktyget visar hur en loader ser ut för en användare; det är inte gjort för att undvika upptäckt.
 - En `git clone` på en Windows-maskin med Defender aktivt förlorar de två programmen i `windows`: Defender tar bort dem, och `git status` visar dem som borttagna. Klona till en mapp som är undantagen i Defender, och committa aldrig deras borttagning.
 - Demonstrationsprogrammen har körts en gång på Windows: ägaren startade båda 2026-12-15, och båda öppnade Kalkylatorn. Fönstret efter starten skrevs inte ner för dem. Referensprogrammen, som har samma fönster, godkändes i gränssnittstestet på en Windows-runner hos GitHub (Windows Server 2025, 96 DPI): fönstret, menykommandona, snabbtangenterna, statusraden, ikonen och layouten fungerar där. Utseendet på en riktig skärm och andra displayskalor har inte setts.
-- Arbetsflödet för GitHub Actions kördes tre gånger 2026-12-15; den tredje körningen godkände alla steg. Det startar bara för hand och kan inte kontrollera allt: en session utan interaktivt skrivbord hoppar över tangentbordskontrollerna i gränssnittstestet, och displayskalan och utseendet på fönstren kräver en person vid en Windows-maskin.
+- Arbetsflödet för GitHub Actions kördes fyra gånger 2026-12-15; den tredje och den fjärde körningen godkände alla steg. Det startar bara för hand och kan inte kontrollera allt: en session utan interaktivt skrivbord hoppar över tangentbordskontrollerna i gränssnittstestet, och displayskalan och utseendet på fönstren kräver en person vid en Windows-maskin.
 - Byggarens fönster, dess dialogrutor och felmeddelanden är på svenska, och likaså de byggda fönstren (menynamn, titlar, kolumnrubriker, exempelrader). Kommandoraden är engelsk som standard och svensk med `--lang sv`.
 - Bannerns färger är kontrollerade i en terminal bara på Linux. Windows Terminal, PowerShell och cmd har inte setts.
 - Kalkylarket visar en tabell med exempelrader. Det räknar inte.
 - Decoyn imiterar programtyper, inte en dokumentfil som ett Excel-ark, och den öppnar och sparar inga filer.
 - Lasten körs en gång, vid start. En egen last måste avsluta sin egen tråd, annars stängs fönstret så fort lasten är klar.
-- Byggaren granskar inte en last. Varje fil som ges som last bäddas in i programmet.
+- Byggaren granskar inte en last. Varje fil som ges med `--payload`, och varje bytes en endpoint returnerar i JSON-fältet `payload`, bäddas in i programmet.
+- `--endpoint` finns bara på kommandoraden. Byggarens fönster har inget fält för den.
+- `--endpoint` behöver Python-paketet `requests`. JSON-fältet måste innehålla base64 utan radbrytningar.
 - Fönsterklassen heter `DecoyLoaderWindow`, och **Hjälp → Om** namnger verktyget. Båda är lätta att hitta för den som tittar.
 - Att bygga på Windows och macOS är otestat.
 - Ingen licens har valts.

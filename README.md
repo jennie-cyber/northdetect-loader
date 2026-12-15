@@ -46,7 +46,7 @@ Language: **English** | [Svenska](README.sv.md)
 
 NorthDetect Loader is an educational builder. From one C source file it creates a 64-bit Windows program that looks and behaves like an ordinary application: a notepad or a spreadsheet. The window works. You can type in it and use its menus.
 
-At the same time the program runs a payload (shellcode) in a thread of its own, invisible to the user. Without `--payload` it is the demo payload of this project: Calculator opens and nothing else happens. In an isolated lab, `--payload` can give a payload file of one's own.
+At the same time the program runs a payload (shellcode) in a thread of its own, invisible to the user. Without `--payload` it is the demo payload of this project: Calculator opens and nothing else happens. In an isolated lab, `--payload` can give a payload file of one's own, and `--endpoint` can fetch the payload from a REST endpoint: the tool asks it with Python's `requests` library and reads the shellcode from the JSON field `payload`.
 
 The programs have the look of a current Windows program: the Windows theme, the system font, an icon of their own, a menu bar whose commands work, and a status bar.
 
@@ -60,6 +60,7 @@ The project has several parts that are easy to mix up:
 | --- | --- | --- |
 | **The builder** (`build_loader.py`) | A Python script that compiles Windows programs from one C file | On the machine where you build, with Python and MinGW-w64 |
 | **The builder's window** | The same builder with a small window where you choose skin, file name, payload and icon. It opens when `build_loader.py` is started without arguments | On the same machines. It needs Tkinter |
+| **The reference endpoint** (`endpoint_server.py`) | A small HTTP server on Python's standard library that answers with the demo payload as JSON. It is the endpoint that `--endpoint` talks to in the examples | On the build machine or in the lab. It needs Python only |
 | **The Windows programs** (`Anteckningar.exe`, `Kalkylark.exe`) | What the builder makes: 64-bit Windows programs. The two of the release are in the folder `windows` of the repository | On Windows only |
 | **Reference programs** (`--reference`) | The same two windows, built without payload: no shellcode and no payload thread. They are used in the examples and for testing the interface | Built anywhere, run on Windows |
 | **The interface test** (`ui_probe.exe`) | A small program that starts a reference program and checks its window: title, menus, shortcuts, status bar, icon, layout and scale | On Windows, together with the reference programs |
@@ -70,15 +71,16 @@ What is supported, and what is verified:
 | Part | Linux | Windows | macOS |
 | --- | --- | --- | --- |
 | Builder, command line | Tested and supported | The command line: tested on a GitHub Windows runner (Windows Server 2025). The window: expected to work, not tested | Unknown |
+| Payload from a REST endpoint (`--endpoint`) and the reference endpoint | Tested and supported: 13 tests with endpoints on the loopback address | The same 13 tests passed on a GitHub Windows runner. Not tested on a Windows 10 or 11 desktop | Not run |
 | Builder's window | Tested on Linux, on a virtual display | Expected to work, not tested | Unknown |
 | Banner, colours and help menu of the command line | Tested: the text, the widths 40, 60 and 80, the colour codes in a pseudo-terminal | The text and the colour mode: tested on a GitHub Windows runner. **The colours themselves are not verified:** Windows Terminal, PowerShell and cmd have not been seen | Not run |
-| Automated tests (`pytest`) | 27 passed, 2 skipped. The two skipped are the interface tests: they need Windows | 21 passed on a GitHub Windows runner, the two interface tests among them. The 8 tests with payload were not run | Not run |
+| Automated tests (`pytest`) | 41 passed, 2 skipped. The two skipped are the interface tests: they need Windows | 34 passed on a GitHub Windows runner, the two interface tests among them. The 9 tests with payload were not run | Not run |
 | Building the release packages | Tested and supported | The reference package: tested on a GitHub Windows runner. The normal package: not tested | Not run |
 | Windows programs and reference programs | Cannot run: they are Windows programs | The reference programs ran on a GitHub Windows runner (Windows Server 2025): window, menus, status bar, icon, layout and About box. The owner started the demonstration programs with the payload on a Windows machine on 2026-12-15: **both open Calculator.** Nothing else of that run was reported | Cannot run |
 | Interface test | Not applicable | **Passed** on a GitHub Windows runner: 24 and 21 checks, 0 failed, at 96 DPI | Not applicable |
-| Windows tests on a GitHub Windows runner | Not applicable | **Ran on 2026-12-15:** 21 tests passed, the reference package's checksums matched, the interface test passed for both reference programs. The workflow starts only by hand | Not applicable |
+| Windows tests on a GitHub Windows runner | Not applicable | **Ran four times on 2026-12-15.** The third run passed every step with 21 tests; the fourth, after `--endpoint` was added, with 34 tests. The reference package's checksums matched and the interface test passed for both reference programs. The workflow starts only by hand | Not applicable |
 
-Verified compatibility is exactly what these tables say: Linux (Kali) with Python 3.14.10, MinGW-w64 GCC 16 and GNU windres 2.47, and a GitHub Windows runner (Windows Server 2025) with Python 3.14.10, MinGW-w64 GCC 15.2.0 and GNU windres 2.46.0, for everything except the eight tests with payload and the demonstration programs. Dependencies and versions are in [System Requirements](#system-requirements), the limits in [Limitations](#limitations), and every single check with its result in [docs/test-matrix.md](docs/test-matrix.md).
+Verified compatibility is exactly what these tables say: Linux (Kali) with Python 3.14.10, MinGW-w64 GCC 16 and GNU windres 2.47, and a GitHub Windows runner (Windows Server 2025) with Python 3.14.10, MinGW-w64 GCC 15.2.0 and GNU windres 2.46.0, for everything except the nine tests with payload and the demonstration programs. Dependencies and versions are in [System Requirements](#system-requirements), the limits in [Limitations](#limitations), and every single check with its result in [docs/test-matrix.md](docs/test-matrix.md).
 
 ### Reference programs without payload
 
@@ -102,7 +104,7 @@ The project is a school assignment in a cybersecurity programme with a red team 
 
 The purpose of this project is to make that idea possible to study safely:
 
-- every step can be read in one C file of about 630 lines and one Python file of about 560 lines;
+- every step can be read in one C file of about 630 lines and one Python file of about 630 lines;
 - the demo payload is harmless, so the lab shows the mechanism without harming anything;
 - the interface can be studied and tested with reference programs that contain no shellcode at all;
 - the documentation explains both sides: how the technique works, and how an analyst or a security product recognizes it.
@@ -198,6 +200,7 @@ Inside the built program, the payload thread and the window run in parallel from
 northdetect-loader/
 ├── build_loader.py            # The builder: window and command line
 ├── make_release.py            # Builds the release ZIPs with SHA256SUMS
+├── endpoint_server.py         # The reference endpoint: a payload as JSON for --endpoint
 ├── pytest.ini                 # Test settings: a start without arguments looks in the folder `tests`
 ├── src/
 │   ├── decoy_loader.c         # The built program: window, menus, skins and payload thread
@@ -225,12 +228,12 @@ Files you build yourself (`*.exe`, `dist/`) are not kept in version control. The
 
 | System | Task | Status | Needed |
 | --- | --- | --- | --- |
-| Linux (Debian, Ubuntu, Kali) | Build | Tested and supported | `python3`, `gcc-mingw-w64-x86-64`, and `python3-tk` for the window |
+| Linux (Debian, Ubuntu, Kali) | Build | Tested and supported | `python3`, `gcc-mingw-w64-x86-64`, `python3-tk` for the window, and `python3-requests` for `--endpoint` |
 | Windows | Run a built program | The reference programs ran on Windows Server 2025. The demonstration programs: started by the owner on a Windows machine on 2026-12-15, both open Calculator | Nothing. 64-bit Windows 10 or later |
-| Windows | Build and run the automated tests | Tested on a GitHub Windows runner: 21 of the 29 tests. Not tested on a Windows 10 or 11 desktop | Python 3.11 or newer with Tk, and MinGW-w64, for example w64devkit or MSYS2 |
+| Windows | Build and run the automated tests | Tested on a GitHub Windows runner: 34 of the 43 tests. Not tested on a Windows 10 or 11 desktop | Python 3.11 or newer with Tk and `requests`, and MinGW-w64, for example w64devkit or MSYS2 |
 | macOS | Build | Unknown | MinGW-w64 must be installed separately |
 
-Verified on Linux with Python 3.14.10, MinGW-w64 GCC 16 and GNU windres 2.47. Building was tested on a GitHub Windows runner (Windows Server 2025) with the 21 tests that need no payload; on a Windows desktop and on macOS it is untested. The reference programs, which have the same windows as the demonstration programs, ran there. The owner started both demonstration programs with the payload on a Windows machine on 2026-12-15, and both opened Calculator; nothing else of that run was reported. The simple console loader with the same payload ran on Windows on 2026-12-06.
+Verified on Linux with Python 3.14.10, MinGW-w64 GCC 16 and GNU windres 2.47. Building was tested on a GitHub Windows runner (Windows Server 2025) with the 34 tests that need no payload; on a Windows desktop and on macOS it is untested. The reference programs, which have the same windows as the demonstration programs, ran there. The owner started both demonstration programs with the payload on a Windows machine on 2026-12-15, and both opened Calculator; nothing else of that run was reported. The simple console loader with the same payload ran on Windows on 2026-12-06.
 
 ## Installation
 
@@ -264,7 +267,7 @@ Download the program, the builder with its source and its documentation:
 ```bash
 git clone https://github.com/jennie-cyber/northdetect-loader.git
 cd northdetect-loader
-sudo apt install gcc-mingw-w64-x86-64 python3-tk
+sudo apt install gcc-mingw-w64-x86-64 python3-tk python3-requests
 ```
 
 Or download the same without Git: it is the ZIP under **Code**, so the programs are in `windows`.
@@ -328,6 +331,8 @@ The program does two things at once:
 
 A reference program does only the second thing.
 
+The program's own code never starts a program: its import table has no `WinExec`, no `CreateProcess` and no `ShellExecute`. Calculator is started by the shellcode itself, which looks up `WinExec` at run time. In each of the two programs `calc.exe` occurs once, inside the 296 bytes of the payload.
+
 ```mermaid
 flowchart TD
     start["Program starts"] --> thread["Payload thread starts"]
@@ -360,12 +365,13 @@ python3 build_loader.py --skin notes --out dist/Anteckningar.exe       # the not
 python3 build_loader.py --skin sheet --out dist/Kalkylark.exe          # the spreadsheet
 python3 build_loader.py --skin notes --reference --out dist/Anteckningar-reference.exe
 python3 build_loader.py --skin notes --payload egen.bin --out dist/Egen.exe   # lab only: a payload of your own
+python3 build_loader.py --skin notes --endpoint http://127.0.0.1:8000/payload --out dist/Egen.exe   # the payload from a REST endpoint
 python3 build_loader.py                                              # the window
 python3 build_loader.py --lang sv --help                             # the help menu in Swedish
 python3 build_loader.py --version
 ```
 
-Every start prints the banner, except `--version`. The texts are English by default and Swedish with `--lang sv`. A successful build prints `[ OK  ] Built <path>`, then the file's size and SHA-256, and ends with exit code 0. A wrong argument, or an error that the user can fix, prints `[FAIL ]` and the message and ends with exit code 2 (in Swedish `[KLART]` and `[FEL  ]`), and nothing is built. The builder has no positional arguments and no subcommands. The programs it builds take no arguments.
+Every start prints the banner, except `--version`. The texts are English by default and Swedish with `--lang sv`. With `--endpoint`, the payload is fetched first, and one line says where it came from: `[ OK  ] Payload from the endpoint <url>: <n> bytes`. The endpoint must answer with status 200 and JSON `{"payload": "<shellcode in base64>"}`; certificates are verified, and there is no option to switch that off. A successful build prints `[ OK  ] Built <path>`, then the file's size and SHA-256, and ends with exit code 0. A wrong argument, or an error that the user can fix, prints `[FAIL ]` and the message and ends with exit code 2 (in Swedish `[KLART]` and `[FEL  ]`), and nothing is built. The builder has no positional arguments and no subcommands. The programs it builds take no arguments.
 
 ## Python argparse
 
@@ -377,6 +383,7 @@ Every start prints the banner, except `--version`. The texts are English by defa
     parser.add_argument("--skin", choices=list(SKINS), default="notes", help=texts["skin"])
     parser.add_argument("--out", help=texts["out"])
     parser.add_argument("--payload", help=texts["payload"])
+    parser.add_argument("--endpoint", help=texts["endpoint"])
     parser.add_argument("--icon", help=texts["icon"])
     parser.add_argument("--reference", action="store_true", help=texts["reference"])
     parser.add_argument("--lang", choices=list(TEXT), default="en", help=texts["lang"])
@@ -396,7 +403,7 @@ Every call defines one optional argument. Its keyword arguments are the rules fo
 
 ### parse_args()
 
-`parser.parse_args(arguments)` reads the list of argument strings, applies the rules and returns a namespace: `args.skin`, `args.out`, `args.icon`, `args.reference` and `args.lang`. `arguments` is `sys.argv[1:]`, or the list given to `main()`. That is how the tests call the command line without starting a new process. A wrong argument makes argparse print the usage and an error line, and end the program with exit code 2.
+`parser.parse_args(arguments)` reads the list of argument strings, applies the rules and returns a namespace: `args.skin`, `args.out`, `args.payload`, `args.endpoint`, `args.icon`, `args.reference` and `args.lang`. `arguments` is `sys.argv[1:]`, or the list given to `main()`. That is how the tests call the command line without starting a new process. A wrong argument makes argparse print the usage and an error line, and end the program with exit code 2.
 
 ### Positional Arguments
 
@@ -412,6 +419,7 @@ The program has no short flags of its own. `-h` is the short form of `--help`, w
 |  | `--skin` | Which program the window looks like | string, a choice | no | `notes` | `notes`, `sheet` |
 |  | `--out` | Path of the program to build | path | no | The skin's name in the current folder: `Anteckningar.exe` or `Kalkylark.exe`; with `--reference` `Anteckningar-reference.exe` or `Kalkylark-reference.exe` | A file name that ends in `.exe`, of 1 to 40 characters: a letter or a digit first, then letters, digits, space, `-` and `_`; not a reserved Windows device name |
 |  | `--payload` | Raw shellcode in a `.bin` file, for the lab only. Without it the demo payload is used | path | no | `src/payload_demo.h` | A `.bin` file that exists and is not empty: x64 shellcode in raw format that ends its own thread |
+|  | `--endpoint` | A REST endpoint that answers with JSON: the shellcode in the field `payload`, in base64. Fetched with `requests` and embedded like `--payload`, for the lab only | string, a URL | no | none: then `--payload`, or the demo payload | Starts with `http://` or `https://`; answers within 10 seconds with status 200 and a JSON object of at most 16 MiB whose `payload` is base64 for at least one byte; not together with `--payload` or `--reference` |
 |  | `--icon` | `.ico` file for the program's icon | path | no | The skin's own icon, `src/icons/<skin>.ico` | A `.ico` file that exists |
 |  | `--reference` | Builds the reference version: the same window without payload and shellcode | boolean flag | no | off | on, off |
 |  | `--lang` | Language of the help menu and the messages | string, a choice | no | `en` | `en`, `sv` |
@@ -436,15 +444,16 @@ So `python3 build_loader.py` on the command line alone is not enough to build: w
 
 ### Input Validation
 
-Three layers check the input, each with its own error:
+Four layers check the input, each with its own error:
 
 | Layer | What it checks | Example |
 | --- | --- | --- |
 | argparse | The form of the command line: an argument must be known, and `--skin` must be one of its choices | `--skin installer` is refused: `invalid choice: 'installer' (choose from 'notes', 'sheet')` |
-| `build()`, before anything is compiled | The file name: it must end in `.exe`, match `^[A-Za-z0-9][A-Za-z0-9 _-]{0,39}$` and not be a reserved Windows device name such as `CON` or `NUL`. A payload file or icon file that is named must exist, a payload file must not be empty, and `--reference` cannot be combined with `--payload`. The compiler must be found | `con.exe` is refused with a message about the file name |
+| `main()` and `endpoint_payload()`, before anything is fetched or compiled | `--endpoint` cannot be combined with `--payload` or `--reference`; that is checked before any request. Then the address must start with `http://` or `https://`, and the endpoint must answer within 10 seconds with status 200 and JSON of at most 16 MiB whose field `payload` is a string of base64 for at least one byte | `--endpoint ftp://localhost/payload` is refused with `Endpointen måste börja med http:// eller https://: ftp://localhost/payload` |
+| `build()`, before anything is compiled | The file name: it must end in `.exe`, match `^[A-Za-z0-9][A-Za-z0-9 _-]{0,39}$` and not be a reserved Windows device name such as `CON` or `NUL`. A payload file or icon file that is named must exist, a payload file must not be empty, and `--reference` cannot be combined with a payload. The compiler must be found | `con.exe` is refused with a message about the file name |
 | The compiler | The C file and the resource file | A broken `.ico` file makes `windres` fail; the last lines of its output are shown |
 
-The code of the second layer:
+The code of the third layer:
 
 ```python
     if skin not in SKINS:
@@ -463,13 +472,21 @@ The errors a user can fix are a `BuildError`. `main()` catches it, prints the me
 
 ```python
     try:
+        if args.endpoint and args.payload:  # kontrollerna kommer före hämtningen
+            raise BuildError("Välj antingen --payload eller --endpoint.")
+        if args.endpoint and args.reference:
+            raise BuildError(REFERENCE_WITH_PAYLOAD)
+        payload_data = endpoint_payload(args.endpoint) if args.endpoint else None
+        if payload_data is not None:
+            report("ok", f"{texts['endpoint_ok']} {args.endpoint}: {len(payload_data)} bytes", language)
         default = DEFAULT_NAMES[args.skin]
         if args.reference:
             default = f"{Path(default).stem}-reference.exe"
         output = Path(args.out or default)
         report("info", f"{texts['building']} {output}", language)
         build(args.skin, output, Path(args.payload) if args.payload else None,
-              Path(args.icon) if args.icon else None, reference=args.reference)
+              Path(args.icon) if args.icon else None, reference=args.reference,
+              payload_data=payload_data)
     except BuildError as error:
         report_failure(error, language)
         return 2
@@ -477,7 +494,7 @@ The errors a user can fix are a `BuildError`. `main()` catches it, prints the me
     return 0
 ```
 
-What the user sees, for nine commands that cannot build. The banner is printed on standard output before the message:
+What the user sees, for sixteen commands that cannot build. The banner is printed on standard output before the message:
 
 | Command | Output on standard error |
 | --- | --- |
@@ -489,7 +506,14 @@ What the user sees, for nine commands that cannot build. The banner is printed o
 | `python3 build_loader.py --skin notes --icon finns-inte.ico --out x.exe` | `[FAIL ] Ikonfilen finns inte: finns-inte.ico` |
 | `python3 build_loader.py --skin notes --payload finns-inte.bin --out x.exe` | `[FAIL ] Lastfilen finns inte: finns-inte.bin` |
 | With an empty `tom.bin`: `python3 build_loader.py --skin notes --payload tom.bin --out x.exe` | `[FAIL ] Lastfilen är tom.` |
-| `python3 build_loader.py --skin notes --payload egen.bin --reference --out x.exe` | `[FAIL ] En referensversion har ingen last. Välj antingen --reference eller --payload.` |
+| `python3 build_loader.py --skin notes --payload egen.bin --reference --out x.exe` | `[FAIL ] En referensversion har ingen last. Välj antingen --reference, --payload eller --endpoint.` |
+| `python3 build_loader.py --skin notes --payload egen.bin --endpoint http://localhost:8000/payload --out x.exe` | `[FAIL ] Välj antingen --payload eller --endpoint.` |
+| `python3 build_loader.py --skin notes --endpoint http://localhost:8000/payload --reference --out x.exe` | `[FAIL ] En referensversion har ingen last. Välj antingen --reference, --payload eller --endpoint.` |
+| `python3 build_loader.py --skin notes --endpoint ftp://localhost/payload --out x.exe` | `[FAIL ] Endpointen måste börja med http:// eller https://: ftp://localhost/payload` |
+| `python3 build_loader.py --skin notes --endpoint http://127.0.0.1:1/payload --out x.exe` (nothing listens there) | `[FAIL ] Endpointen kunde inte nås: http://127.0.0.1:1/payload (ConnectionError)` |
+| `python3 build_loader.py --lang sv --skin notes --endpoint http://127.0.0.1:1/payload --out x.exe` | `[FEL  ] Endpointen kunde inte nås: http://127.0.0.1:1/payload (ConnectionError)` |
+| `python3 build_loader.py --skin notes --endpoint http://127.0.0.1:8000/ --out x.exe` (the start page of the reference endpoint) | `[FAIL ] JSON från endpointen saknar fältet "payload" med lasten som en sträng.` |
+| `python3 build_loader.py --skin notes --endpoint http://127.0.0.1:8000/finns --out x.exe` | `[FAIL ] Endpointen svarade med status 404: http://127.0.0.1:8000/finns` |
 
 In the window, the same message is shown in a dialog box. Every error ends with exit code 2 and builds nothing. The build itself runs in a temporary folder that is removed afterwards, also when it fails.
 
@@ -499,8 +523,8 @@ The help menu is written by argparse from the `help` texts in `TEXT`. This is th
 
 ```text
 usage: build_loader.py [-h] [--skin {notes,sheet}] [--out OUT]
-                       [--payload PAYLOAD] [--icon ICON] [--reference]
-                       [--lang {en,sv}] [--version]
+                       [--payload PAYLOAD] [--endpoint ENDPOINT] [--icon ICON]
+                       [--reference] [--lang {en,sv}] [--version]
 
        N
        |
@@ -519,7 +543,8 @@ usage: build_loader.py [-h] [--skin {notes,sheet}] [--out OUT]
 NorthDetect Loader is a loader for education, security research and lab
 testing with written permission. It builds a harmless demonstration program
 that opens Calculator and nothing else. In an isolated lab, --payload gives a
-payload of your own.
+payload of your own, and --endpoint fetches one from a REST endpoint that
+answers with JSON.
 
 options:
   -h, --help            show this help message and exit
@@ -528,6 +553,10 @@ options:
                         name in the current folder)
   --payload PAYLOAD     raw shellcode in a .bin file, for an isolated lab
                         only. Without it the demo payload is used
+  --endpoint ENDPOINT   a REST endpoint (http:// or https://) that answers
+                        with JSON, {"payload": "<shellcode in base64>"}. The
+                        payload is fetched with requests and embedded, for an
+                        isolated lab only
   --icon ICON           .ico file as the program's icon
   --reference           build the reference version: the same window, without
                         payload and shellcode
@@ -539,6 +568,7 @@ examples:
   python build_loader.py --skin notes --out dist/Anteckningar.exe   # the notepad
   python build_loader.py --skin sheet --reference --out dist/Kalkylark-reference.exe
   python build_loader.py --payload egen.bin --out dist/Egen.exe   # lab only: a payload of your own
+  python build_loader.py --endpoint http://localhost:8000/payload --out Egen.exe   # the payload from a REST endpoint
   python build_loader.py                                          # the window
 ```
 
@@ -587,6 +617,17 @@ Output: the banner, then `[INFO ] Building dist/Anteckningar.exe` and `[ OK  ] B
 
 The complete guide with analysis steps, the Windows test checklist, expected observations and cleanup: [docs/user-guide.md](docs/user-guide.md).
 
+### 4. Fetch the payload from a REST endpoint
+
+The reference endpoint serves the demo payload as JSON. Start it, and build a program whose payload comes from it:
+
+```bash
+python3 endpoint_server.py --port 8765 &
+python3 build_loader.py --endpoint http://127.0.0.1:8765/payload --out dist/Egen.exe
+```
+
+Output of the second command: the banner, then `[ OK  ] Payload from the endpoint http://127.0.0.1:8765/payload: 296 bytes`, then `[INFO ] Building dist/Egen.exe` and `[ OK  ] Built dist/Egen.exe` with the file's size and SHA-256. The endpoint writes `[INFO ] 127.0.0.1 GET /payload 200`. The program holds the demo payload exactly once, like the ones of example 2, and runs on Windows as in example 3. An endpoint of your own is a payload of your own: the lab rules of the [user guide](docs/user-guide.md) apply.
+
 ## Testing
 
 Run from the project folder:
@@ -597,14 +638,17 @@ python3 -m pytest -q
 
 | Check | Linux (2026-12-15) | Windows |
 | --- | --- | --- |
-| Automated tests | 27 passed, 2 skipped | 21 passed on a GitHub Windows runner; the 8 tests with payload not run |
-| Tests without payload on a GitHub Windows runner (workflow "Windows reference tests") | Not applicable | **21 passed, 8 deselected** on 2026-12-15. The workflow starts only by hand |
+| Automated tests | 41 passed, 2 skipped | 34 passed on a GitHub Windows runner; the 9 tests with payload not run |
+| Tests without payload on a GitHub Windows runner (workflow "Windows reference tests") | Not applicable | **34 passed, 9 deselected** on 2026-12-15, in run [49606290481](https://github.com/jennie-cyber/northdetect-loader/actions/runs/49606290481). The workflow starts only by hand |
 | The two programs build for both skins and are window programs (GUI subsystem) with the demo payload, their version information, their default icon and the manifest | Passed | Not run |
 | A program built without `--payload` holds the demo payload, 296 bytes plus the closing zero, exactly once | Passed | Not run |
-| A custom payload is embedded byte for byte | Passed | Not run |
+| A custom payload is embedded byte for byte | Passed | Not run: the test has the marker `payload` |
+| A payload from a REST endpoint is embedded byte for byte, and the line with its size is printed | Passed | Not run: the test has the marker `payload` |
 | The manifest names the program and turns on the Windows theme | Passed | Passed on a GitHub Windows runner |
 | Reference programs contain no shellcode and no memory or thread function of the loader | Passed | Passed on a GitHub Windows runner |
 | A custom icon is embedded as a resource | Passed | Not run |
+| The reference endpoint answers with JSON: the demo payload in base64 at `/payload`, the number of bytes at `/`, status 404 elsewhere, every request logged | Passed | Passed on a GitHub Windows runner |
+| `--endpoint` reads the field `payload` of the JSON. Seven wrong answers, an unreachable endpoint, an address without `http`, a missing `requests` package, and both forbidden combinations are refused with their own message | Passed | Passed on a GitHub Windows runner |
 | Invalid input (unknown skin, bad or reserved file names, a missing payload or icon file, an empty payload, reference combined with payload) is refused with a clear message | Passed | Passed on a GitHub Windows runner |
 | Both release ZIPs hold their programs and `Readme.txt`, and every value in `SHA256SUMS` matches | Passed | The reference package: passed on a GitHub Windows runner. The normal package: not run |
 | The two programs in `windows/` are the ones of the package `northdetect-loader-0.2.0-win64.zip`: byte for byte, and every value in `SHA256SUMS` matches | Passed | Same files |
@@ -623,7 +667,7 @@ Commands, environment and full results: [docs/test-results.md](docs/test-results
 
 ### The tool runs the payload it is built with
 
-The builder embeds the demo payload of `src/payload_demo.h`, or the bytes of a payload file given with `--payload`. It does not check what a payload does. A program built without `--payload` holds the demo payload exactly once: a test checks that for both skins. A program built with `--payload` holds exactly the bytes of that file. Build only with payloads you generated yourself and understand, and only in the isolated lab. The technique is the technique of a loader, and the next sections say what that means.
+The builder embeds the demo payload of `src/payload_demo.h`, or the bytes of a payload file given with `--payload`. It does not check what a payload does. A program built without `--payload` holds the demo payload exactly once: a test checks that for both skins. A program built with `--payload` holds exactly the bytes of that file. With `--endpoint` the bytes come from a REST endpoint: the tool fetches the JSON with `requests` and embeds its field `payload`. That request is the only network traffic of the tool, and it is made on the build machine. The built program opens no connection, whatever way its payload was given. Build only with payloads you generated yourself and understand, and only in the isolated lab. The technique is the technique of a loader, and the next sections say what that means.
 
 ### Static analysis and dynamic analysis
 
@@ -712,13 +756,15 @@ The project's own tests recompute every value of both packages and compare it wi
 - Antivirus detects the demo payload. The tool shows how a loader looks to a user; it is not made to avoid detection.
 - A `git clone` on a Windows machine with Defender active loses the two programs in `windows`: Defender removes them, and `git status` shows them as deleted. Clone into a folder that is excluded in Defender, and never commit their removal.
 - The demonstration programs have run on Windows once: the owner started both on 2026-12-15, and both opened Calculator. The window after the start was not written down for them. The reference programs, which have the same windows, passed the interface test on a GitHub Windows runner (Windows Server 2025, 96 DPI): the window, the menu commands, the shortcuts, the status bar, the icon and the layout work there. The look on a real screen and other display scales are not seen.
-- The workflow for GitHub Actions ran three times on 2026-12-15; the third run passed every step. It starts only by hand and cannot check everything: a session without an interactive desktop skips the keyboard checks of the interface test, and the display scale and the look of the windows need a person at a Windows machine.
+- The workflow for GitHub Actions ran four times on 2026-12-15; the third and the fourth run passed every step. It starts only by hand and cannot check everything: a session without an interactive desktop skips the keyboard checks of the interface test, and the display scale and the look of the windows need a person at a Windows machine.
 - The builder's window, its dialogs and the error messages are in Swedish, and so are the built windows (menu names, titles, column headers, sample rows). The command line is English by default and Swedish with `--lang sv`.
 - The colours of the banner were checked in a terminal on Linux only. Windows Terminal, PowerShell and cmd have not been seen.
 - The spreadsheet shows a table with sample rows. It does not calculate.
 - The decoy imitates types of programs, not a document file such as an Excel sheet, and it does not open or save files.
 - The payload runs once, at start. A custom payload must end its own thread, or the window closes as soon as the payload is done.
-- The builder does not inspect a payload. Any file given as payload is embedded in the program.
+- The builder does not inspect a payload. Any file given with `--payload`, and any bytes an endpoint returns in the JSON field `payload`, is embedded in the program.
+- `--endpoint` exists on the command line only. The builder's window has no field for it.
+- `--endpoint` needs the Python package `requests`. The JSON field must hold base64 without line breaks.
 - The window class is named `DecoyLoaderWindow`, and **Hjälp → Om** names the tool. Both are easy to find for anyone who looks.
 - Building on Windows and macOS is untested.
 - No licence has been chosen.

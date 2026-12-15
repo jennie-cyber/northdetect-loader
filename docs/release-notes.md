@@ -28,7 +28,7 @@ Suggested topics for the repository: `security`, `education`, `red-team`, `malwa
 Text of the release of version 0.2.0, published on 2026-12-15 with the title `NorthDetect Loader v0.2.0`. The notes say what is new since 0.1.0, because version 0.2.0 had not been published before.
 
 ````markdown
-Version 0.2.0 is the distribution version: the builder takes the demo payload that opens Calculator, or a payload file of one's own with `--payload`, for the lab only. There are two programs. The payload and the way it is started are unchanged since 0.1.0.
+Version 0.2.0 is the distribution version: the builder takes the demo payload that opens Calculator, or a payload file of one's own with `--payload`, for the lab only, or a payload from a REST endpoint with `--endpoint`. There are two programs. The payload and the way it is started are unchanged since 0.1.0.
 
 ## Before you download on Windows
 
@@ -48,6 +48,19 @@ Check every file against `SHA256SUMS` in the package before you run it. GitHub s
 
 **The two programs are also in the repository itself.** On the page of the repository, click **Code** and then **Download ZIP**. The folder `windows` in it holds `Anteckningar.exe`, `Kalkylark.exe`, `Readme.txt` and `SHA256SUMS`: the same four files as the first package.
 
+## Payload from a REST endpoint
+
+The builder takes the payload from any REST endpoint that answers with JSON, with `--endpoint`. It makes one `GET` request with Python's `requests` library and expects HTTP status 200 and the document `{"payload": "<shellcode in base64>"}`. The payload is fetched when the program is built, on the build machine; the built program itself opens no connection. `--endpoint` cannot be combined with `--payload` or `--reference`, and it is on the command line only.
+
+`requests` is needed for it: `sudo apt install python3-requests` on Debian, Ubuntu and Kali.
+
+A reference endpoint is in the repository, `endpoint_server.py`. It serves the demo payload on one machine:
+
+```bash
+python3 endpoint_server.py &
+python3 build_loader.py --endpoint http://127.0.0.1:8000/payload --out Egen.exe
+```
+
 ## Linux
 
 ```bash
@@ -62,6 +75,7 @@ The repository is public, so the links work without an account. The GitHub CLI w
 
 - The programs have the look of a current Windows program: Windows theme, system font, an icon of their own, a menu bar whose commands work, and a status bar. Sharp at every display scale.
 - Reference programs without payload, for looking at and testing the interface.
+- The payload from a REST endpoint, with `--endpoint`: the builder fetches it with `requests` and embeds it, as `--payload` does with a file.
 - An automated interface test, `ui_probe.exe`.
 - A README with the sections Project Overview, Architecture, Project Structure, System Requirements, Installation, How the Loader Demonstration Works, Command-Line Interface, Python argparse, Verified Benign Usage Examples, Testing, Security Considerations, Limitations and Licensing, with a table of every argument and the actual help text.
 - A banner with a compass rose, colours and a help menu in English and Swedish (`--lang sv`) on the command line of the builder and the packaging script.
@@ -72,10 +86,10 @@ Isolated lab environment only, or systems you have written permission to test. T
 
 ## Verification status
 
-Building and the automated tests are verified on Linux: 27 passed, 2 skipped. On a GitHub Windows runner (Windows Server 2025), 21 of the 29 tests passed, the reference package's checksums matched, and the interface test passed for both reference programs: 24 and 21 checks. On 2026-12-15 the owner started both demonstration programs on a Windows machine: both opened Calculator. Nothing else of that run was reported. The results are in `docs/test-matrix.md` and `docs/test-results.md`.
+Building and the automated tests are verified on Linux: 41 passed, 2 skipped. On a GitHub Windows runner (Windows Server 2025), 34 of the 43 tests passed, the reference package's checksums matched, and the interface test passed for both reference programs: 24 and 21 checks. On 2026-12-15 the owner started both demonstration programs on a Windows machine: both opened Calculator. Nothing else of that run was reported. The loader runs shellcode; the program's own code starts no program. The results are in `docs/test-matrix.md` and `docs/test-results.md`.
 ````
 
-The text above was published with the release on 2026-12-15 and updated the same day with the results of the GitHub Windows runner, with the folder `windows` and with the result of the owner's manual test (`gh release edit v0.2.0 --notes-file <file>`).
+The text above was published with the release on 2026-12-15 and updated the same day with the results of the GitHub Windows runner, with the folder `windows` and with the result of the owner's manual test, and with the payload from a REST endpoint (`gh release edit v0.2.0 --notes-file <file>`).
 
 After approval:
 

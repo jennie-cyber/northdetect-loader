@@ -16,7 +16,7 @@ Every result below comes from the command named next to it, run on the day that 
 
 ## 0. Version 0.2.0, 2026-12-15
 
-Version 0.2.0 is the distribution version: the builder takes the demo payload or a payload file of one's own, and the text editor is gone. What changed is in `CHANGELOG.md`. What has run on Windows is in section 0.9: 21 of the 29 tests, the reference programs and the interface test, on a GitHub Windows runner. Section 0.10 holds the owner's manual test: both demonstration programs were started on a Windows machine and opened Calculator.
+Version 0.2.0 is the distribution version: the builder takes the demo payload or a payload file of one's own, and the text editor is gone. The argument `--endpoint`, which fetches the payload from a REST endpoint with Python's `requests` library, was added on 2026-12-15 in the same version number. What changed is in `CHANGELOG.md`. What has run on Windows is in section 0.9: 34 of the 43 tests, the reference programs and the interface test, on a GitHub Windows runner. Section 0.10 holds the owner's manual test: both demonstration programs were started on a Windows machine and opened Calculator.
 
 ### 0.1 Environment
 
@@ -25,19 +25,22 @@ Version 0.2.0 is the distribution version: the builder takes the demo payload or
 | Linux | Kali, kernel `7.2.15+kali-amd64`, x64 |
 | Python | 3.14.10 |
 | pytest | 9.1.1 |
+| Python package `requests` | 2.34.2, only for `--endpoint` and the tests. Debian, Ubuntu, Kali: `sudo apt install python3-requests`. Windows: `python -m pip install requests` |
 | Tk | 8.6 |
 | Compiler | `x86_64-w64-mingw32-gcc` 16-win32 (GCC) |
 | Resource compiler | GNU windres 2.47 |
 | Project version | 0.2.0 (`python3 build_loader.py --version` prints `build_loader.py 0.2.0`) |
-| Windows | The tests that need Windows ran on a GitHub runner: `windows-2025`, Microsoft Windows Server 2025, image 20261207.648, Python 3.14.10, `gcc.exe` 15.2.0 (MinGW-Builds), GNU windres 2.46.0.20260210, nothing installed by the workflow. The owner's manual test of the two demonstration programs (section 0.10) ran on a Windows machine whose version was not reported |
+| `--endpoint` | `python3 build_loader.py --endpoint http://127.0.0.1:8765/payload --out Egen.exe` against the reference endpoint, 2026-12-15: after the banner `[ OK  ] Payload from the endpoint http://127.0.0.1:8765/payload: 296 bytes`, then the file built at `/tmp/nd-endpoint/Egen.exe`, 68 608 bytes, exit code 0. The built file held the demo payload exactly once |
+| Tests | 43 tests. The tests of `--endpoint` use the reference endpoint on the loopback address with plain HTTP |
+| Windows | The tests that need Windows ran on a GitHub runner: `windows-2025`, Microsoft Windows Server 2025, image 20261207.648, Python 3.14.10, `gcc.exe` 15.2.0 (MinGW-Builds), GNU windres 2.46.0.20260210; the step "Install pytest and requests" installs `pytest==9.1.1 requests==2.34.2`. The owner's manual test of the two demonstration programs (section 0.10) ran on a Windows machine whose version was not reported |
 
 ### 0.2 Automated tests on Linux
 
 Command, run in the project folder: `python3 -m pytest -q`
 
-Result: **27 passed, 2 skipped, 0 failed, 0 warnings** in 7.86 s. The two skipped tests are the interface tests: they start Windows programs and run only on Windows. They passed on the GitHub Windows runner (section 0.9).
+Result: **41 passed, 2 skipped, 0 failed, 0 warnings** in 11.90 s. The two skipped tests are the interface tests: they start Windows programs and run only on Windows. They passed on the GitHub Windows runner (section 0.9).
 
-`python3 -m pytest -q -m "not payload" --strict-markers` selects the tests that build nothing with a payload: **19 passed, 2 skipped, 8 deselected** in 3.20 s. The marker `payload` sits on exactly the eight tests that build a program with a payload. It is registered in `tests/conftest.py`; the same selection passes with `--strict-markers`. `pytest.ini` makes a start without arguments look in the folder `tests` only. The GitHub workflow runs this selection.
+`python3 -m pytest -q -m "not payload" --strict-markers` selects the tests that build nothing with a payload: **32 passed, 2 skipped, 9 deselected** in 7.90 s. The marker `payload` sits on exactly the nine tests that build a program with a payload. It is registered in `tests/conftest.py`; the same selection passes with `--strict-markers`. `pytest.ini` makes a start without arguments look in the folder `tests` only. The GitHub workflow runs this selection.
 
 | Test | What it verifies | Result |
 | --- | --- | --- |
@@ -63,18 +66,33 @@ Result: **27 passed, 2 skipped, 0 failed, 0 warnings** in 7.86 s. The two skippe
 | `test_banner_is_the_approved_art` | Without a terminal the banner is exactly the approved 13-line art, 62 characters wide, ASCII except the author's name; the Swedish tagline is right | Passed |
 | `test_banner_is_one_line_in_a_narrow_terminal` | Width 60 gives `NorthDetect Loader v0.2.0 \| isolated lab only`; width 40 gives `NorthDetect Loader v0.2.0` | Passed |
 | `test_colour_only_in_a_terminal_that_allows_it` | With a terminal: 16 colours, true colour with `COLORTERM=truecolor`, none with `NO_COLOR` or `TERM=dumb`; the colour codes add no character to the banner | Passed |
-| `test_version_has_no_banner_and_the_help_menu_has_it` | `--version` prints one line and ends with 0; both help menus start with the usage line, contain the banner, have no colour code and end with 0; `--lang de` ends with 2 | Passed |
+| `test_version_has_no_banner_and_the_help_menu_has_it` | `--version` prints one line and ends with 0; both help menus start with the usage line, contain the banner and `--endpoint ENDPOINT`, have no colour code and end with 0; `--lang de` ends with 2 | Passed |
+| `test_demo_payload_bytes_are_the_bytes_of_the_header` | `demo_payload_bytes()` gives the 296 bytes of the header | Passed |
+| `test_reference_endpoint_answers_with_json` | `/payload` is JSON with only the field `payload`, base64 of the demo payload; `/` tells 296 bytes; another path is 404; the request is logged | Passed |
+| `test_endpoint_payload_is_the_json_field` | `endpoint_payload()` returns the demo payload from the reference endpoint | Passed |
+| `test_endpoint_errors_are_reported`, case 1 | Status 404 gives its own `BuildError` | Passed |
+| `test_endpoint_errors_are_reported`, case 2 | Text that is not JSON gives its own `BuildError` | Passed |
+| `test_endpoint_errors_are_reported`, case 3 | A field missing gives its own `BuildError` | Passed |
+| `test_endpoint_errors_are_reported`, case 4 | A list instead of an object gives its own `BuildError` | Passed |
+| `test_endpoint_errors_are_reported`, case 5 | A number in the field `payload` gives its own `BuildError` | Passed |
+| `test_endpoint_errors_are_reported`, case 6 | A field that is not base64 gives its own `BuildError` | Passed |
+| `test_endpoint_errors_are_reported`, case 7 | An empty payload gives its own `BuildError` | Passed |
+| `test_endpoint_that_cannot_be_reached_is_reported` | A closed port gives "kunde inte nås" | Passed |
+| `test_endpoint_must_be_http_and_needs_requests` | `ftp://` is refused with `[FEL  ]` in Swedish; without `requests` the message names the package | Passed |
+| `test_endpoint_cannot_be_combined_with_payload_or_reference` | `--endpoint` with `--payload` and with `--reference` both end with exit code 2 before any request, and nothing is built | Passed |
+| `test_builds_with_the_payload_from_the_endpoint` | A program built with `--endpoint` holds exactly the bytes the endpoint gave, and the line `[ OK  ] Payload from the endpoint ...: 48 bytes` is printed | Passed |
 
-The test `test_custom_payload_is_refused` of the morning is removed because it checked the opposite. Expected on a Windows machine, not run: `29 passed`. On the GitHub Windows runner `21 passed, 8 deselected` was measured (section 0.9).
+The test `test_custom_payload_is_refused` of the morning is removed because it checked the opposite. Expected on a Windows machine, not run: `43 passed`. On the GitHub Windows runner `34 passed, 9 deselected` was measured (section 0.9).
 
 ### 0.3 Build from a clean unpacked copy
 
-Purpose: show that the project works from the files alone, as a download from GitHub will hold them after a commit. Method: copy every file that the commit will hold (32 files) into an empty folder outside the project, and work only there.
+Purpose: show that the project works from the files alone, as a download from GitHub will hold them after a commit. Method: copy every file that the commit will hold (37 files, the four of the folder `windows/` included) into an empty folder outside the project, and work only there.
 
 | Step | Result |
 | --- | --- |
-| `python3 -m pytest -q` | 27 passed, 2 skipped in 8.01 s. Measured on the committed source |
-| `python3 -m pytest -q -m "not payload" --strict-markers` | 19 passed, 2 skipped, 8 deselected in 3.33 s |
+| `python3 -m pytest -q` | 41 passed, 2 skipped in 12.95 s. Measured on the committed source with `--endpoint` |
+| `python3 -m pytest -q -m "not payload" --strict-markers` | 32 passed, 2 skipped, 9 deselected in 7.86 s |
+| README example 4: `python3 endpoint_server.py --port 8765 &`, then `python3 build_loader.py --endpoint http://127.0.0.1:8765/payload --out dist/Egen.exe` | `[ OK  ] Payload from the endpoint http://127.0.0.1:8765/payload: 296 bytes`, then `[INFO ]` and `[ OK  ] Built dist/Egen.exe`. The endpoint wrote `[INFO ] 127.0.0.1 GET /payload 200` |
 | `python3 make_release.py` | The banner, two `[INFO ]` lines, then `[ OK  ] Built dist/northdetect-loader-0.2.0-win64.zip` with size and SHA-256 |
 | `python3 make_release.py --reference` | The banner, two `[INFO ]` lines, then `[ OK  ] Built dist/northdetect-loader-0.2.0-reference-win64.zip` with size and SHA-256 |
 | Unpack the normal ZIP, then `sha256sum -c SHA256SUMS` | 2 times `OK` |
@@ -122,7 +140,7 @@ Built on 2026-12-15 from the clean copy of section 0.3 and published the same da
 | `Readme.txt` | 831 | Text file, not a program, so it is not in `SHA256SUMS` |
 | `SHA256SUMS` | 262 | Holds the three values above |
 
-Every value was recomputed from the files in the ZIPs and compared with `SHA256SUMS`: all five match.
+Every value was recomputed from the files in the ZIPs and compared with `SHA256SUMS`: all five match. `--endpoint` and `endpoint_server.py`, added later on 2026-12-15, do not change the packages: `src/decoy_loader.c`, `make_release.py` and the version number are unchanged, so the two packages and the four files of the folder `windows/` are still the ones above.
 
 #### The folder `windows` in the repository
 
@@ -181,16 +199,19 @@ The banner, checked by hand on Linux:
 
 ### 0.9 Windows: the GitHub runner, 2026-12-15
 
-The workflow "Windows reference tests" (`.github/workflows/windows-reference.yml`) was started by hand on 2026-12-15. The run that counts is [49561934880](https://github.com/jennie-cyber/northdetect-loader/actions/runs/49561934880), on commit `d942b0d838`, 14:22 to 14:23 UTC. **Conclusion: success. Every step green.** The file still states `on: workflow_dispatch`, `permissions: contents: read` and `runs-on: windows-2025`; checked on 2026-12-15 on Linux: valid YAML (PyYAML), and the seven `run` steps have no syntax error (PowerShell 7.6.10).
+The workflow "Windows reference tests" (`.github/workflows/windows-reference.yml`) was started by hand on 2026-12-15. The run that counts is [49606290481](https://github.com/jennie-cyber/northdetect-loader/actions/runs/49606290481), on commit `079b4a6b1e`, 17:45 to 17:46 UTC, after `--endpoint` was added. **Conclusion: success. Every step green.** The earlier run [49561934880](https://github.com/jennie-cyber/northdetect-loader/actions/runs/49561934880), on commit `d942b0d838`, 14:22 to 14:23 UTC, before `--endpoint` was added, had every step green too. The file still states `on: workflow_dispatch`, `permissions: contents: read` and `runs-on: windows-2025`; checked on 2026-12-15 on Linux: valid YAML (PyYAML), repeated after the install line changed; and the fourth run executed all seven `run` steps on the runner's PowerShell without error.
 
 | Step | Result |
 | --- | --- |
-| Tests without payload (`python -m pytest -q -rA -m "not payload"`) | **21 passed, 8 deselected** in 22.57 s. The two interface tests, which are skipped on Linux, ran here and passed. So 21 of the 29 tests have passed on Windows; the eight tests with the marker `payload` were not run |
+| Install pytest and requests (`python -m pip install pytest==9.1.1 requests==2.34.2`) | Both installed. The step has this name since this run; earlier runs name it "Install pytest" |
+| Tests without payload (`python -m pytest -q -rA -m "not payload"`) | **34 passed, 9 deselected** in 28.78 s. The two interface tests, which are skipped on Linux, ran here and passed, and so did the thirteen new tests without the marker, with their endpoints on the loopback address. So 34 of the 43 tests have passed on Windows; the nine tests with the marker `payload` were not run |
 | Reference package with checksums (`python make_release.py --reference`, then `Get-FileHash` against `SHA256SUMS`) | `Anteckningar-reference.exe`, `Kalkylark-reference.exe` and `ui_probe.exe`: 3 times `OK` |
 | Interface test, `ui_probe.exe Anteckningar-reference.exe notes` | **SUMMARY passed=24 failed=0 skipped=0**, DPI 96, interactive desktop: yes |
-| Interface test, `ui_probe.exe Kalkylark-reference.exe sheet` | **SUMMARY passed=21 failed=0 skipped=0**, DPI 96 |
-| Defender, read only (`Get-MpComputerStatus`, `Get-MpThreat`) | `AMRunningMode: Normal`, `RealTimeProtectionEnabled: False`; no threat listed. The workflow changed nothing in Defender: the runner came that way |
-| Save the logs | Artifact `windows-reference-test-logs` with `probe-notes.txt` and `probe-sheet.txt`, 1 134 bytes |
+| Interface test, `ui_probe.exe Kalkylark-reference.exe sheet` | **SUMMARY passed=21 failed=0 skipped=0**, DPI 96, interactive desktop: yes |
+| Defender, read only (`Get-MpComputerStatus`, `Get-MpThreat`) | `AMRunningMode: Normal`, `RealTimeProtectionEnabled: False`; nothing changed |
+| Save the logs | Artifact `windows-reference-test-logs` with two files, `probe-notes.txt` and `probe-sheet.txt` |
+
+In the earlier run 49561934880 the same steps gave: 21 passed, 8 deselected in 22.57 s; 3 times `OK`; the two `SUMMARY` lines above, both at DPI 96, the notepad on an interactive desktop; the same Defender status, no threat listed; and the artifact `windows-reference-test-logs` with `probe-notes.txt` and `probe-sheet.txt`, 1 134 bytes.
 
 What the interface test confirmed on Windows Server 2025, for both reference programs: the program starts and opens a window; the title; the menu bar; the content control; the status bar with two parts and its text at start; the window icon; the window width at DPI 96; the content fills the width; the status bar at the bottom; **Statusrad** hides and shows the status bar and the menu item loses its check mark; **Om** opens a dialog that says what the program is; closing the window ends the program with code 0.
 
@@ -198,13 +219,14 @@ For the notepad also: text given to the control as a keyboard gives it (`WM_CHAR
 
 For the spreadsheet also: the arrow key moves the selection and the status bar shows "Rad 2 av 8"; **Kopiera rad** puts the row on the clipboard; **Ny** selects the first row.
 
-The two earlier runs of the same day:
+The other runs of the same day:
 
 | Run | Result | Cause |
 | --- | --- | --- |
 | https://github.com/jennie-cyber/northdetect-loader/actions/runs/49558920964 (commit `4bfba14aa6`) | 19 passed, 2 failed | The interface test for the notepad failed 3 checks because the test had put the text into the control with `SetWindowText` from another process: that call returned OK but left 0 characters. The colour test expected 16 colours, which is the rule outside Windows |
 | https://github.com/jennie-cyber/northdetect-loader/actions/runs/49560943941 (commit `4a3ac53d13`) | 19 passed, 2 failed | The text now reached the control as `WM_CHAR`: "3 characters", and the status bar counted it. The two selection checks still failed because `EM_GETSEL`, sent from the test process, returned 0 and 0 |
 | Run 49561934880 (commit `d942b0d838`) | 21 passed | The test reads the selection through the status bar and checks that the status bar follows the caret |
+| https://github.com/jennie-cyber/northdetect-loader/actions/runs/49606290481 (commit `079b4a6b1e`), after `--endpoint` was added | 34 passed, 9 deselected | Every step green. The thirteen new tests without the marker `payload` passed, with their endpoints on the loopback address |
 
 So the two failures were in the test's way of reading the other program, not in the program: `SetWindowText` and `EM_GETSEL` from another process did not work on the notepad's rich edit control on Windows Server 2025. The tests changed (`tests/ui_probe.c`: `put_text`, and the selection read through the status bar; `tests/test_build_loader.py`: true colour on Windows). `src/decoy_loader.c` was not changed.
 
@@ -213,11 +235,11 @@ Verified on a GitHub Windows runner (Windows Server 2025), not on a Windows 10 o
 - Building on Windows with the runner's MinGW-w64 15.2.0: the reference programs, the interface test, both packages (the tests without payload build them).
 - The builder's command line on Windows: the tests `test_command_line_reports_errors_without_traceback` and `test_version_has_no_banner_and_the_help_menu_has_it` passed there, so `--help`, `--lang sv --help`, `--lang de --help` and `--version` work on Windows.
 - The banner tests on Windows: the approved art, the narrow forms, and true colour as the mode of a terminal on Windows (`paint_mode()` returns `truecolor` there). The colours themselves were not looked at in a Windows terminal: no step of the workflow shows the banner.
-- 21 of the 29 automated tests.
+- 34 of the 43 automated tests.
 
 Not run by the workflow, and not reported by the owner either (the owner's own test is section 0.10):
 
-- The eight tests with the marker `payload`.
+- The nine tests with the marker `payload`.
 - Defender's reaction to the programs of version 0.2.0. The runner's real-time protection was off, and the workflow builds nothing with a payload.
 - DPI scaling other than 96 (100 percent); the look on a real screen (theme, sharpness).
 - The builder's window (Tkinter) on Windows.
@@ -241,18 +263,19 @@ This is the first run of the demonstration programs of version 0.2.0 on Windows.
 
 | Check | Result |
 | --- | --- |
-| Relative links and their anchors in the 14 Markdown files of the commit | Script, 2026-12-15, after the last change to the documents: 189 links checked, 0 problems. Every code fence is closed, every table row has as many cells as its table's header, and the English and Swedish README have the same shape: 14 second-level and 32 third-level headings, 13 tables with 123 rows and 27 code blocks each |
-| English and Swedish README | The same 14 second-level and 32 third-level headings, 13 tables with 123 rows and 27 code blocks each. The code blocks are the same, except translated comments, the three mermaid diagrams and the help menu, which the English file shows in English and the Swedish file in Swedish (`--lang sv --help`). The English file has the headings of the teacher's list |
-| Line references in the two walkthroughs | Script: 106 table rows in the Swedish walkthrough and 44 references in the English code walkthrough checked against the sources. All match. The C excerpt in the Swedish walkthrough is lines 72 to 94 of `src/decoy_loader.c`, word for word |
+| Relative links and their anchors in the 14 Markdown files of the commit | Script, 2026-12-15, after the last change to the documents: 196 links checked, 0 problems. Every code fence is closed, every table row has as many cells as its table's header, and the English and Swedish README have the same shape: 14 second-level and 33 third-level headings, 13 tables with 137 rows and 28 code blocks each |
+| English and Swedish README | The same 14 second-level and 33 third-level headings, 13 tables with 137 rows and 28 code blocks each. The code blocks are the same, except translated comments, the three mermaid diagrams and the help menu, which the English file shows in English and the Swedish file in Swedish (`--lang sv --help`). The English file has the headings of the teacher's list |
+| Line references in the two walkthroughs | Script: 136 table rows in the Swedish walkthrough and 50 references in the English code walkthrough checked against the sources after `--endpoint` was added. All match. The C excerpt in the Swedish walkthrough is lines 72 to 94 of `src/decoy_loader.c`, word for word |
 | SHA-256 values in the documents | Every value is the hash of a file that exists: the two packages of version 0.2.0 with their programs, the four files of the folder `windows/` (those of the normal package), the two local packages of the original school project, `loader.exe` and the 296 bytes of the demo payload |
-| The examples of the README | Each command was run in the clean copy. All ended with code 0 and printed what the README says. The programs it built are the same as those in the packages, except build time and checksum. The help text in both README files is the actual output of `--help`. The `wget` commands of the Installation section were run on 2026-12-15 after the commit of the folder `windows`: each download gave its file, and the programs matched `SHA256SUMS`. The PowerShell command names the same address as the `wget` command for Windows; it was not run on Windows |
+| The examples of the README | Each command was run in the clean copy. All ended with code 0 and printed what the README says. The programs it built are the same as those in the packages, except build time and checksum. The help text in both README files is the actual output of `--help`. The `wget` commands of the Installation section were run on 2026-12-15 after the commit of the folder `windows`: each download gave its file, and the programs matched `SHA256SUMS`. Example 4, the payload from the REST endpoint, was run in the clean copy as written. The PowerShell command names the same address as the `wget` command for Windows; it was not run on Windows |
 
 ### 0.12 Not verified
 
 | Point | Why |
 | --- | --- |
-| The 29 automated tests on Windows | 21 of the 29 passed on the GitHub Windows runner (section 0.9); eight were not run |
-| The eight tests with the marker `payload` on Windows | Not run |
+| The 43 automated tests on Windows | 34 of the 43 passed on the GitHub Windows runner (section 0.9); nine were not run |
+| The nine tests with the marker `payload` on Windows | Not run |
+| `--endpoint` against an endpoint on another machine, and with https and a certificate of its own | Not run. The tests use the reference endpoint on the loopback address, with plain HTTP |
 | Colours in Windows Terminal, PowerShell and cmd | Not seen: needs Windows |
 | The interface test: title, menus, shortcuts, status bar, icon, layout, end | Passed on the GitHub Windows runner for both reference programs (section 0.9). Not seen on Windows 10 or 11 |
 | DPI scaling at 125 or 150 percent | Not run |
@@ -262,7 +285,7 @@ This is the first run of the demonstration programs of version 0.2.0 on Windows.
 | The patched demo payload at run time | It opened Calculator on Windows in the owner's test (section 0.10). That the window stays open afterwards, which is the purpose of the patch, was not reported |
 | Behaviour-based detection, EDR, other antivirus engines | Not available in the lab |
 | Building on macOS | Not run there. Building on Windows passed on the GitHub Windows runner (section 0.9) |
-| The workflow for GitHub Actions | Has run: three runs on 2026-12-15, the third with every step green (section 0.9) |
+| The workflow for GitHub Actions | Has run: four runs on 2026-12-15, the third and the fourth with every step green (section 0.9) |
 | Building through the builder's window | Not tested: the window was only looked at |
 | The builder's window on Windows | Not run |
 

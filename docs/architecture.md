@@ -4,6 +4,7 @@ How NorthDetect Loader is built, what the built file contains, and what the prog
 
 - [The three parts](#the-three-parts)
 - [The build pipeline](#the-build-pipeline)
+- [The payload from a REST endpoint](#the-payload-from-a-rest-endpoint)
 - [The PE file](#the-pe-file)
 - [Runtime: process, threads and memory](#runtime-process-threads-and-memory)
 - [The window and the two skins](#the-window-and-the-two-skins)
@@ -17,11 +18,14 @@ How NorthDetect Loader is built, what the built file contains, and what the prog
 
 | Part | File | Role |
 | --- | --- | --- |
-| Builder | `build_loader.py` (Python, standard library only) | Turns a choice of skin, file name, payload and icon into a Windows program |
+| Builder | `build_loader.py` (Python, standard library, and the package `requests` for `--endpoint`) | Turns a choice of skin, file name, payload (a file or the answer of a REST endpoint) and icon into a Windows program |
+| Reference endpoint | `endpoint_server.py` (Python, standard library only) | Answers a payload as JSON on `/payload`, for the lab and the tests; the builder's `--endpoint` fetches from it |
 | Program | `src/decoy_loader.c` with `src/payload_demo.h` as the payload header | The program that is built: the window, the skins and the payload thread |
 | Packaging | `make_release.py` | Builds the two demonstration programs and packs them with `Readme.txt` and `SHA256SUMS` |
 
 The builder needs two external tools: `gcc` and `windres` from MinGW-w64, which compiles Windows programs from Linux, Windows or macOS. The builder itself never runs a payload and never runs the program it builds.
+
+The builder opens a network connection only with `--endpoint`, and only to the address given: see [the payload from a REST endpoint](#the-payload-from-a-rest-endpoint).
 
 `loader.c` and `payload.h` in the project root are the older **step 1**: a console program that runs the same kind of payload without a window. It is kept for comparison; see [the last section](#step-1-compared-the-console-loader).
 
@@ -31,7 +35,7 @@ The builder needs two external tools: `gcc` and `windres` from MinGW-w64, which 
 flowchart TD
     input["Input: skin, file name, payload, icon, output path"] --> check["1. Validate the input"]
     check --> work["2. Create a private temporary folder"]
-    work --> payload["3. Payload header: src/payload_demo.h, or the file given with --payload"]
+    work -->     payload["3. Payload header: src/payload_demo.h, the file given with --payload, or the answer of an endpoint given with --endpoint"]
     payload --> files["4. Copy the icon to app.ico and write app.manifest"]
     files --> rc["5. Write resource.rc: icon, manifest, version information"]
     rc --> windres["6. windres compiles the resource file to resource.o"]
@@ -40,11 +44,11 @@ flowchart TD
     out --> clean["8. Remove the temporary folder"]
 ```
 
-**1. Validate.** The skin must be one of the two known names. The file name must end in `.exe`, its stem must match `^[A-Za-z0-9][A-Za-z0-9 _-]{0,39}$` and must not be a reserved Windows device name. A payload file or an icon file that is named must exist, a payload file must not be empty, and `--reference` cannot be combined with a payload. Without an icon of one's own, the skin's default icon file must be there. The compiler must be found. Each failed check stops the build with a `BuildError` and a message for the user.
+**1. Validate.** The skin must be one of the two known names. The file name must end in `.exe`, its stem must match `^[A-Za-z0-9][A-Za-z0-9 _-]{0,39}$` and must not be a reserved Windows device name. A payload file or an icon file that is named must exist, a payload file must not be empty, and `--reference` cannot be combined with a payload. `--endpoint` cannot be combined with `--payload` or `--reference`; that is checked before any request is made. Without an icon of one's own, the skin's default icon file must be there. The compiler must be found. Each failed check stops the build with a `BuildError` and a message for the user.
 
 **2. Temporary folder.** `tempfile.TemporaryDirectory(prefix="decoy-loader-")` creates a folder that only the user may read, and removes it when the build ends, also after an error.
 
-**3. Payload header.** Without `--payload`, `src/payload_demo.h` is copied as `payload.h`. With `--payload`, `write_payload_header()` writes the bytes of the given file as a C array in the format of `msfvenom -f c`, followed by this block:
+**3. Payload header.** Without `--payload` and without `--endpoint`, `src/payload_demo.h` is copied as `payload.h`. With `--payload`, `write_payload_header()` writes the bytes of the given file as a C array in the format of `msfvenom -f c`. With `--endpoint`, the same function writes the bytes the endpoint answered with, so there are three sources of `payload.h` and one format. The C array is followed by this block:
 
 ```c
 unsigned char payload[] =
@@ -83,6 +87,45 @@ gcc -O2 -Wall -Wextra -s -mwindows -D<DECOY_SKIN_...> -DDECOY_VERSION=L"0.2.0" -
 The compiler's output is captured. If a command fails, the last 1 500 characters of its message become the `BuildError`, so the user sees the cause and no traceback.
 
 **Reference builds.** With `--reference` the builder leaves `payload.h` out, adds `-DDECOY_NO_PAYLOAD` to the gcc command, and writes `Reference build: no payload` as a comment in the version information. The C file then compiles without `payload_thread`, and `WinMain` does not start the thread. The result is the same window with nothing that runs in the background: no shellcode bytes, and none of `VirtualAlloc`, `VirtualFree`, `CreateThread` and `CloseHandle` in the import table. Two functions of the C runtime, `VirtualProtect` and `VirtualQuery`, stay imported in every build. Reference programs are used in the examples and by the interface test.
+
+### The payload from a REST endpoint
+
+With `--endpoint URL` the payload is not on the build machine from the start: the tool fetches it. The chain is:
+
+```text
+endpoint (JSON) → requests → shellcode → the built loader runs it → Calculator with the demo payload
+```
+
+1. `endpoint_payload()` in `build_loader.py` sends one `GET` to the endpoint with Python's `requests` library, timeout 10 seconds. The address must start with `http://` or `https://`.
+2. The endpoint answers HTTP status 200 and a JSON document `{"payload": "<shellcode in base64>"}`. The tool decodes the field `payload` from base64.
+3. `build()` gets the bytes as `payload_data` and `write_payload_header()` writes them as `payload.h`, exactly as with `--payload`.
+4. The loader that is built is the same program as before and runs the payload behind the window.
+
+The checks, in order; each one stops the build with its own message:
+
+| What is checked | Message |
+| --- | --- |
+| `--endpoint` together with `--payload` or `--reference`, before any request | `Välj antingen --payload eller --endpoint.`; `En referensversion har ingen last. Välj antingen --reference, --payload eller --endpoint.` |
+| The Python package `requests` is installed | `Python-paketet requests saknas. Installera det med: pip install requests` |
+| The address starts with `http://` or `https://` | `Endpointen måste börja med http:// eller https://: <url>` |
+| The endpoint can be reached | `Endpointen kunde inte nås: <url> (<the name of the exception>)` |
+| The status is 200 | `Endpointen svarade med status 404: <url>` |
+| The answer is at most 16 MiB | `Svaret från endpointen är större än 16 MiB.` |
+| The answer is JSON | `Endpointen returnerade ingen JSON: <url>` |
+| The JSON is an object with a string in the field `payload` | `JSON från endpointen saknar fältet "payload" med lasten som en sträng.` |
+| The field is base64 | `Fältet "payload" är inte base64.` |
+| The decoded payload is not empty | `Lasten från endpointen är tom: <url>` |
+
+The request is the tool's only network traffic, and it is made by the tool on the build machine. The built program is unchanged: `src/decoy_loader.c` did not change, the program opens no connection, and its import table has no network function. The payload is in the file as plain bytes exactly as with `--payload`, and the builder does not check what it does.
+
+**The reference endpoint.** `endpoint_server.py` is a small endpoint on Python's standard library for the lab, on `127.0.0.1:8000` by default. It has two answers:
+
+| Request | Answer |
+| --- | --- |
+| `GET /` | `{"name": "NorthDetect Loader reference endpoint", "payload_url": "/payload", "bytes": 296, "sha256": "8aa47dcf594680ceb9f7e68d8468065109f4b75388d884949a1568675a9b72b2"}` |
+| `GET /payload` | `{"payload": "<the payload in base64>"}`; by default the 296 bytes of the demo payload |
+
+Any other path gets status 404. So the lab needs one machine: `python3 endpoint_server.py &`, then `python3 build_loader.py --endpoint http://127.0.0.1:8000/payload --out Egen.exe`. That build was run on 2026-12-15: exit code 0, the line `[ OK  ] Payload from the endpoint <url>: 296 bytes` before the build lines, and the built file held the demo payload exactly once.
 
 ## The PE file
 
@@ -311,6 +354,6 @@ The two payload headers are identical except for the four bytes that hold the ha
 | The About box names the tool | `show_about` | Anyone who opens **Hjälp → Om** sees that this is a training demo |
 | Reference builds have no payload | `#ifdef DECOY_NO_PAYLOAD` | The interface can be studied and tested without any shellcode |
 | The result of `CreateThread` and the thread's return value are not used | `WinMain`, `payload_thread` | A payload that fails is silent |
-| Any file given as payload is embedded unchanged | `build()`, `write_payload_header()` | The builder does not know what a payload does. Only use payloads you generated yourself |
+| Any payload given is embedded unchanged: a file with `--payload`, or the bytes an endpoint answered with (`--endpoint`) | `build()`, `write_payload_header()`, `endpoint_payload()` | The builder does not know what a payload does, and with `--endpoint` the endpoint decides what it is. Only use payloads you generated yourself and an endpoint you run yourself |
 | The compiler runs with an argument list, without a shell | `_run()` | File names cannot be mistaken for shell commands |
 | The temporary build folder is private and removed afterwards | `build()` | No leftover `payload.h` with the payload bytes on disk |
