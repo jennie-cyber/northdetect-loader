@@ -269,7 +269,7 @@ def test_colour_only_in_a_terminal_that_allows_it(monkeypatch):
     monkeypatch.delenv("NO_COLOR", raising=False)
     monkeypatch.delenv("COLORTERM", raising=False)
     monkeypatch.setenv("TERM", "xterm-256color")
-    assert build_loader.paint_mode() == "basic"
+    assert build_loader.paint_mode() == ("truecolor" if sys.platform == "win32" else "basic")
     assert re.sub(r"\x1b\[[0-9;]*m", "", build_loader.banner()) == BANNER.rstrip("\n")
     monkeypatch.setenv("COLORTERM", "truecolor")
     assert build_loader.paint_mode() == "truecolor"

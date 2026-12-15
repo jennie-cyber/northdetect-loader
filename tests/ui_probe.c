@@ -260,6 +260,30 @@ static void press_key(WORD key, int control)
     Sleep(300);
 }
 
+/* Lägger text i kontrollen. Först med SetWindowText, och tar kontrollen inte emot
+ * den: ett WM_CHAR per tecken, som tangentbordet ger en fokuserad kontroll.
+ * Skriver ut vad som hände. Returnerar antalet tecken efteråt. */
+static DWORD put_text(HWND content, const wchar_t *text)
+{
+    DWORD_PTR result = 0;
+    SetLastError(0);
+    BOOL set = SetWindowTextW(content, text);
+    DWORD error = GetLastError();
+    Sleep(300);
+    DWORD length = text_length(content);
+    if (length != wcslen(text)) {
+        for (const wchar_t *p = text; *p; p++) {
+            SendMessageTimeoutW(content, WM_CHAR, (WPARAM)*p, 1, SMTO_BLOCK, TIMEOUT_MS, &result);
+        }
+        Sleep(300);
+        DWORD typed = text_length(content);
+        printf("INFO SetWindowText: %ls (error %lu), %lu characters after it; WM_CHAR: %lu characters\n",
+               set ? L"ok" : L"failed", (unsigned long)error, (unsigned long)length, (unsigned long)typed);
+        length = typed;
+    }
+    return length;
+}
+
 static void rect_in_parent(HWND child, HWND parent, RECT *out)
 {
     GetWindowRect(child, out);
@@ -453,8 +477,7 @@ int wmain(int argc, wchar_t **argv)
         check(wcscmp(status_text(status, 0), L"Rad 1 av 8") == 0, "Ny selects the first row",
               expected_got(L"Rad 1 av 8", status_text(status, 0)));
     } else if (content && status) {
-        SetWindowTextW(content, L"abc");
-        Sleep(300);
+        put_text(content, L"abc");
         check(wcscmp(status_text(status, 1), L"3 tecken") == 0, "status bar counts the characters",
               expected_got(L"3 tecken", status_text(status, 1)));
         command(window, ID_EDIT_SELECT_ALL);
@@ -468,8 +491,7 @@ int wmain(int argc, wchar_t **argv)
 
         /* Same commands through the keyboard, so the shortcut table is tested. They need
          * an interactive desktop: a service session has none to send keys to. */
-        SetWindowTextW(content, L"abc");
-        Sleep(300);
+        put_text(content, L"abc");
         if (gInteractive) {
             SetForegroundWindow(window);
             Sleep(400);
