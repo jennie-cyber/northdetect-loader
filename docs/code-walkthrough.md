@@ -496,4 +496,4 @@ These are known and documented, and not changed, because the owner asked for a c
 7. The scale factor is read once, when the program starts. A window moved to a screen with another scale keeps its first size.
 8. The window class name `DecoyLoaderWindow` and the version information's block language (US English) are small marks that an investigator can find.
 9. The builder's window, its dialogs and the error messages are in Swedish, and so are the built windows. The command line is English by default and Swedish with `--lang sv`.
-10. The demonstration programs and the payload tests have not been run on Windows. What passed on a GitHub Windows runner on 2026-12-15 is the reference programs, the interface test and 21 tests. The look on a real screen and other DPI scales than 96 are not seen.
+10. The demonstration programs ran once on Windows, by the owner on 2026-12-15: both opened Calculator; nothing else of that run was reported. The payload tests have not been run on Windows. What passed on a GitHub Windows runner on 2026-12-15 is the reference programs, the interface test and 21 tests. The look on a real screen and other DPI scales than 96 are not seen.

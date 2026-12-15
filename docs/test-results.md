@@ -16,7 +16,7 @@ Every result below comes from the command named next to it, run on the day that 
 
 ## 0. Version 0.2.0, 2026-12-15
 
-Version 0.2.0 is the distribution version: the builder takes the demo payload or a payload file of one's own, and the text editor is gone. What changed is in `CHANGELOG.md`. What has run on Windows is in section 0.9: 21 of the 29 tests, the reference programs and the interface test, on a GitHub Windows runner. The demonstration programs have not been run on Windows.
+Version 0.2.0 is the distribution version: the builder takes the demo payload or a payload file of one's own, and the text editor is gone. What changed is in `CHANGELOG.md`. What has run on Windows is in section 0.9: 21 of the 29 tests, the reference programs and the interface test, on a GitHub Windows runner. Section 0.10 holds the owner's manual test: both demonstration programs were started on a Windows machine and opened Calculator.
 
 ### 0.1 Environment
 
@@ -29,7 +29,7 @@ Version 0.2.0 is the distribution version: the builder takes the demo payload or
 | Compiler | `x86_64-w64-mingw32-gcc` 16-win32 (GCC) |
 | Resource compiler | GNU windres 2.47 |
 | Project version | 0.2.0 (`python3 build_loader.py --version` prints `build_loader.py 0.2.0`) |
-| Windows | No Windows machine was reached for version 0.2.0. The tests that need Windows ran on a GitHub runner: `windows-2025`, Microsoft Windows Server 2025, image 20261207.648, Python 3.14.10, `gcc.exe` 15.2.0 (MinGW-Builds), GNU windres 2.46.0.20260210, nothing installed by the workflow |
+| Windows | The tests that need Windows ran on a GitHub runner: `windows-2025`, Microsoft Windows Server 2025, image 20261207.648, Python 3.14.10, `gcc.exe` 15.2.0 (MinGW-Builds), GNU windres 2.46.0.20260210, nothing installed by the workflow. The owner's manual test of the two demonstration programs (section 0.10) ran on a Windows machine whose version was not reported |
 
 ### 0.2 Automated tests on Linux
 
@@ -215,15 +215,29 @@ Verified on a GitHub Windows runner (Windows Server 2025), not on a Windows 10 o
 - The banner tests on Windows: the approved art, the narrow forms, and true colour as the mode of a terminal on Windows (`paint_mode()` returns `truecolor` there). The colours themselves were not looked at in a Windows terminal: no step of the workflow shows the banner.
 - 21 of the 29 automated tests.
 
-Not run on Windows, by anyone:
+Not run by the workflow, and not reported by the owner either (the owner's own test is section 0.10):
 
 - The eight tests with the marker `payload`.
-- **The demonstration programs**, `Anteckningar.exe` and `Kalkylark.exe` with the demo payload: they have never been started on Windows. Calculator has therefore not been seen on Windows for version 0.2.0. The simple console loader with the same payload opened Calculator on 2026-12-06.
 - Defender's reaction to the programs of version 0.2.0. The runner's real-time protection was off, and the workflow builds nothing with a payload.
 - DPI scaling other than 96 (100 percent); the look on a real screen (theme, sharpness).
 - The builder's window (Tkinter) on Windows.
 
-### 0.10 Documentation
+### 0.10 The owner's manual test on Windows, 2026-12-15
+
+The owner tested the two demonstration programs by hand on a Windows machine and reported the result on 2026-12-15. The report in the owner's words (Swedish): "Både Anteckningar.exe och Kalkylark.exe startar och öppnar Kalkylatorn som avsett. Jag accepterar att båda använder samma demonstrationslast."
+
+| Point | Value |
+| --- | --- |
+| Who, how | The owner, by hand |
+| Machine | A Windows machine. Its version and its display scale were not reported |
+| Files | `Anteckningar.exe` and `Kalkylark.exe` of version 0.2.0. Which package they came from, and whether `SHA256SUMS` was compared, were not reported |
+| Observed | Both programs start and open Calculator, as intended |
+| Payload | Both use the same demo payload; the owner accepts that |
+| Not reported, so not verified | The window after the start: typing, menus, shortcuts, status bar; whether the window stayed open until it was closed; the look. Defender: the detection name, whether an exclusion was used, any reaction |
+
+This is the first run of the demonstration programs of version 0.2.0 on Windows. It shows one thing: both start and open Calculator. Every other point about the demonstration programs on Windows stays as it was. Nothing was changed in the programs for this section, and no test was repeated.
+
+### 0.11 Documentation
 
 | Check | Result |
 | --- | --- |
@@ -233,7 +247,7 @@ Not run on Windows, by anyone:
 | SHA-256 values in the documents | Every value is the hash of a file that exists: the two packages of version 0.2.0 with their programs, the four files of the folder `windows/` (those of the normal package), the two local packages of the original school project, `loader.exe` and the 296 bytes of the demo payload |
 | The examples of the README | Each command was run in the clean copy. All ended with code 0 and printed what the README says. The programs it built are the same as those in the packages, except build time and checksum. The help text in both README files is the actual output of `--help`. The `wget` commands of the Installation section were run on 2026-12-15 after the commit of the folder `windows`: each download gave its file, and the programs matched `SHA256SUMS`. The PowerShell command names the same address as the `wget` command for Windows; it was not run on Windows |
 
-### 0.11 Not verified
+### 0.12 Not verified
 
 | Point | Why |
 | --- | --- |
@@ -243,9 +257,9 @@ Not run on Windows, by anyone:
 | The interface test: title, menus, shortcuts, status bar, icon, layout, end | Passed on the GitHub Windows runner for both reference programs (section 0.9). Not seen on Windows 10 or 11 |
 | DPI scaling at 125 or 150 percent | Not run |
 | The look of the windows: theme, icon, sharpness | Not seen |
-| Defender's reaction to the reference programs and to the programs of 0.2.0 | Not run. On the runner Defender was read only, with real-time protection off: that says nothing about a detection |
-| Running `Anteckningar.exe` and `Kalkylark.exe` of version 0.2.0 on Windows | Never run |
-| The patched demo payload at run time | Verified by computing hashes only |
+| Defender's reaction to the reference programs and to the programs of 0.2.0 | Not verified. The owner's test (section 0.10) says nothing about Defender. On the runner Defender was read only, with real-time protection off: that says nothing about a detection |
+| The window of the demonstration programs on Windows after the start: typing, menus, shortcuts, status bar, and whether the window stays open | Not reported in the owner's test (section 0.10). The interface test covers the reference programs only |
+| The patched demo payload at run time | It opened Calculator on Windows in the owner's test (section 0.10). That the window stays open afterwards, which is the purpose of the patch, was not reported |
 | Behaviour-based detection, EDR, other antivirus engines | Not available in the lab |
 | Building on macOS | Not run there. Building on Windows passed on the GitHub Windows runner (section 0.9) |
 | The workflow for GitHub Actions | Has run: three runs on 2026-12-15, the third with every step green (section 0.9) |

@@ -13,7 +13,7 @@ Every check of the project, for Linux and for Windows, with how it is run and wh
 | System | Automated tests | Interface test | Result |
 | --- | --- | --- | --- |
 | Linux (Kali), 2026-12-15 | 27 passed, 2 skipped | Skipped: the programs are Windows programs | Everything that can run on Linux passed |
-| Windows | Not run | Not run | Open. No Windows machine was used for version 0.2.0. The eight tests with the marker `payload` and the demonstration programs did not run on the GitHub runner either |
+| Windows | Not run | Not run | Open for the tests. One manual test was made on 2026-12-15, by the owner: both demonstration programs start and open Calculator (W18). The eight tests with the marker `payload` and the interface test did not run on a Windows machine |
 | Windows, GitHub runner (`windows-2025`, Windows Server 2025), 2026-12-15 | 21 passed, 8 deselected | Passed for both reference programs: `SUMMARY passed=24 failed=0 skipped=0` and `SUMMARY passed=21 failed=0 skipped=0` | The run that counts: [49561934880](https://github.com/jennie-cyber/northdetect-loader/actions/runs/49561934880), every step green. Details in [test-results.md](test-results.md), section 0.9 |
 
 The interface tests use the **reference programs**: the same two windows built with `--reference`, without any shellcode and without the payload thread. Nothing in them needs an antivirus exclusion, and Defender can stay on.
@@ -69,7 +69,7 @@ The interface tests use the **reference programs**: the same two windows built w
 | W15 | Scaling | The same checks at 150 percent: `DPI: 144`, wider window, same layout | probe after changing the display scale | Not possible | **Not run** |
 | W16 | Look | Windows theme, icon in title bar and taskbar, sharp text, no cut-off controls | By eye | Not possible | **Not run** |
 | W17 | Defender | Defender leaves the reference programs alone | `Get-MpThreat`, `MpCmdRun.exe -Scan` | Not possible | **Not run** |
-| W18 | Programs | A demonstration program runs from an excluded folder: window, Calculator, window stays | By hand | Not possible | **Not run** |
+| W18 | Programs | A demonstration program runs from an excluded folder: window, Calculator, window stays | By hand | Not possible | **Partly, on 2026-12-15, by the owner:** both programs start and open Calculator. Whether the window stayed open until it was closed, and whether an excluded folder was used, were not reported |
 | W19 | Defender | Detection name for the two demonstration programs | `MpCmdRun.exe -Scan -DisableRemediation` | Not possible | **Not run** |
 | W20 | Defender | What happens when a demonstration program runs without an exclusion | By hand | Not possible | **Not run** |
 | G1 | GitHub runner | The 21 tests without payload on Windows, among them the two interface tests | Workflow step "Tests without payload" | The same selection: 19 passed, 2 skipped, 8 deselected | **Passed on 2026-12-15:** 21 passed, 8 deselected in 22.57 s. The two interface tests ran here and passed |
@@ -121,7 +121,7 @@ What you need: a 64-bit Windows 10 or 11 machine in the isolated lab and PowerSh
    echo $LASTEXITCODE
    ```
    Expected on a Windows machine: `29 passed`. The two tests that are skipped on Linux run here. With `python -m pytest -q -m "not payload"` only the 21 tests that build nothing with a payload run; that is what the GitHub workflow does, and on the runner `21 passed, 8 deselected` was measured on 2026-12-15. The help text is the one in the README, `--version` prints `build_loader.py 0.2.0`, and the wrong skin gives the usage, an error line and exit code 2.
-8. **Optional: the demonstration programs.** They contain the demo payload and need the exclusion of the lab folder. The steps are in the [user guide](user-guide.md#5-run-and-observe). Do this last, and remove the exclusion afterwards.
+8. **Optional: the demonstration programs.** They contain the demo payload and need the exclusion of the lab folder. The steps are in the [user guide](user-guide.md#5-run-and-observe). Do this last, and remove the exclusion afterwards. The owner did this step once on 2026-12-15 for both programs; only the start and Calculator were reported.
 9. **Send the results back**: the `SUMMARY` lines from steps 4 and 5, the output of step 7, every `FAIL` and `SKIP` line, and what Defender said in step 3. They are then entered in this matrix and in [test-results.md](test-results.md).
 
 ## GitHub Actions workflow

@@ -6,7 +6,7 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) and 
 
 ## [0.2.0] - 2026-12-15
 
-The distribution version. A new look for the two programs, reference programs without payload and an interface test. The builder takes the demo payload or a payload file of one's own, as in 0.1.0, and there are two programs instead of three. The payload, the payload thread and the five memory steps are unchanged. Published on 2026-12-15; what has run on Windows is in `docs/test-results.md`, section 0.9.
+The distribution version. A new look for the two programs, reference programs without payload and an interface test. The builder takes the demo payload or a payload file of one's own, as in 0.1.0, and there are two programs instead of three. The payload, the payload thread and the five memory steps are unchanged. Published on 2026-12-15; what has run on Windows is in `docs/test-results.md`, sections 0.9 and 0.10.
 
 The work on this version was started on 2026-12-07 and finished on 2026-12-15. During that time the text editor was removed. The option to build with a payload of one's own stayed. The version was published on 2026-12-15 as release `v0.2.0` in the repository `northdetect-loader`, which was renamed from `decoy-loader-lab` and made public the same day.
 
@@ -58,7 +58,7 @@ The work on this version was started on 2026-12-07 and finished on 2026-12-15. D
 
 - Microsoft Defender detects the demo payload as `Trojan:Win64/Meterpreter.E`. The tool does not try to evade antivirus.
 - The builder does not inspect a payload. With `--payload` it embeds the bytes of any file unchanged, and the program runs them.
-- The demonstration programs and the eight tests with the marker `payload` have not been run on Windows. What passed on the GitHub Windows runner is the reference programs, the interface test and 21 tests, on Windows Server 2025, not on a Windows 10 or 11 desktop.
+- The demonstration programs ran once on Windows, by the owner on 2026-12-15: both opened Calculator. The window after the start and Defender's reaction were not written down. The eight tests with the marker `payload` have not been run on Windows. What passed on the GitHub Windows runner is the reference programs, the interface test and 21 tests, on Windows Server 2025, not on a Windows 10 or 11 desktop.
 - The workflow for GitHub Actions has run: three runs on 2026-12-15. It starts only by hand, and it cannot check the demonstration programs. A session without an interactive desktop skips the keyboard checks of the interface test; they then have to be made by hand.
 - Building on macOS is untested. Building on Windows has passed only on a GitHub Windows runner (Windows Server 2025), with the runner's MinGW-w64 15.2.0.
 - The programs in `windows/` are a copy of the package of the release. A new version must replace them by hand, or the ZIP under **Code** holds the old programs. A `git clone` on a Windows machine with Defender active loses them: Defender removes the files.

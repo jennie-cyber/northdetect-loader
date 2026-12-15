@@ -133,7 +133,7 @@ Expected result:
 
 Type in the window, select rows of the table, and try every menu command and every shortcut. That is the decoy: a program that works.
 
-Write down what you see: window title, what works, what looks wrong. **Running the programs on Windows has not been verified by the project yet: only the step-1 console loader has run there, and the programs of version 0.2.0 never have.** Your notes are the evidence.
+Write down what you see: window title, what works, what looks wrong. **On 2026-12-15 the owner started both demonstration programs of version 0.2.0 on a Windows machine, and both opened Calculator. Nothing else of that run was written down: your notes are the evidence for the rest.**
 
 ## 6. Static analysis
 

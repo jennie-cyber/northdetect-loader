@@ -74,7 +74,7 @@ Vad som stöds, och vad som är verifierat:
 | Bannern, färgerna och hjälpmenyn på kommandoraden | Testat: texten, bredderna 40, 60 och 80, färgkoderna i en pseudoterminal | Texten och färgläget: testat på en Windows-runner hos GitHub. **Färgerna i sig är inte verifierade:** Windows Terminal, PowerShell och cmd har inte setts | Ej kört |
 | Automatiserade tester (`pytest`) | 27 godkända, 2 hoppade över. De två är gränssnittstesten: de kräver Windows | 21 godkända på en Windows-runner hos GitHub, de två gränssnittstesten bland dem. De 8 testerna med last kördes inte | Ej kört |
 | Bygga releasepaketen | Testat och stöds | Referenspaketet: testat på en Windows-runner hos GitHub. Det vanliga paketet: inte testat | Ej kört |
-| Windows-programmen och referensprogrammen | Kan inte köras: det är Windows-program | Referensprogrammen kördes på en Windows-runner hos GitHub (Windows Server 2025): fönster, menyer, statusrad, ikon, layout och Om-rutan. **Demonstrationsprogrammen med lasten har aldrig körts på Windows** | Kan inte köras |
+| Windows-programmen och referensprogrammen | Kan inte köras: det är Windows-program | Referensprogrammen kördes på en Windows-runner hos GitHub (Windows Server 2025): fönster, menyer, statusrad, ikon, layout och Om-rutan. Ägaren startade demonstrationsprogrammen med lasten på en Windows-maskin 2026-12-15: **båda öppnar Kalkylatorn.** Inget annat från den körningen är rapporterat | Kan inte köras |
 | Gränssnittstestet | Inte aktuellt | **Godkänt** på en Windows-runner hos GitHub: 24 och 21 kontroller, 0 misslyckade, vid 96 DPI | Inte aktuellt |
 | Windows-tester på en Windows-runner hos GitHub | Inte aktuellt | **Kördes 2026-12-15:** 21 tester godkända, referenspaketets kontrollsummor stämde, gränssnittstestet godkänt för båda referensprogrammen. Arbetsflödet startar bara för hand | Inte aktuellt |
 
@@ -226,11 +226,11 @@ Filer du bygger själv (`*.exe`, `dist/`) följer inte med i versionshanteringen
 | System | Uppgift | Status | Behövs |
 | --- | --- | --- | --- |
 | Linux (Debian, Ubuntu, Kali) | Bygga | Testat och stöds | `python3`, `gcc-mingw-w64-x86-64` och `python3-tk` för fönstret |
-| Windows | Köra ett byggt program | Referensprogrammen kördes på Windows Server 2025. Demonstrationsprogrammen: förväntas fungera, inte verifierat | Inget. 64-bitars Windows 10 eller senare |
+| Windows | Köra ett byggt program | Referensprogrammen kördes på Windows Server 2025. Demonstrationsprogrammen: startade av ägaren på en Windows-maskin 2026-12-15, båda öppnar Kalkylatorn | Inget. 64-bitars Windows 10 eller senare |
 | Windows | Bygga och köra de automatiserade testerna | Testat på en Windows-runner hos GitHub: 21 av de 29 testerna. Inte testat på ett Windows 10- eller 11-skrivbord | Python 3.11 eller senare med Tk, och MinGW-w64, till exempel w64devkit eller MSYS2 |
 | macOS | Bygga | Okänt | MinGW-w64 måste installeras separat |
 
-Verifierat på Linux med Python 3.14.10, MinGW-w64 GCC 16 och GNU windres 2.47. Att bygga är testat på en Windows-runner hos GitHub (Windows Server 2025) med de 21 testerna som inte behöver last; på ett Windows-skrivbord och på macOS är det otestat. Referensprogrammen, som har samma fönster som demonstrationsprogrammen, kördes där. Inget demonstrationsprogram med lasten har körts på Windows ännu. Den enkla konsolloadern med samma last körde däremot på Windows.
+Verifierat på Linux med Python 3.14.10, MinGW-w64 GCC 16 och GNU windres 2.47. Att bygga är testat på en Windows-runner hos GitHub (Windows Server 2025) med de 21 testerna som inte behöver last; på ett Windows-skrivbord och på macOS är det otestat. Referensprogrammen, som har samma fönster som demonstrationsprogrammen, kördes där. Ägaren startade båda demonstrationsprogrammen med lasten på en Windows-maskin 2026-12-15, och båda öppnade Kalkylatorn; inget annat från den körningen är rapporterat. Den enkla konsolloadern med samma last körde på Windows 2026-12-06.
 
 ## Installation
 
@@ -546,7 +546,7 @@ exempel:
 
 ## Verifierade ofarliga användningsexempel
 
-De här exemplen bygger och startar bara det som finns i det här projektet: referensprogrammen utan någon last, och demonstrationsprogrammen med demolasten som öppnar Kalkylatorn. Varje kommando kördes på Linux den 15 december 2026. Programmen själva har inte körts på Windows ännu: se [Testning](#testning). En egen last hör inte hemma i de här exemplen. Den hör bara hemma i det isolerade labbet, under reglerna i [användarguiden](docs/user-guide.md).
+De här exemplen bygger och startar bara det som finns i det här projektet: referensprogrammen utan någon last, och demonstrationsprogrammen med demolasten som öppnar Kalkylatorn. Varje kommando kördes på Linux den 15 december 2026. Ägaren startade demonstrationsprogrammen en gång på en Windows-maskin 2026-12-15: båda öppnade Kalkylatorn, se [Testning](#testning). En egen last hör inte hemma i de här exemplen. Den hör bara hemma i det isolerade labbet, under reglerna i [användarguiden](docs/user-guide.md).
 
 ### 1. Bygg referensprogrammen: fönstren utan last
 
@@ -614,7 +614,7 @@ python3 -m pytest -q
 | Banner, färger och hjälpmeny: den godkända bilden, en rad i en smal terminal, färgkoder bara i en terminal, båda hjälpmenyerna | Godkänt | Godkänt på en Windows-runner hos GitHub; färgerna i sig ej sedda |
 | Maskinkoden oförändrad av förenklingen i version 0.2.0: varje sektion i de fyra programmen lika med ett bygge av det ursprungliga skolprojektets källkod | Godkänt | Samma källkod |
 | Gränssnittet i referensprogrammen: titel, menyer, snabbtangenter, statusrad, ikon, layout, skala (`ui_probe.exe`) | Hoppat över: Windows-program | **Godkänt** på en Windows-runner hos GitHub: 24 och 21 kontroller, 0 misslyckade, vid 96 DPI |
-| Körning av demonstrationsprogrammen | Inte möjligt | Ej kört |
+| Körning av demonstrationsprogrammen | Inte möjligt | **Startade av ägaren på en Windows-maskin 2026-12-15:** båda öppnar Kalkylatorn. Inget annat är rapporterat |
 | Last och lasttråd jämförda med version 0.1.0 | Oförändrade | Samma källkod |
 
 Kommandon, miljö och fullständiga resultat: [docs/test-results.md](docs/test-results.md). Varje kontroll med sitt resultat för båda systemen: [docs/test-matrix.md](docs/test-matrix.md).
@@ -711,7 +711,7 @@ Projektets egna tester räknar om varje värde i båda paketen och jämför med 
 
 - Antivirus känner igen demolasten. Verktyget visar hur en loader ser ut för en användare; det är inte gjort för att undvika upptäckt.
 - En `git clone` på en Windows-maskin med Defender aktivt förlorar de två programmen i `windows`: Defender tar bort dem, och `git status` visar dem som borttagna. Klona till en mapp som är undantagen i Defender, och committa aldrig deras borttagning.
-- Inget demonstrationsprogram med lasten har körts på Windows, så Kalkylatorn har inte setts på Windows i version 0.2.0. Referensprogrammen, som har samma fönster, godkändes i gränssnittstestet på en Windows-runner hos GitHub (Windows Server 2025, 96 DPI): fönstret, menykommandona, snabbtangenterna, statusraden, ikonen och layouten fungerar där. Utseendet på en riktig skärm och andra displayskalor har inte setts.
+- Demonstrationsprogrammen har körts en gång på Windows: ägaren startade båda 2026-12-15, och båda öppnade Kalkylatorn. Fönstret efter starten skrevs inte ner för dem. Referensprogrammen, som har samma fönster, godkändes i gränssnittstestet på en Windows-runner hos GitHub (Windows Server 2025, 96 DPI): fönstret, menykommandona, snabbtangenterna, statusraden, ikonen och layouten fungerar där. Utseendet på en riktig skärm och andra displayskalor har inte setts.
 - Arbetsflödet för GitHub Actions kördes tre gånger 2026-12-15; den tredje körningen godkände alla steg. Det startar bara för hand och kan inte kontrollera allt: en session utan interaktivt skrivbord hoppar över tangentbordskontrollerna i gränssnittstestet, och displayskalan och utseendet på fönstren kräver en person vid en Windows-maskin.
 - Byggarens fönster, dess dialogrutor och felmeddelanden är på svenska, och likaså de byggda fönstren (menynamn, titlar, kolumnrubriker, exempelrader). Kommandoraden är engelsk som standard och svensk med `--lang sv`.
 - Bannerns färger är kontrollerade i en terminal bara på Linux. Windows Terminal, PowerShell och cmd har inte setts.

@@ -74,7 +74,7 @@ What is supported, and what is verified:
 | Banner, colours and help menu of the command line | Tested: the text, the widths 40, 60 and 80, the colour codes in a pseudo-terminal | The text and the colour mode: tested on a GitHub Windows runner. **The colours themselves are not verified:** Windows Terminal, PowerShell and cmd have not been seen | Not run |
 | Automated tests (`pytest`) | 27 passed, 2 skipped. The two skipped are the interface tests: they need Windows | 21 passed on a GitHub Windows runner, the two interface tests among them. The 8 tests with payload were not run | Not run |
 | Building the release packages | Tested and supported | The reference package: tested on a GitHub Windows runner. The normal package: not tested | Not run |
-| Windows programs and reference programs | Cannot run: they are Windows programs | The reference programs ran on a GitHub Windows runner (Windows Server 2025): window, menus, status bar, icon, layout and About box. **The demonstration programs with the payload have never been run on Windows** | Cannot run |
+| Windows programs and reference programs | Cannot run: they are Windows programs | The reference programs ran on a GitHub Windows runner (Windows Server 2025): window, menus, status bar, icon, layout and About box. The owner started the demonstration programs with the payload on a Windows machine on 2026-12-15: **both open Calculator.** Nothing else of that run was reported | Cannot run |
 | Interface test | Not applicable | **Passed** on a GitHub Windows runner: 24 and 21 checks, 0 failed, at 96 DPI | Not applicable |
 | Windows tests on a GitHub Windows runner | Not applicable | **Ran on 2026-12-15:** 21 tests passed, the reference package's checksums matched, the interface test passed for both reference programs. The workflow starts only by hand | Not applicable |
 
@@ -226,11 +226,11 @@ Files you build yourself (`*.exe`, `dist/`) are not kept in version control. The
 | System | Task | Status | Needed |
 | --- | --- | --- | --- |
 | Linux (Debian, Ubuntu, Kali) | Build | Tested and supported | `python3`, `gcc-mingw-w64-x86-64`, and `python3-tk` for the window |
-| Windows | Run a built program | The reference programs ran on Windows Server 2025. The demonstration programs: expected to work, not verified | Nothing. 64-bit Windows 10 or later |
+| Windows | Run a built program | The reference programs ran on Windows Server 2025. The demonstration programs: started by the owner on a Windows machine on 2026-12-15, both open Calculator | Nothing. 64-bit Windows 10 or later |
 | Windows | Build and run the automated tests | Tested on a GitHub Windows runner: 21 of the 29 tests. Not tested on a Windows 10 or 11 desktop | Python 3.11 or newer with Tk, and MinGW-w64, for example w64devkit or MSYS2 |
 | macOS | Build | Unknown | MinGW-w64 must be installed separately |
 
-Verified on Linux with Python 3.14.10, MinGW-w64 GCC 16 and GNU windres 2.47. Building was tested on a GitHub Windows runner (Windows Server 2025) with the 21 tests that need no payload; on a Windows desktop and on macOS it is untested. The reference programs, which have the same windows as the demonstration programs, ran there. Neither demonstration program with the payload has been run on Windows yet. The simple console loader with the same payload did run on Windows.
+Verified on Linux with Python 3.14.10, MinGW-w64 GCC 16 and GNU windres 2.47. Building was tested on a GitHub Windows runner (Windows Server 2025) with the 21 tests that need no payload; on a Windows desktop and on macOS it is untested. The reference programs, which have the same windows as the demonstration programs, ran there. The owner started both demonstration programs with the payload on a Windows machine on 2026-12-15, and both opened Calculator; nothing else of that run was reported. The simple console loader with the same payload ran on Windows on 2026-12-06.
 
 ## Installation
 
@@ -546,7 +546,7 @@ examples:
 
 ## Verified Benign Usage Examples
 
-These examples build and start only what this project contains: the reference programs without any payload, and the demonstration programs with the demo payload that opens Calculator. Every command was run on Linux on 2026-12-15. The programs themselves have not been run on Windows yet: see [Testing](#testing). A payload of your own does not belong in these examples. It belongs in the isolated lab only, under the rules in the [user guide](docs/user-guide.md).
+These examples build and start only what this project contains: the reference programs without any payload, and the demonstration programs with the demo payload that opens Calculator. Every command was run on Linux on 2026-12-15. The owner started the demonstration programs once on a Windows machine on 2026-12-15: both opened Calculator, see [Testing](#testing). A payload of your own does not belong in these examples. It belongs in the isolated lab only, under the rules in the [user guide](docs/user-guide.md).
 
 ### 1. Build the reference programs: the windows without payload
 
@@ -614,7 +614,7 @@ python3 -m pytest -q
 | Banner, colours and help menu: the approved art, one line in a narrow terminal, colour codes only in a terminal, both help menus | Passed | Passed on a GitHub Windows runner; the colours themselves not seen |
 | Machine code unchanged by the simplification of version 0.2.0: every section of the four programs equal to a build of the source of the original school project | Passed | Same source |
 | Interface of the reference programs: title, menus, shortcuts, status bar, icon, layout, scale (`ui_probe.exe`) | Skipped: Windows programs | **Passed** on a GitHub Windows runner: 24 and 21 checks, 0 failed, at 96 DPI |
-| Running the demonstration programs | Not possible | Not run |
+| Running the demonstration programs | Not possible | **Started by the owner on a Windows machine on 2026-12-15:** both open Calculator. Nothing else was reported |
 | Payload and payload thread compared with version 0.1.0 | Unchanged | Same source |
 
 Commands, environment and full results: [docs/test-results.md](docs/test-results.md). Every check with its result for both systems: [docs/test-matrix.md](docs/test-matrix.md).
@@ -711,7 +711,7 @@ The project's own tests recompute every value of both packages and compare it wi
 
 - Antivirus detects the demo payload. The tool shows how a loader looks to a user; it is not made to avoid detection.
 - A `git clone` on a Windows machine with Defender active loses the two programs in `windows`: Defender removes them, and `git status` shows them as deleted. Clone into a folder that is excluded in Defender, and never commit their removal.
-- Neither demonstration program with the payload has been run on Windows, so Calculator has not been seen on Windows in version 0.2.0. The reference programs, which have the same windows, passed the interface test on a GitHub Windows runner (Windows Server 2025, 96 DPI): the window, the menu commands, the shortcuts, the status bar, the icon and the layout work there. The look on a real screen and other display scales are not seen.
+- The demonstration programs have run on Windows once: the owner started both on 2026-12-15, and both opened Calculator. The window after the start was not written down for them. The reference programs, which have the same windows, passed the interface test on a GitHub Windows runner (Windows Server 2025, 96 DPI): the window, the menu commands, the shortcuts, the status bar, the icon and the layout work there. The look on a real screen and other display scales are not seen.
 - The workflow for GitHub Actions ran three times on 2026-12-15; the third run passed every step. It starts only by hand and cannot check everything: a session without an interactive desktop skips the keyboard checks of the interface test, and the display scale and the look of the windows need a person at a Windows machine.
 - The builder's window, its dialogs and the error messages are in Swedish, and so are the built windows (menu names, titles, column headers, sample rows). The command line is English by default and Swedish with `--lang sv`.
 - The colours of the banner were checked in a terminal on Linux only. Windows Terminal, PowerShell and cmd have not been seen.
