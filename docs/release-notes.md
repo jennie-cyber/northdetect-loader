@@ -11,12 +11,12 @@ Prepared for version 0.2.0 on 2026-12-15 and applied the same day, after the own
 
 What GitHub shows under **About**. The description was in Swedish and described version 0.1.0. It was replaced by this text on 2026-12-15 (English, under GitHub's limit of 350 characters):
 
-> Educational loader for an isolated lab: a builder that creates 64-bit Windows programs looking like a notepad or a spreadsheet, while the demo payload opens Calculator in the background. The builder also takes a payload file of one's own, for the lab only. Reference builds without payload are included. Isolated lab only.
+> Educational loader for an isolated lab: a builder makes a 64-bit Windows program that looks like a notepad or spreadsheet and runs shellcode in the background. The release holds the program that fetches its payload from a REST endpoint in endpoint.txt; the demo payload opens Calculator. Reference builds without payload included. Isolated lab only. (349 characters.)
 
 The command that set it:
 
 ```bash
-gh repo edit jennie-cyber/northdetect-loader --description "Educational loader for an isolated lab: a builder that creates 64-bit Windows programs looking like a notepad or a spreadsheet, while the demo payload opens Calculator in the background. The builder also takes a payload file of one's own, for the lab only. Reference builds without payload are included. Isolated lab only."
+gh repo edit jennie-cyber/northdetect-loader --description "Educational loader for an isolated lab: a builder makes a 64-bit Windows program that looks like a notepad or spreadsheet and runs shellcode in the background. The release holds the program that fetches its payload from a REST endpoint in endpoint.txt; the demo payload opens Calculator. Reference builds without payload included. Isolated lab only."
 ```
 
 ## Topics
@@ -32,7 +32,7 @@ Version 0.2.0 is the distribution version. The builder takes the demo payload th
 
 ## Before you download on Windows
 
-Microsoft Defender detects the demo payload as `Trojan:Win64/Meterpreter.E` and removes the files. The tool does not try to evade antivirus. Exclude an empty lab folder first, download into it, and remove the exclusion when you are done:
+Microsoft Defender has detected the demo payload as `Trojan:Win64/Meterpreter.E` in programs that hold it, and removed them. The program of this package holds no payload; what Defender does with it is not known. The tool does not try to evade antivirus. Exclude an empty lab folder first, download into it, and remove the exclusion when you are done:
 
 ```powershell
 Add-MpPreference -ExclusionPath C:\labb
@@ -52,20 +52,21 @@ Check every file against `SHA256SUMS` in the package before you run it. GitHub s
 
 The builder takes the address of any REST endpoint that answers with JSON, with `--endpoint`. The program built that way holds no payload: **every time it starts, it reads the address from `endpoint.txt` in its own folder and asks the endpoint itself**, with one `GET`, expects HTTP status 200 and the document `{"payload": "<shellcode in base64>"}`, and runs the bytes it gets. The window opens first. When `endpoint.txt` is missing or does not hold one valid address, the program uses the address from the build, `http://127.0.0.1:8000/payload`. So any endpoint can be used without a new build: the address goes into `endpoint.txt`.
 
-To test it, start the reference endpoint first. It needs Python 3 and nothing else:
+To test it, start the reference endpoint first. It needs Python 3 and nothing else. In a terminal in the unpacked folder:
 
-```bash
-python3 endpoint_server.py
-Anteckningar-endpoint.exe
+```text
+python endpoint_server.py          (the window stays open; close it with Ctrl+C)
 ```
+
+Then double-click `Anteckningar-endpoint.exe` in the same folder.
 
 `endpoint.txt` in the package holds `http://127.0.0.1:8000/payload`. While the program runs, the endpoint's window prints one line per start: `[INFO ] <client address> GET /payload 200`. Without that line the program did not reach the endpoint: check the address in `endpoint.txt` and that the endpoint runs. Without the endpoint the window opens and nothing else happens: the program says nothing.
 
-**An endpoint on another machine:** start the endpoint there with `python3 endpoint_server.py --host <that machine's address>`, and put `http://<that address>:8000/payload` on the first line of `endpoint.txt`. No new build. Only `127.0.0.1` was tested, and not on Windows.
+**An endpoint on another machine:** start the endpoint there with `python3 endpoint_server.py --host <that machine's address>`, and put `http://<that address>:8000/payload` on the first line of `endpoint.txt`. No new build. Only `127.0.0.1` was used in the build and the tests, on Linux; an endpoint on another machine was not run.
 
 Nothing checks what the endpoint answers, so run only an endpoint you run yourself, on the lab machine. Whoever can write in the program's folder can point it at another endpoint. `--endpoint` cannot be combined with `--payload` or `--reference`, and it is on the command line only.
 
-**Not verified:** the endpoint program has not been run on Windows, and reading `endpoint.txt` has not run on Windows either. In the owner's test of the previous build on 2026-12-15, the window opened and Calculator did not; the cause is not established, because the program says nothing when the fetch fails.
+**Not verified:** the endpoint program has not been seen working anywhere, and reading `endpoint.txt` has not run on Windows either. In the owner's one test of the previous build on 2026-12-15, the window opened and Calculator did not; the cause is not established, because the program says nothing when the fetch fails.
 
 ## Linux
 

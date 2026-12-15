@@ -117,14 +117,14 @@ Built on 2026-12-15 from the clean copy of section 0.3 and published the same da
 
 Built again on 2026-12-15 in the evening, after the two demonstration programs were removed from the package and `endpoint.txt` was added, and published the same day in the place of the earlier assets of release `v0.2.0`.
 
-`northdetect-loader-0.2.0-win64.zip`: 31 959 bytes, SHA-256 `bf279aaaa73f991cb73822a826bc9ff30f553fc7a177cef421e993ebbe32eaf3`.
+`northdetect-loader-0.2.0-win64.zip`: 31 959 bytes, SHA-256 `4af77b3b1f03132180dae83276a7c6a776e302d130764be7616e9473890af274`. Downloaded again without an account after the publication: the same value.
 
 | File | Size (bytes) | SHA-256 |
 | --- | --- | --- |
-| `Anteckningar-endpoint.exe` | 73 728 | `839e9332f059a34a24f2f476270250c5169291fe8f204915ac7483444c28a80f` |
+| `Anteckningar-endpoint.exe` | 73 728 | `4772a1990ee78dcfc3e97728d02e36320cbca89d03b96a80da48815a77db93ae` |
 | `endpoint.txt` | 30 | `0117b46ade1a1f83e3e9fea7e03333d8c1fd7bce0a15a497ae7291a011a13cca`. Holds `http://127.0.0.1:8000/payload` and one line break |
 | `Readme.txt` | 2 146 | `dac78f3dbfa7cd9cff29cd6c2b7e8c6397f287fa1066c28d1ba6b44eff45e7b4`. Text file, not a program, so it is not in `SHA256SUMS` |
-| `SHA256SUMS` | 171 | `0499b2a110db9899e641807384cf1fb29c78fd902de8eb30b8f22d65c17d324d`. Holds the values of the program and of `endpoint.txt` |
+| `SHA256SUMS` | 171 | `0c679c082cccf9d7844bee14525692b6c37e3c82ed31de7c10583f2fcc443120`. Holds the values of the program and of `endpoint.txt` |
 
 Earlier that day the package held three programs: `northdetect-loader-0.2.0-win64.zip` was 90 007 bytes with SHA-256 `43d9276a02b98a4e51419c8fa1e165694bcd6260fca17b30139f88f2e1c796d7`, `Anteckningar.exe` 69 120 bytes, `Kalkylark.exe` 72 192 bytes and `Anteckningar-endpoint.exe` 72 192 bytes.
 
