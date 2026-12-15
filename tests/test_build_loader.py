@@ -4,21 +4,20 @@ Kör från projektets rot:   python -m pytest -q
 """
 
 import base64
-import contextlib
 import hashlib
 import json
 import re
-import socket
+import shutil
 import struct
 import subprocess
 import sys
 import threading
+import urllib.error
+import urllib.request
 import zipfile
-from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
 
 import pytest
-import requests
 
 ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(ROOT))
@@ -151,10 +150,12 @@ def test_release_zip_holds_programs_and_matching_checksums(tmp_path):
     with zipfile.ZipFile(archive_path) as archive:
         sums = dict(reversed(line.split("  "))
                     for line in archive.read("SHA256SUMS").decode("ascii").splitlines())
-        assert sorted(sums) == ["Anteckningar.exe", "Kalkylark.exe"]
+        assert sorted(sums) == ["Anteckningar-endpoint.exe", "Anteckningar.exe", "Kalkylark.exe"]
         for name, expected in sums.items():
             data = archive.read(name)
             assert data[:2] == b"MZ" and hashlib.sha256(data).hexdigest() == expected
+            if name == "Anteckningar-endpoint.exe":
+                assert build_loader.ENDPOINT_URL.encode("utf-16-le") in data and PAYLOAD_START not in data
         assert "Readme.txt" in archive.namelist()
 
 
@@ -323,76 +324,91 @@ def endpoint():
 
 
 def test_reference_endpoint_answers_with_json(endpoint, capsys):
-    answer = requests.get(f"{endpoint}/payload", timeout=10)
-    assert answer.status_code == 200 and answer.headers["Content-Type"].startswith("application/json")
-    assert list(answer.json()) == ["payload"]
-    assert base64.b64decode(answer.json()["payload"]) == demo_payload_bytes()
-    assert requests.get(f"{endpoint}/", timeout=10).json()["bytes"] == 296
-    assert requests.get(f"{endpoint}/finns-inte", timeout=10).status_code == 404
-    assert "GET /payload 200" in capsys.readouterr().out  # varje förfrågan loggas
+    with urllib.request.urlopen(f"{endpoint}/payload", timeout=10) as answer:
+        body = answer.read()
+        assert answer.status == 200 and answer.headers["Content-Type"].startswith("application/json")
+    assert list(json.loads(body)) == ["payload"]
+    assert base64.b64decode(json.loads(body)["payload"]) == demo_payload_bytes()
+    with urllib.request.urlopen(f"{endpoint}/", timeout=10) as answer:
+        assert json.loads(answer.read())["bytes"] == 296
+    with pytest.raises(urllib.error.HTTPError) as error:
+        urllib.request.urlopen(f"{endpoint}/finns-inte", timeout=10)
+    assert error.value.code == 404
+    assert capsys.readouterr().out.count("GET ") == 3  # varje förfrågan loggas
 
 
-def test_endpoint_payload_is_the_json_field(endpoint):
-    assert build_loader.endpoint_payload(f"{endpoint}/payload") == demo_payload_bytes()
+@pytest.fixture(scope="session")
+def decode_probe(tmp_path_factory):
+    """tests/decode_probe.c byggt med datorns egen C-kompilator: JSON på stdin, lasten som hex."""
+    compiler = shutil.which("cc") or shutil.which("gcc")
+    if not compiler:
+        pytest.skip("ingen C-kompilator hittades")
+    target = tmp_path_factory.mktemp("decode") / "decode_probe"
+    result = subprocess.run([compiler, "-O2", "-Wall", "-Wextra", "-std=c99", "-I", str(ROOT / "src"),
+                             str(ROOT / "tests" / "decode_probe.c"), "-o", str(target)],
+                            capture_output=True, text=True)
+    assert result.returncode == 0 and not result.stderr, result.stderr  # huvudfilen är varningsfri
+    return target
 
 
-@contextlib.contextmanager
-def endpoint_that_answers(status, body, content_type="application/json"):
-    """En endpoint på 127.0.0.1 som svarar med samma svar på varje GET."""
-    class Handler(BaseHTTPRequestHandler):
-        def do_GET(self):
-            self.send_response(status)
-            self.send_header("Content-Type", content_type)
-            self.send_header("Content-Length", str(len(body)))
-            self.end_headers()
-            self.wfile.write(body)
-
-        def log_message(self, *arguments):
-            pass
-
-    server = ThreadingHTTPServer(("127.0.0.1", 0), Handler)
-    threading.Thread(target=server.serve_forever, daemon=True).start()
-    try:
-        yield f"http://127.0.0.1:{server.server_address[1]}"
-    finally:
-        server.shutdown()
-        server.server_close()
+def decode(probe, document):
+    """Lasten som decode_probe läser ur dokumentet, eller None när det inte går."""
+    result = subprocess.run([str(probe)], input=document, capture_output=True, timeout=30)
+    assert result.returncode in (0, 1), result.stderr
+    return None if result.returncode else bytes.fromhex(result.stdout.decode("ascii"))
 
 
-@pytest.mark.parametrize("status, body, message", [
-    (404, b'{"error": "not found"}', "svarade med status 404"),
-    (200, b"inte json", "returnerade ingen JSON"),
-    (200, b'{"annat": "ww=="}', 'saknar fältet "payload"'),
-    (200, b"[1, 2]", 'saknar fältet "payload"'),
-    (200, b'{"payload": 296}', 'saknar fältet "payload"'),
-    (200, b'{"payload": "!!!"}', "inte base64"),
-    (200, b'{"payload": ""}', "är tom"),
+@pytest.mark.parametrize("document, expected", [
+    (b'{"payload": "ww=="}', b"\xc3"),
+    (b'{"payload":"/w=="}', b"\xff"),
+    (b'{\n  "name": "endpoint",\n  "payload": "ww==",\n  "bytes": 1\n}', b"\xc3"),
+    (b'{"note": "use \\"payload\\" here", "payload": "ww=="}', b"\xc3"),
+    (b'{"other": "x: y", "payload": "ww=="}', b"\xc3"),
+    (b'{"payload": "\\"ww==\\""}', None),  # värdet är "ww==" med citationstecken: inte base64
+    (b'{"Payload": "ww=="}', None),
+    (b'{"payload": 296}', None),
+    (b'{"payload": null}', None),
+    (b'{"payload": ["ww=="]}', None),
+    (b'{"payload": "!!!"}', None),
+    (b'{"payload": ""}', None),
+    (b'{"payload": "a"}', None),
+    (b'{"payload": "ww==ww=="}', None),
+    (b'{"payload": "\\u0041w=="}', None),
+    (b'{"payload": "ww==', None),  # ofullständig sträng
+    (b'[1, 2]', None),
+    (b"inte json", None),
+    (b"", None),
 ])
-def test_endpoint_errors_are_reported(status, body, message):
-    with endpoint_that_answers(status, body) as url:
-        with pytest.raises(build_loader.BuildError, match=message):
-            build_loader.endpoint_payload(f"{url}/payload")
+def test_json_field_and_base64_are_decoded(decode_probe, document, expected):
+    assert decode(decode_probe, document) == expected
 
 
-def test_endpoint_that_cannot_be_reached_is_reported():
-    with socket.socket() as sock:  # en ledig port: inget lyssnar där
-        sock.bind(("127.0.0.1", 0))
-        url = f"http://127.0.0.1:{sock.getsockname()[1]}/payload"
-    with pytest.raises(build_loader.BuildError, match="kunde inte nås"):
-        build_loader.endpoint_payload(url)
+def test_every_byte_of_a_payload_survives_the_endpoint_answer(decode_probe):
+    payload = bytes((index * 53 + 7) & 0xFF for index in range(300))
+    encoded = base64.b64encode(payload).decode("ascii")
+    assert decode(decode_probe, json.dumps({"payload": encoded}).encode("ascii")) == payload
+    demo = base64.b64encode(demo_payload_bytes()).decode("ascii")
+    assert decode(decode_probe, f'{{"payload": "{demo}"}}'.encode("ascii")) == demo_payload_bytes()
 
 
-def test_endpoint_must_be_http_and_needs_requests(tmp_path, capsys, monkeypatch):
-    assert build_loader.main(["--lang", "sv", "--endpoint", "ftp://localhost/payload",
+@pytest.mark.parametrize("url, message", [
+    ("ftp://localhost/payload", "måste vara en http://- eller https://-adress"),
+    ("http:///payload", "måste vara en http://- eller https://-adress"),
+    ("http://localhost:port/payload", "port är felaktig"),
+    ("http://localhost/en last", "högst 2048 tecken"),
+    ('http://localhost/a"b', "högst 2048 tecken"),
+    ("http://värd/payload", "högst 2048 tecken"),
+    ("http://localhost/" + "a" * 2100, "högst 2048 tecken"),
+])
+def test_endpoint_address_is_checked_before_building(tmp_path, capsys, url, message):
+    assert build_loader.main(["--lang", "sv", "--endpoint", url,
                               "--out", str(tmp_path / "Egen.exe")]) == 2
-    assert "[FEL  ] Endpointen måste börja med http:// eller https://" in capsys.readouterr().err
-    monkeypatch.setitem(sys.modules, "requests", None)  # så ser ett paket som saknas ut
-    with pytest.raises(build_loader.BuildError, match="requests saknas"):
-        build_loader.endpoint_payload("http://localhost/payload")
+    assert message in capsys.readouterr().err
+    assert not list(tmp_path.iterdir())
 
 
 def test_endpoint_cannot_be_combined_with_payload_or_reference(tmp_path, capsys):
-    url = "http://127.0.0.1:1/payload"  # ska aldrig anropas: kontrollen kommer före hämtningen
+    url = build_loader.ENDPOINT_URL
     assert build_loader.main(["--endpoint", url, "--payload", "egen.bin",
                               "--out", str(tmp_path / "Egen.exe")]) == 2
     assert "[FAIL ] Välj antingen --payload eller --endpoint." in capsys.readouterr().err
@@ -401,14 +417,16 @@ def test_endpoint_cannot_be_combined_with_payload_or_reference(tmp_path, capsys)
     assert not list(tmp_path.iterdir())
 
 
-@pytest.mark.payload
 @HAS_COMPILER
-def test_builds_with_the_payload_from_the_endpoint(tmp_path, capsys):
-    marker = bytes((index * 53 + 7) & 0xFF for index in range(48))
-    body = json.dumps({"payload": base64.b64encode(marker).decode("ascii")}).encode("ascii")
-    with endpoint_that_answers(200, body) as url:
-        target = tmp_path / "Egen.exe"
-        assert build_loader.main(["--skin", "notes", "--endpoint", f"{url}/payload",
-                                  "--out", str(target)]) == 0
-    assert marker in target.read_bytes()
-    assert f"[ OK  ] Payload from the endpoint {url}/payload: 48 bytes" in capsys.readouterr().out
+def test_builds_a_program_that_fetches_the_payload_when_it_starts(tmp_path, capsys):
+    target = tmp_path / "Egen.exe"
+    assert build_loader.main(["--skin", "notes", "--endpoint", build_loader.ENDPOINT_URL,
+                              "--out", str(target)]) == 0
+    data = target.read_bytes()
+    assert data[:2] == b"MZ" and pe_subsystem(data) == 2
+    assert build_loader.ENDPOINT_URL.encode("utf-16-le") in data  # adressen följer med i filen
+    assert b"WINHTTP.dll" in data and b"WinHttpOpen" in data  # hämtar med Windows egen WinHTTP
+    assert PAYLOAD_START not in data and b"calc.exe" not in data  # men ingen last i filen
+    assert b"VirtualAlloc" in data and b"CreateThread" in data  # laststegen finns ändå
+    assert ("[INFO ] The program fetches the payload from this endpoint when it starts: "
+            + build_loader.ENDPOINT_URL) in capsys.readouterr().out

@@ -20,10 +20,26 @@ import build_loader
 README_TEXT = """NorthDetect Loader {version}
 Windows Execution & Security Detection Research Tool
 
-Two Windows programs. Each one opens Calculator when it starts:
+Two Windows programs hold the demo payload. Each one opens Calculator when it
+starts:
 
   Anteckningar.exe      a text field with menus and a status bar
   Kalkylark.exe         a table with a formula bar
+
+One program fetches its payload from a REST endpoint when it starts:
+
+  Anteckningar-endpoint.exe   the same text field. It asks
+                             http://127.0.0.1:8000/payload for JSON and runs
+                             the shellcode in the field "payload".
+
+To see that one work, start the reference endpoint on the same machine first.
+It needs Python 3 and answers with the demo payload:
+
+  python endpoint_server.py
+
+Then start Anteckningar-endpoint.exe: Calculator opens. Without the endpoint
+the window opens and nothing else happens. For another endpoint, build the
+program again:  python build_loader.py --endpoint http://host:port/path
 
 Isolated lab environment only, or systems you have permission to test.
 
@@ -78,7 +94,9 @@ def release(target_dir: Path, reference: bool = False, language: str = "en") -> 
     """Bygger programmen och packar dem. Returnerar sökvägen till ZIP-filen.
 
     Med reference=True blir det referenspaketet: programmen utan last, plus
-    gränssnittstestet ui_probe.exe. Varje steg skrivs med build_loader.report().
+    gränssnittstestet ui_probe.exe. Annars följer Anteckningar-endpoint.exe med,
+    som hämtar sin last från ENDPOINT_URL när det startar. Varje steg skrivs med
+    build_loader.report().
     """
     target_dir.mkdir(parents=True, exist_ok=True)
     kind = "-reference" if reference else ""
@@ -86,10 +104,13 @@ def release(target_dir: Path, reference: bool = False, language: str = "en") -> 
     with tempfile.TemporaryDirectory(prefix="decoy-loader-release-") as work:
         work = Path(work)
         names = REFERENCE_NAMES if reference else build_loader.DEFAULT_NAMES
+        builds = [(skin, name, None) for skin, name in names.items()]
+        if not reference:
+            builds.append(("notes", build_loader.ENDPOINT_NAME, build_loader.ENDPOINT_URL))
         programs = []
-        for skin, name in names.items():
+        for skin, name, endpoint in builds:
             build_loader.report("info", f"{build_loader.TEXT[language]['building']} {name}", language)
-            programs.append(build_loader.build(skin, work / name, reference=reference))
+            programs.append(build_loader.build(skin, work / name, reference=reference, endpoint=endpoint))
         files = [*programs, *([build_loader.build_probe(work / "ui_probe.exe")] if reference else [])]
         readme = work / "Readme.txt"
         readme.write_text((REFERENCE_TEXT if reference else README_TEXT).format(version=build_loader.__version__),

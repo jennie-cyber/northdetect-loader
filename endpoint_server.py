@@ -1,7 +1,9 @@
 #!/usr/bin/env python3
 """NorthDetect Loader – referensendpoint: serverar en last som JSON.
 
-Utbildningsverktyg för isolerad labbmiljö. Byggaren hämtar lasten med --endpoint:
+Utbildningsverktyg för isolerad labbmiljö. Ett program byggt med
+build_loader.py --endpoint http://<den här maskinens adress>:<port>/payload hämtar
+lasten här när det startar:
     GET /         {"name": ..., "payload_url": "/payload", "bytes": 296, "sha256": ...}
     GET /payload  {"payload": "<lasten i base64>"}
 
@@ -18,8 +20,11 @@ import json
 import sys
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
+from urllib.parse import urlsplit
 
 import build_loader
+
+DEFAULT = urlsplit(build_loader.ENDPOINT_URL)  # standardadressen som programmen i paketet frågar
 
 SERVER_TEXT = {
     "en": {"host": "address to listen on (default: 127.0.0.1; the lab network's address of this "
@@ -74,8 +79,8 @@ def main(argv: list[str] | None = None) -> int:
     sys.stdout.reconfigure(line_buffering=True)  # varje förfrågan syns direkt också i en fil
     parser = argparse.ArgumentParser(prog=Path(__file__).name, description=__doc__.splitlines()[0],
                                      formatter_class=build_loader.MenuFormatter)
-    parser.add_argument("--host", default="127.0.0.1", help=texts["host"])
-    parser.add_argument("--port", type=int, default=8000, help=texts["port"])
+    parser.add_argument("--host", default=DEFAULT.hostname, help=texts["host"])
+    parser.add_argument("--port", type=int, default=DEFAULT.port, help=texts["port"])
     parser.add_argument("--payload", help=texts["payload"])
     parser.add_argument("--lang", choices=list(build_loader.TEXT), default="en", help=texts["lang"])
     args = parser.parse_args(arguments)
