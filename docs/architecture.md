@@ -18,14 +18,14 @@ How NorthDetect Loader is built, what the built file contains, and what the prog
 
 | Part | File | Role |
 | --- | --- | --- |
-| Builder | `build_loader.py` (Python, standard library, and the package `requests` for `--endpoint`) | Turns a choice of skin, file name, payload (a file or the answer of a REST endpoint) and icon into a Windows program |
-| Reference endpoint | `endpoint_server.py` (Python, standard library only) | Answers a payload as JSON on `/payload`, for the lab and the tests; the builder's `--endpoint` fetches from it |
-| Program | `src/decoy_loader.c` with `src/payload_demo.h` as the payload header | The program that is built: the window, the skins and the payload thread |
-| Packaging | `make_release.py` | Builds the two demonstration programs and packs them with `Readme.txt` and `SHA256SUMS` |
+| Builder | `build_loader.py` (Python, standard library and Tk only) | Turns a choice of skin, file name, payload (a file, or an address for `--endpoint`) and icon into a Windows program |
+| Reference endpoint | `endpoint_server.py` (Python, standard library only) | Answers a payload as JSON on `/payload`, for the lab and the tests; a program built with `--endpoint` fetches from it when it starts |
+| Program | `src/decoy_loader.c` with `src/payload_demo.h` as the payload header, and `src/endpoint_decode.h` for the endpoint program | The program that is built: the window, the skins and the payload thread |
+| Packaging | `make_release.py` | Builds the two demonstration programs and the endpoint program, and packs them with `Readme.txt` and `SHA256SUMS` |
 
 The builder needs two external tools: `gcc` and `windres` from MinGW-w64, which compiles Windows programs from Linux, Windows or macOS. The builder itself never runs a payload and never runs the program it builds.
 
-The builder opens a network connection only with `--endpoint`, and only to the address given: see [the payload from a REST endpoint](#the-payload-from-a-rest-endpoint).
+The builder opens no network connection. With `--endpoint` it writes the address into the program, and the built program fetches the payload itself when it starts: see [the payload from a REST endpoint](#the-payload-from-a-rest-endpoint).
 
 `loader.c` and `payload.h` in the project root are the older **step 1**: a console program that runs the same kind of payload without a window. It is kept for comparison; see [the last section](#step-1-compared-the-console-loader).
 
@@ -33,22 +33,22 @@ The builder opens a network connection only with `--endpoint`, and only to the a
 
 ```mermaid
 flowchart TD
-    input["Input: skin, file name, payload, icon, output path"] --> check["1. Validate the input"]
+    input["Input: skin, file name, payload or --endpoint, icon, output path"] --> check["1. Validate the input"]
     check --> work["2. Create a private temporary folder"]
-    work -->     payload["3. Payload header: src/payload_demo.h, the file given with --payload, or the answer of an endpoint given with --endpoint"]
+    work -->     payload["3. Payload header: src/payload_demo.h, the file given with --payload, or none with --endpoint"]
     payload --> files["4. Copy the icon to app.ico and write app.manifest"]
     files --> rc["5. Write resource.rc: icon, manifest, version information"]
     rc --> windres["6. windres compiles the resource file to resource.o"]
     windres --> gcc["7. gcc compiles decoy_loader.c and links it with resource.o"]
-    gcc --> out["Output: one PE32+ program (GUI subsystem)"]
+    gcc --> out["Output: one PE32+ program (GUI subsystem); with --endpoint it fetches the payload when it starts"]
     out --> clean["8. Remove the temporary folder"]
 ```
 
-**1. Validate.** The skin must be one of the two known names. The file name must end in `.exe`, its stem must match `^[A-Za-z0-9][A-Za-z0-9 _-]{0,39}$` and must not be a reserved Windows device name. A payload file or an icon file that is named must exist, a payload file must not be empty, and `--reference` cannot be combined with a payload. `--endpoint` cannot be combined with `--payload` or `--reference`; that is checked before any request is made. Without an icon of one's own, the skin's default icon file must be there. The compiler must be found. Each failed check stops the build with a `BuildError` and a message for the user.
+**1. Validate.** The skin must be one of the two known names. The file name must end in `.exe`, its stem must match `^[A-Za-z0-9][A-Za-z0-9 _-]{0,39}$` and must not be a reserved Windows device name. A payload file or an icon file that is named must exist, a payload file must not be empty, and `--reference` cannot be combined with a payload. `--endpoint` cannot be combined with `--payload` or `--reference`, and its address is checked here: `http://` or `https://`, a host, a port that is a number, ASCII only, no whitespace, quotation marks or backslashes, at most 2048 characters. Without an icon of one's own, the skin's default icon file must be there. The compiler must be found. Each failed check stops the build with a `BuildError` and a message for the user.
 
 **2. Temporary folder.** `tempfile.TemporaryDirectory(prefix="decoy-loader-")` creates a folder that only the user may read, and removes it when the build ends, also after an error.
 
-**3. Payload header.** Without `--payload` and without `--endpoint`, `src/payload_demo.h` is copied as `payload.h`. With `--payload`, `write_payload_header()` writes the bytes of the given file as a C array in the format of `msfvenom -f c`. With `--endpoint`, the same function writes the bytes the endpoint answered with, so there are three sources of `payload.h` and one format. The C array is followed by this block:
+**3. Payload header.** Without `--payload` and without `--endpoint`, `src/payload_demo.h` is copied as `payload.h`. With `--payload`, `write_payload_header()` writes the bytes of the given file as a C array in the format of `msfvenom -f c`. With `--endpoint`, no `payload.h` is written: the program holds no payload. The C array is followed by this block:
 
 ```c
 unsigned char payload[] =
@@ -84,39 +84,43 @@ gcc -O2 -Wall -Wextra -s -mwindows -D<DECOY_SKIN_...> -DDECOY_VERSION=L"0.2.0" -
 | `-lcomctl32` | Common controls: the list view and the status bar |
 | `-lgdi32` | Graphics: fonts and screen resolution |
 
+The endpoint program gets `-DDECOY_ENDPOINT=L"<address>"` and `-lwinhttp` in addition; a reference build gets `-DDECOY_NO_PAYLOAD`.
+
 The compiler's output is captured. If a command fails, the last 1 500 characters of its message become the `BuildError`, so the user sees the cause and no traceback.
 
 **Reference builds.** With `--reference` the builder leaves `payload.h` out, adds `-DDECOY_NO_PAYLOAD` to the gcc command, and writes `Reference build: no payload` as a comment in the version information. The C file then compiles without `payload_thread`, and `WinMain` does not start the thread. The result is the same window with nothing that runs in the background: no shellcode bytes, and none of `VirtualAlloc`, `VirtualFree`, `CreateThread` and `CloseHandle` in the import table. Two functions of the C runtime, `VirtualProtect` and `VirtualQuery`, stay imported in every build. Reference programs are used in the examples and by the interface test.
 
+**The three build kinds.** One C file, `src/decoy_loader.c`, compiles in three ways:
+
+| Build kind | What the builder adds | Payload in the file | What `payload_thread` does |
+| --- | --- | --- | --- |
+| Reference (`--reference`) | `-DDECOY_NO_PAYLOAD` | None, no thread | Nothing: `WinMain` starts no thread |
+| Normal (without `--reference` and `--endpoint`) | `payload.h`: the demo payload or the file given with `--payload` | Yes, in `.data` | Runs the five steps on the array `payload` |
+| Endpoint (`--endpoint URL`) | `-DDECOY_ENDPOINT=L"<address>"`, `-lwinhttp`, no `payload.h` | None; the address as a UTF-16 string | `endpoint_payload()` fetches the bytes, then `run_payload()` runs the five steps on them |
+
+The four programs built without `--endpoint` (the two demo programs and the two reference programs) are unchanged section for section by the endpoint program. Everything below about the window, the menus, the payload bytes and the PE file describes them.
+
 ### The payload from a REST endpoint
 
-With `--endpoint URL` the payload is not on the build machine from the start: the tool fetches it. The chain is:
+With `--endpoint URL` the payload is nowhere on the build machine: the built program fetches it when it starts. The chain is:
 
 ```text
-endpoint (JSON) → requests → shellcode → the built loader runs it → Calculator with the demo payload
+the program starts → one GET with WinHTTP to the address → JSON, field "payload" → base64 → run_payload(): the five memory steps
 ```
 
-1. `endpoint_payload()` in `build_loader.py` sends one `GET` to the endpoint with Python's `requests` library, timeout 10 seconds. The address must start with `http://` or `https://`.
-2. The endpoint answers HTTP status 200 and a JSON document `{"payload": "<shellcode in base64>"}`. The tool decodes the field `payload` from base64.
-3. `build()` gets the bytes as `payload_data` and `write_payload_header()` writes them as `payload.h`, exactly as with `--payload`.
-4. The loader that is built is the same program as before and runs the payload behind the window.
+**At build time** the builder checks the address (`http://` or `https://`, a host, a port that is a number, ASCII only, no whitespace, quotation marks or backslashes, at most 2048 characters), refuses `--endpoint` together with `--payload` or `--reference`, prints `[INFO ] The program fetches the payload from this endpoint when it starts: <address>` and builds with `-DDECOY_ENDPOINT`. Nothing is fetched.
 
-The checks, in order; each one stops the build with its own message:
+**At run time**, in `src/decoy_loader.c`, the window opens first as always: `WinMain` starts `payload_thread` and then creates the window. The thread does this:
 
-| What is checked | Message |
-| --- | --- |
-| `--endpoint` together with `--payload` or `--reference`, before any request | `Välj antingen --payload eller --endpoint.`; `En referensversion har ingen last. Välj antingen --reference, --payload eller --endpoint.` |
-| The Python package `requests` is installed | `Python-paketet requests saknas. Installera det med: pip install requests` |
-| The address starts with `http://` or `https://` | `Endpointen måste börja med http:// eller https://: <url>` |
-| The endpoint can be reached | `Endpointen kunde inte nås: <url> (<the name of the exception>)` |
-| The status is 200 | `Endpointen svarade med status 404: <url>` |
-| The answer is at most 16 MiB | `Svaret från endpointen är större än 16 MiB.` |
-| The answer is JSON | `Endpointen returnerade ingen JSON: <url>` |
-| The JSON is an object with a string in the field `payload` | `JSON från endpointen saknar fältet "payload" med lasten som en sträng.` |
-| The field is base64 | `Fältet "payload" är inte base64.` |
-| The decoded payload is not empty | `Lasten från endpointen är tom: <url>` |
+1. `endpoint_payload()` splits the address with `WinHttpCrackUrl`, opens a WinHTTP session with `WinHttpOpen`, sets the timeouts with `WinHttpSetTimeouts` (5 seconds for the name, 5 for the connection, 10 for the request, 10 for the answer) and makes one `GET` (`WinHttpConnect`, `WinHttpOpenRequest`, `WinHttpSendRequest`, `WinHttpReceiveResponse`). The User-Agent is `NorthDetect Loader/0.2.0`; the proxy is the user's system proxy setting. For `https` the certificate must be trusted by the machine; a certificate it does not trust fails.
+2. The status is read with `WinHttpQueryHeaders` and must be 200. The answer is read with `WinHttpQueryDataAvailable` and `WinHttpReadData`, at most 16 MiB (`ENDPOINT_LIMIT`).
+3. `json_string_field()` in `src/endpoint_decode.h` finds the first key named `payload` on any level of the JSON and returns its value as a string with the escapes read; `\u` is refused.
+4. `base64_decode()` in the same file decodes the string. Whitespace is skipped, padding may be absent, and the result must have at least one byte.
+5. `run_payload(bytes, length)` runs the same five memory steps as the demo payload, described under [Runtime](#runtime-process-threads-and-memory).
 
-The request is the tool's only network traffic, and it is made by the tool on the build machine. The built program is unchanged: `src/decoy_loader.c` did not change, the program opens no connection, and its import table has no network function. The payload is in the file as plain bytes exactly as with `--payload`, and the builder does not check what it does.
+When anything fails, `endpoint_payload()` returns `NULL` and the thread ends with the result 1: the program says nothing, the window stays and no code runs. Every handle is closed with `WinHttpCloseHandle`.
+
+The builder does not know what the endpoint will answer, and the program does not check it: the endpoint decides what runs, at every start.
 
 **The reference endpoint.** `endpoint_server.py` is a small endpoint on Python's standard library for the lab, on `127.0.0.1:8000` by default. It has two answers:
 
@@ -125,7 +129,7 @@ The request is the tool's only network traffic, and it is made by the tool on th
 | `GET /` | `{"name": "NorthDetect Loader reference endpoint", "payload_url": "/payload", "bytes": 296, "sha256": "8aa47dcf594680ceb9f7e68d8468065109f4b75388d884949a1568675a9b72b2"}` |
 | `GET /payload` | `{"payload": "<the payload in base64>"}`; by default the 296 bytes of the demo payload |
 
-Any other path gets status 404. So the lab needs one machine: `python3 endpoint_server.py &`, then `python3 build_loader.py --endpoint http://127.0.0.1:8000/payload --out Egen.exe`. That build was run on 2026-12-15: exit code 0, the line `[ OK  ] Payload from the endpoint <url>: 296 bytes` before the build lines, and the built file held the demo payload exactly once.
+Any other path gets status 404. Its default address is `build_loader.ENDPOINT_URL`, `http://127.0.0.1:8000/payload`. So the lab needs one machine: build `python3 build_loader.py --endpoint http://127.0.0.1:8000/payload --out Egen.exe`, start `python3 endpoint_server.py`, then start `Egen.exe`. That build was run on 2026-12-15: exit code 0, the line `[INFO ] The program fetches the payload from this endpoint when it starts: <address>`, and the built file held the address as UTF-16LE and no payload byte. The endpoint program has not been run on Windows.
 
 ## The PE file
 
@@ -173,6 +177,8 @@ The spreadsheet adds 11 functions: the clipboard functions (`OpenClipboard`, `Em
 
 There is no import for networking (no `ws2_32.dll`), none for files or the registry (`CreateFile`, `RegOpenKey`), and none for writing into another process (`WriteProcessMemory`, `CreateRemoteThread`). The program cannot do any of that. The payload, however, resolves its own functions at run time, so the import table says nothing about what a payload can do.
 
+**The endpoint program** (`Anteckningar-endpoint.exe`, 72 192 bytes) imports one library more: `WINHTTP.dll` (11): `WinHttpOpen`, `WinHttpConnect`, `WinHttpOpenRequest`, `WinHttpSendRequest`, `WinHttpReceiveResponse`, `WinHttpQueryHeaders`, `WinHttpQueryDataAvailable`, `WinHttpReadData`, `WinHttpCrackUrl`, `WinHttpSetTimeouts`, `WinHttpCloseHandle`. `msvcrt.dll` has 29 functions there. The file holds no payload bytes and no `calc.exe` text; the address lies at file offset 14 376 as UTF-16LE. Its sections: `.text` 0x30e0, `.data` 0xe0, `.rdata` 0xe18, `.idata` 0xdf0, `.rsrc` 0xb630.
+
 **Where the payload lies.** The payload is a C array with initial values, so it lies in `.data`, as plain bytes. In the notepad program it starts at file offset `0x2e20`; the command string `C:\Windows\System32\calc.exe` lies 267 bytes later. In `Kalkylark.exe` the payload starts at `0x3220`. A hex editor shows the payload, and so does a signature scan. A reference program has neither.
 
 ## Runtime: process, threads and memory
@@ -209,7 +215,7 @@ sequenceDiagram
 4. `((void (*)(void))memory)()`. The address is cast to a function pointer and called. The payload now runs. When it returns, execution continues after the call.
 5. `VirtualFree(memory, 0, MEM_RELEASE)`. Releases the memory. **This line runs only when the payload returns to its caller.** The demo payload ends its own thread with `ExitThread`, so with it the line is never reached: the page stays allocated until the process ends, when Windows releases everything.
 
-`payload_thread` is the same function in versions 0.1.0 and 0.2.0.
+`payload_thread` is the same function in versions 0.1.0 and 0.2.0 for the programs built without `--endpoint`. In the endpoint program the five steps lie in `run_payload()`, called by `payload_thread()` after `endpoint_payload()`; the steps are the same, except that the size is the decoded length and not `sizeof(payload)`.
 
 **Failure handling.** If `VirtualAlloc` returns `NULL`, the thread ends. If `VirtualProtect` fails, the memory is released and the thread ends. In both cases the thread's result is 1, but nothing reads it, so the user sees a working window and no payload. The result of `CreateThread` is not checked either.
 
@@ -353,7 +359,9 @@ The two payload headers are identical except for the four bytes that hold the ha
 | No command opens or saves a file | `create_menu` | The program still writes nothing to disk |
 | The About box names the tool | `show_about` | Anyone who opens **Hjälp → Om** sees that this is a training demo |
 | Reference builds have no payload | `#ifdef DECOY_NO_PAYLOAD` | The interface can be studied and tested without any shellcode |
-| The result of `CreateThread` and the thread's return value are not used | `WinMain`, `payload_thread` | A payload that fails is silent |
-| Any payload given is embedded unchanged: a file with `--payload`, or the bytes an endpoint answered with (`--endpoint`) | `build()`, `write_payload_header()`, `endpoint_payload()` | The builder does not know what a payload does, and with `--endpoint` the endpoint decides what it is. Only use payloads you generated yourself and an endpoint you run yourself |
+| The result of `CreateThread` and the thread's return value are not used | `WinMain`, `payload_thread` | A payload that fails is silent, and so is an endpoint that fails |
+| Any payload given is embedded unchanged: a file with `--payload` | `build()`, `write_payload_header()` | The builder does not know what a payload does. Only use payloads you generated yourself |
+| The endpoint program contacts a remote endpoint at every start and runs what it answers, unchecked | `endpoint_payload()`, `run_payload()` in `src/decoy_loader.c` | The endpoint decides what runs on the computer. `https` with a trusted certificate is the only protection on the way; there is no option that ignores certificate errors. Only use an endpoint you run yourself |
+| Programs without `--endpoint` open no connection | no network import | The address is in the file only in the endpoint program |
 | The compiler runs with an argument list, without a shell | `_run()` | File names cannot be mistaken for shell commands |
 | The temporary build folder is private and removed afterwards | `build()` | No leftover `payload.h` with the payload bytes on disk |

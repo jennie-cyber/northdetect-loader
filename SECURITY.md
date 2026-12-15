@@ -13,9 +13,9 @@ The tool demonstrates the technique that trojans use. It is built to be studied,
 
 **The built program:**
 
-- runs the payload it is built with in its **own process and thread**. The builder embeds `src/payload_demo.h`, or the bytes of a payload file given with `--payload`, or the bytes that a REST endpoint answers with for `--endpoint`. It does not write into another process and does not inject into one;
+- runs the payload it is built with in its **own process and thread**. The builder embeds `src/payload_demo.h` or the bytes of a payload file given with `--payload`. A program built with `--endpoint` holds no payload: its payload thread fetches the bytes from the endpoint when the program starts. It does not write into another process and does not inject into one;
 - allocates memory as **read-and-write**, copies the payload, then changes it to **read-and-execute**. The memory is never writable and executable at the same time;
-- imports **no function for networking, files or the registry**. It opens no connection, writes no file and changes no setting. The only thing that leaves the program is the spreadsheet's **Kopiera rad**, which puts the selected row on the clipboard;
+- imports **no function for files or the registry**. A program built without `--endpoint` also imports no function for networking and opens no connection. A program built with `--endpoint` imports `WINHTTP.dll` and makes one connection, to the endpoint, each time it starts (see the next section). The program writes no file and changes no setting. The only thing that leaves the program is the spreadsheet's **Kopiera rad**, which puts the selected row on the clipboard;
 - installs **nothing** that survives a restart, and asks for **no administrator rights**;
 - is **not signed**;
 - carries an **application manifest** that turns on the Windows theme and declares that the program scales its window itself. It declares no execution level, so the program runs with the rights of the user, as before;
@@ -23,11 +23,13 @@ The tool demonstrates the technique that trojans use. It is built to be studied,
 
 A **reference build** (`build_loader.py --reference`) has no payload at all: no shellcode, no payload thread, and none of the loader's memory and thread functions among the imports of its own code. It is used for the examples and for the interface test.
 
-**The tool itself** (`build_loader.py`) makes no network traffic, with one exception: with `--endpoint` it makes one `GET` request with Python's `requests` library (timeout 10 seconds), and that request is its only network traffic. It is made on the build machine, when the program is built. The built program opens no connection, also when its payload came from an endpoint. Certificates are verified, and there is no option to switch that off. Redirects are followed, as `requests` does by default.
+**The tool itself** (`build_loader.py`) makes no network traffic. It needs no Python package beyond the standard library and Tk. With `--endpoint` it checks the address and writes it into the program; nothing is fetched at build time.
+
+**The endpoint program.** A program built with `--endpoint URL` holds the address and no payload. Every time it starts, its payload thread sends one `GET` to that address with Windows' own WinHTTP, reads the JSON answer, takes the field `payload` as base64 and runs the bytes, unchecked, through the same five memory steps. `https` with a certificate the machine does not trust fails, and there is no option that ignores certificate errors. The request carries the User-Agent `NorthDetect Loader/0.2.0` and nothing of the computer. There is still no command channel, no remote access to the computer and nothing that sends data from it: the endpoint answers, the program does not report back.
 
 **What it does that is inherently risky:**
 
-- it **executes the payload** without checking it. Nothing in the builder or the program looks at what the payload does. The builder embeds the bytes of a file given with `--payload` unchanged, whatever they are, and the bytes of the field `payload` of an endpoint given with `--endpoint` in the same way;
+- it **executes the payload** without checking it. Nothing in the builder or the program looks at what the payload does. The builder embeds the bytes of a file given with `--payload` unchanged, whatever they are, and the endpoint program runs whatever the endpoint answers, every time it starts;
 - it **hides** that execution behind a window that looks like another program.
 
 ## Supported versions
@@ -49,7 +51,9 @@ The full analysis, with what is observed and what is not verified, is in [docs/d
 
 ## GitHub Actions workflow
 
-`.github/workflows/windows-reference.yml` builds and starts only programs without payload: the reference programs and `ui_probe.exe`. No test with a payload runs there, nothing with a payload is uploaded, and nothing in the workflow changes Defender or another protection; it only reads Defender's status. The tests of `--endpoint` that run there install `requests` and use endpoints on the loopback address of the runner. It has run: the run of 2026-12-15 after `--endpoint` was added, [run 49606290481](https://github.com/jennie-cyber/northdetect-loader/actions/runs/49606290481), passed every step.
+`.github/workflows/windows-reference.yml` builds and starts only programs without payload: the reference programs and `ui_probe.exe`. No test with a payload runs there, nothing with a payload is uploaded, and nothing in the workflow changes Defender or another protection; it only reads Defender's status. The tests of `--endpoint` that run there need no package beyond `pytest`: they compile the JSON and base64 reader in plain C and check the address. It has run: [run 49618635680](https://github.com/jennie-cyber/northdetect-loader/actions/runs/49618635680) on 2026-12-15, passed every step.
+
+`.github/workflows/windows-endpoint.yml` would build and start an endpoint program on the runner with two harmless one- and two-byte answers. It is prepared and has not run; the owner decides whether it does.
 
 ## Trust boundaries
 
@@ -61,7 +65,8 @@ Everything the builder and the program take from outside goes through these poin
 | File name (`--out`) | The user | Must end in `.exe`, 1 to 40 characters from a fixed set of characters, no Windows device name. The same name goes into the version information and the manifest | The folder is not restricted. The command line overwrites an existing file without asking |
 | Icon (`--icon`) | The user | Must exist. Without one, the skin's own icon is used. Compiled by `windres` into the resource section | An invalid file stops the build with the compiler's message |
 | Payload (`--payload`) | The user | Must exist and must not be empty. The bytes are embedded unchanged and run when the program starts | The content is never checked. This is arbitrary code execution by design. A wrong file puts its bytes into the program |
-| REST endpoint (`--endpoint`) | The user | The address must start with `http://` or `https://`. It cannot be combined with `--payload` or `--reference`; that is checked before any request. One `GET` with `requests`, timeout 10 seconds. The answer must have status 200, be at most 16 MiB, be a JSON object with a string in the field `payload`, and that string must be base64 without line breaks that decodes to bytes that are not empty. The decoded bytes are embedded unchanged and run when the program starts | The content of the payload is never checked, as with `--payload`. The request is the tool's only network traffic, and it is made on the build machine; the built program opens no connection. Certificates are verified, and there is no option to switch that off. Redirects are followed, as `requests` does by default. Endpoints on another machine and `https` were not tested |
+| REST endpoint (`--endpoint`) | The user | The address is checked before anything is built: `http://` or `https://`, a host, a port that is a number, ASCII only, no whitespace, quotation marks or backslashes, at most 2048 characters. It cannot be combined with `--payload` or `--reference`. The address is written into the program; nothing is fetched at build time | The address is fixed in the file: to change it, build again |
+| The answer of the endpoint (`--endpoint`) | Whoever runs the endpoint | The built program contacts the endpoint every time it starts: one `GET` with WinHTTP (timeouts 5, 5, 10 and 10 seconds, at most 16 MiB read, status 200 required), the first key `payload` of the JSON read as a string, the base64 decoded, and the bytes run at once, unchecked, in the program's own process. When anything fails the program says nothing: the window stays and no code runs | **The endpoint decides what runs on the computer, at every start.** Nothing checks the bytes. `https` with a certificate the machine does not trust fails; there is no option that ignores certificate errors, on purpose. The request carries the User-Agent `NorthDetect Loader/0.2.0` and nothing of the computer. No command channel, no remote access and nothing that sends data from the computer is built. The endpoint program has not been run on Windows |
 | Manifest | The builder, from the file name and the version | Written as a resource | No input of its own |
 | Compiler | The `PATH` of the build machine | The first `x86_64-w64-mingw32-gcc` and `windres`, then `gcc` and `windres`, found on the `PATH` | A replaced tool on the `PATH` would be run |
 | Compiler output | The tool chain | Captured; the last 1 500 characters are shown on error | May contain paths of the temporary folder. No secrets are involved |
@@ -79,7 +84,8 @@ Everything the builder and the program take from outside goes through these poin
 | The build runs in a private temporary folder that is removed afterwards | `build()` | The payload header does not stay on disk |
 | Errors that the user can fix stop with a plain message | `BuildError` | No traceback, no partial file to guess about |
 | The payload is never executed by the builder | `build()` | Building a program is not running it |
-| `--endpoint` is refused together with `--payload` or `--reference` before any request | `main()` | No request is made for a build that cannot happen |
+| `--endpoint` is refused together with `--payload` or `--reference`, and a bad address is refused, before anything is built | `main()`, `endpoint_url()` | Nothing is built for a command line that cannot be right |
+| The endpoint program ignores certificate errors never | `endpoint_payload()` | A program that runs what an endpoint answers must at least know whom it asks |
 | Version number and package name come from one place | `__version__` | Documentation, file, manifest and package cannot disagree |
 | No menu command opens or saves a file | `create_menu` | The program writes nothing to disk |
 | The manifest declares no execution level | `MANIFEST` | The program runs with the user's rights |
@@ -90,7 +96,7 @@ Everything the builder and the program take from outside goes through these poin
 ## What this project will not do
 
 - Evade antivirus or another security control, or help anyone to.
-- Build remote access, data collection, persistence or a command channel.
+- Build remote access, data collection, persistence or a command channel. The endpoint program asks an endpoint and runs what it answers; it does not report back.
 - Imitate a specific company's product, icon or document format.
 - Hide that it is a training tool. The About box says what the program is.
 - Run a program on a system without the owner's written permission.
@@ -98,6 +104,7 @@ Everything the builder and the program take from outside goes through these poin
 ## Handling and cleanup
 
 - Build on a machine that is not the lab machine; test in an isolated virtual machine with a snapshot.
+- Run only an endpoint you run yourself, and keep it on the lab machine. The endpoint program runs what the endpoint answers without checking it.
 - Add the lab folder to Defender's exclusions only for the test, and remove the exclusion afterwards. The steps are in [docs/user-guide.md](docs/user-guide.md).
 - Remove built programs, the unpacked ZIP and any crash dumps when the test is over.
 - Test the interface with the reference package (`python3 make_release.py --reference`). It contains no shellcode and needs no antivirus exclusion.

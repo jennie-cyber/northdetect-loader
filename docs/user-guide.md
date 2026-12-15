@@ -28,10 +28,10 @@ How to build NorthDetect Loader, how to test it safely in an isolated lab, how t
 
 ## 1. Prepare the build machine
 
-Build on Linux (Debian, Ubuntu or Kali). The tools come from the package manager. `python3-requests` is needed for `--endpoint` and for the tests only; on Windows: `python -m pip install requests`.
+Build on Linux (Debian, Ubuntu or Kali). The tools come from the package manager. The builder and the reference endpoint need no Python package beyond the standard library and Tk.
 
 ```bash
-sudo apt install gcc-mingw-w64-x86-64 python3-tk python3-requests
+sudo apt install gcc-mingw-w64-x86-64 python3-tk
 python3 --version                    # needs 3.11 or newer; verified with 3.14.10
 x86_64-w64-mingw32-gcc --version     # verified with GCC 16
 python3 -m pytest --version          # to run the tests; verified with pytest 9.1.1
@@ -45,7 +45,7 @@ cd northdetect-loader
 python3 -m pytest -q
 ```
 
-Expected on Linux: `41 passed, 2 skipped`. The two skipped are the interface tests: they run on Windows. On Windows all 43 are meant to run. The selection without payload (`-m "not payload"`) has 34 tests: 32 that pass on Linux and the two interface tests; on a GitHub Windows runner `34 passed, 9 deselected` was measured on 2026-12-15 in [run 49606290481](https://github.com/jennie-cyber/northdetect-loader/actions/runs/49606290481). If tests are skipped with `MinGW-w64 saknas`, the compiler was not found.
+Expected on Linux: `58 passed, 2 skipped`. The two skipped are the interface tests: they run on Windows. On Windows all 60 are meant to run. The selection without payload (`-m "not payload"`) has 60 tests: 50 that pass on Linux, the two interface tests and the eight tests with the marker `payload`, which are deselected; on Linux `50 passed, 2 skipped, 8 deselected` was measured on 2026-12-15, and on a GitHub Windows runner `52 passed, 8 deselected` in [run 49618635680](https://github.com/jennie-cyber/northdetect-loader/actions/runs/49618635680). If tests are skipped with `MinGW-w64 saknas`, the compiler was not found.
 
 ## 2. Build a program
 
@@ -67,6 +67,7 @@ python3 build_loader.py --skin notes --out dist/Anteckningar.exe
 python3 build_loader.py --skin sheet --out dist/Kalkylark.exe
 python3 build_loader.py --skin notes --icon ikon.ico --out dist/Program.exe
 python3 build_loader.py --skin notes --payload last.bin --icon ikon.ico --out dist/Program.exe
+python3 build_loader.py --skin notes --endpoint http://127.0.0.1:8000/payload --out dist/Egen.exe
 python3 build_loader.py --version
 ```
 
@@ -84,14 +85,21 @@ python3 make_release.py --reference                  # reference package with ui
 
 Start with this one when you follow the guide for the first time. The interface test and the checklist for Windows are in [test-matrix.md](test-matrix.md#windows-checklist).
 
-**From a REST endpoint, on the command line only.** `--endpoint URL` fetches the payload from a REST endpoint with Python's `requests` library and embeds it, exactly as `--payload` does with a file. The lab's reference endpoint is `endpoint_server.py`, on Python's standard library only. On one machine:
+**From a REST endpoint, on the command line only.** `--endpoint URL` builds a program that holds no payload, only the address. **Every time the program starts, it asks the endpoint itself**, runs what it answers, and only then shows Calculator with the demo payload. The window opens first, as always. The lab's reference endpoint is `endpoint_server.py`, on Python's standard library only. On one machine, Python 3 on it:
 
 ```bash
-python3 endpoint_server.py &
-python3 build_loader.py --endpoint http://127.0.0.1:8000/payload --out Egen.exe
+python3 build_loader.py --endpoint http://127.0.0.1:8000/payload --out dist/Egen.exe
+python3 endpoint_server.py            # let it run
+dist/Egen.exe                         # in the lab machine: the window opens, Calculator opens
 ```
 
-The endpoint prints `[INFO ] <client address> GET /payload 200`. The builder prints `[ OK  ] Payload from the endpoint <url>: <n> bytes` (Swedish `[KLART] Last från endpointen <url>: <n> bytes`), then builds as usual: `[INFO ] Building <path>`, `[ OK  ] Built <path>`, and the file, its size and its SHA-256. The endpoint must answer with HTTP status 200 and a JSON document `{"payload": "<shellcode in base64>"}`; the field holds base64 without line breaks. `GET /` of the reference endpoint tells the size and the SHA-256 of the payload, and another path gives status 404. **An endpoint of your own is a payload of your own:** nothing checks what the payload does, so the rules of [Custom payloads](#9-custom-payloads) hold. The request is made by the builder on the build machine; the built program opens no connection. The builder's window has no field for an endpoint.
+The builder checks the address before anything is built (`http://` or `https://`, a host, a port that is a number, ASCII only, no whitespace, quotation marks or backslashes, at most 2048 characters; not together with `--payload` or `--reference`), prints `[INFO ] The program fetches the payload from this endpoint when it starts: <address>` (Swedish `[INFO ] Programmet hämtar lasten från den här endpointen när det startar: <adress>`), then builds as usual. While the program runs, the endpoint prints `[INFO ] <client address> GET /payload 200`.
+
+The endpoint must answer with HTTP status 200 and a JSON document `{"payload": "<shellcode in base64>"}`; the first key `payload` of the document is used, whitespace in the base64 is skipped and padding may be absent. `GET /` of the reference endpoint tells the size and the SHA-256 of the payload, and another path gives status 404.
+
+**When the endpoint fails** (no answer within the timeouts, another status, no JSON, no field, not base64, empty), the program says nothing: the window opens and nothing else happens. A certificate the machine does not trust also fails; there is no option that ignores certificate errors. **An endpoint of your own is a payload of your own:** nothing checks what the endpoint answers, at any start, so the rules of [Custom payloads](#9-custom-payloads) hold. The request carries the User-Agent `NorthDetect Loader/0.2.0` and nothing of the computer. The builder's window has no field for an endpoint.
+
+**Not verified:** the endpoint program has not been run on Windows. The owner tests it in the lab VM.
 
 ## 3. Check what you built
 
@@ -101,9 +109,9 @@ sha256sum dist/Anteckningar.exe
 x86_64-w64-mingw32-objdump -p dist/Anteckningar.exe | sed -n '/Subsystem/p'
 ```
 
-Expected for the two standard programs: 69 120 and 72 192 bytes, and `Subsystem 2 (Windows GUI)`. A different compiler version can give other sizes.
+Expected for the two standard programs: 69 120 and 72 192 bytes, and `Subsystem 2 (Windows GUI)`. A different compiler version can give other sizes. A program built with `--endpoint` has no payload bytes in it: the search for `calc.exe` under [Static analysis](#6-static-analysis) gives `-1`, and `x86_64-w64-mingw32-objdump -p` shows `WINHTTP.dll` in the import table.
 
-**Build the release package** (the same two programs plus `Readme.txt` and `SHA256SUMS`):
+**Build the release package** (the same two programs, `Anteckningar-endpoint.exe`, plus `Readme.txt` and `SHA256SUMS`):
 
 ```bash
 python3 make_release.py
@@ -116,7 +124,7 @@ Keep the SHA-256 values you compute here. You will compare them with the files o
 
 1. Make sure the machine is isolated, and take a snapshot.
 2. Create a folder for the test, for example `C:\labb`. Nothing else belongs in it.
-3. Copy the program into the folder, for example with `scp` from a PowerShell window in the machine. The program can also come from the repository itself: the ZIP under **Code → Download ZIP** holds the two ready-built programs in the folder `windows`. Replace `user` and `kali-host` with the user name and address of your build machine:
+3.    Copy the program into the folder, for example with `scp` from a PowerShell window in the machine. The program can also come from the repository itself: the ZIP under **Code → Download ZIP** holds the three ready-built programs in the folder `windows`. Replace `user` and `kali-host` with the user name and address of your build machine:
    ```powershell
    scp user@kali-host:northdetect-loader/dist/Anteckningar.exe C:\labb\Anteckningar.exe
    ```
@@ -243,9 +251,9 @@ The builder accepts any raw `.bin` file as payload and embeds its bytes unchange
 
 - The payload must be **x64 shellcode in raw format** (`msfvenom -f raw`), not a DLL or an EXE.
 - The payload must **end its own thread** (`EXITFUNC=thread` in Metasploit). A payload that ends the process closes the window as soon as it is done.
-- The payload must **not expect command-line arguments or a socket**. It is called like a function with no arguments, in a program that opens no connection.
+- The payload must **not expect command-line arguments or a socket**. It is called like a function with no arguments, in a program that opens no connection (the endpoint program opens one, to the endpoint, before it calls the payload).
 - **Nothing checks the payload.** A file with private content ends up inside the program byte for byte.
-- **A payload from an endpoint** (`--endpoint`) follows the same rules. The JSON field `payload` holds the shellcode in base64 without line breaks.
+- **A payload from an endpoint** (`--endpoint`) follows the same rules. The program fetches it when it starts, so the endpoint decides what runs: run it yourself, on the lab machine.
 
 **The lab exception in Defender does not make a payload safe.** It only stops Defender from complaining about it.
 
@@ -258,10 +266,9 @@ The builder accepts any raw `.bin` file as payload and embeds its bytes unchange
 | `Filnamnet måste sluta med .exe...` | File name has other characters, no `.exe`, or is a device name | Use letters, digits, space, `-`, `_` and `.exe` |
 | `Lastfilen finns inte`, `Ikonfilen finns inte` | Wrong path | Give the path as it is on your system |
 | `Kompileringen misslyckades:` followed by compiler text | The compiler or the resource compiler reported an error. An invalid `.ico` file is one cause | Read the last lines of the message; use a real `.ico` file |
-| `[FEL  ] Endpointen kunde inte nås` | The endpoint does not run, or the address or port is wrong | Start `endpoint_server.py` and check the address and the port |
-| `Endpointen svarade med status 404` | Wrong path; the reference endpoint serves `/payload` | Use `http://127.0.0.1:8000/payload`, or the path your endpoint serves |
-| `JSON från endpointen saknar fältet "payload"` | The address answers with another page | Give the address that answers with `{"payload": "<shellcode in base64>"}` |
-| `Python-paketet requests saknas` | The Python package `requests` is not installed | Install `python3-requests`; on Windows `python -m pip install requests` |
+| `[FAIL ] Endpointen måste vara en http://- eller https://-adress` | The address of `--endpoint` does not start with `http://` or `https://` | Give a full address, for example `http://127.0.0.1:8000/payload` |
+| `[FAIL ]` with `port är felaktig` or with `högst 2048 tecken` at `--endpoint` | The port is not a number, or the address has characters other than ASCII without whitespace, quotation marks and backslashes, or is longer than 2048 characters | Correct the address; nothing is built |
+| `Anteckningar-endpoint.exe` opens its window and nothing else | The endpoint does not answer, or not with status 200 and a JSON document with the field `payload` in base64 | Start `python3 endpoint_server.py` on the same machine first, then start the program again. The program says nothing on purpose |
 | The file disappears from the lab machine | Defender removed it | Restore it after the exclusion of step 4 is in place |
 | Tests print `s` instead of `.` | Compiler missing | The build tests are skipped without MinGW-w64 |
 
@@ -271,7 +278,7 @@ Only the project owner publishes. Every step that leaves the machine needs the o
 
 1. **Version.** Set `__version__` in `build_loader.py` and add an entry to `CHANGELOG.md`.
 2. **Tests.** `python3 -m pytest -q` must pass.
-3. **Package.** `python3 make_release.py` creates `dist/northdetect-loader-<version>-win64.zip`. The name follows the version automatically.
+3. **Package.** `python3 make_release.py` creates `dist/northdetect-loader-<version>-win64.zip` with three programs: `Anteckningar.exe`, `Kalkylark.exe` and `Anteckningar-endpoint.exe`, plus `Readme.txt` and `SHA256SUMS`. The name follows the version automatically.
 4. **Check.** Unpack the ZIP in an empty folder and compare with `SHA256SUMS` (`sha256sum -c SHA256SUMS`).
 5. **Publish, with the owner's approval:**
    ```bash
@@ -281,7 +288,8 @@ Only the project owner publishes. Every step that leaves the machine needs the o
    python3 make_release.py --reference
    gh release create v<version> dist/northdetect-loader-<version>-win64.zip dist/northdetect-loader-<version>-reference-win64.zip
    ```
-6. **The folder `windows`.** Replace its four files with the files of the new normal package, so that the ZIP under **Code → Download ZIP** holds the current programs. Check them with `sha256sum -c SHA256SUMS` in the folder, and commit them with the version.
+6. **The folder `windows`.** Replace its five files with the files of the new normal package, so that the ZIP under **Code → Download ZIP** holds the current programs. Check them with `sha256sum -c SHA256SUMS` in the folder (three lines `OK`), and commit them with the version.
+7. **The endpoint program on GitHub.** The workflow `windows-endpoint.yml` is prepared and has not run. The owner decides whether it runs on GitHub's Windows runner; it needs the owner's approval, like everything that leaves the machine. Until then the endpoint program is tested by hand in the lab VM.
 
 **The name of the repository.** The repository was renamed from `decoy-loader-lab` to `northdetect-loader` on 2026-12-15, and the release `v0.2.0` was published under the new name. Another repository is renamed with:
 
@@ -325,20 +333,22 @@ The addresses in the entry name the planned repository, `northdetect-loader`. Ve
 
 ## 13. Windows tests on GitHub Actions
 
-The workflow `.github/workflows/windows-reference.yml` runs on a Windows runner at GitHub what cannot run on Linux. It ran three times on 2026-12-15. The third run passed every step: [run 49561934880](https://github.com/jennie-cyber/northdetect-loader/actions/runs/49561934880). A fourth run the same day, after `--endpoint` was added, passed every step too: [run 49606290481](https://github.com/jennie-cyber/northdetect-loader/actions/runs/49606290481). The two earlier runs failed in the interface test's own way of reading the other program: `SetWindowText` and `EM_GETSEL`, sent from another process, did not work on the notepad's rich edit control on Windows Server 2025. That was corrected in `tests/ui_probe.c`, which now gives the text as `WM_CHAR` and reads the selection through the status bar. The results are in [test-results.md](test-results.md), section 0.9. The workflow builds and starts nothing that contains a payload, and it changes nothing in Defender. It runs the 34 tests that build nothing with a payload; the nine tests with the marker `payload` are deselected.
+The workflow `.github/workflows/windows-reference.yml` runs on a Windows runner at GitHub what cannot run on Linux. It has run seven times on 2026-12-15. The run that counts is the last one, after the fetch of the payload moved into the program: [run 49618635680](https://github.com/jennie-cyber/northdetect-loader/actions/runs/49618635680), every step green. The fifth run of the day failed one test of `--endpoint` (the test counted the endpoint's log line before it was written; the endpoint now logs before it answers), and the sixth was cancelled because it had started on the previous commit. The two first runs failed in the interface test's own way of reading the other program: `SetWindowText` and `EM_GETSEL`, sent from another process, did not work on the notepad's rich edit control on Windows Server 2025. That was corrected in `tests/ui_probe.c`, which now gives the text as `WM_CHAR` and reads the selection through the status bar. The results are in [test-results.md](test-results.md), section 0.9. The workflow builds and starts nothing that contains a payload, and it changes nothing in Defender. It runs the tests that build nothing with a payload; the eight tests with the marker `payload` are deselected.
+
+A second workflow, `.github/workflows/windows-endpoint.yml`, would build an endpoint program on the runner, let the reference endpoint answer it with two harmless test payloads, and check that the fetched bytes run as code and that the window passes the interface test. It is prepared and has not run: the owner decides whether it does, and it needs the owner's approval.
 
 Starting it:
 
 1. Open the repository on GitHub and choose **Actions**.
 2. Choose **Windows reference tests** on the left and press **Run workflow**.
-3. Open the run when it has finished. Every step is green or red. **Tests without payload** lists the 34 tests with their output, **Interface test** shows every line of `ui_probe.exe`, and **Save the logs** holds the two probe logs as a download.
+3. Open the run when it has finished. Every step is green or red. **Tests without payload** lists the 52 tests with their output, **Interface test** shows every line of `ui_probe.exe`, and **Save the logs** holds the two probe logs as a download.
 
 Reading the result:
 
 | Step | A good result |
 | --- | --- |
 | Find the compiler, Show the tools | The versions of `gcc`, `windres` and Python are printed |
-| Tests without payload | `34 passed`, when everything works |
+| Tests without payload | `52 passed`, when everything works |
 | Reference package with checksums | Three lines that end with `OK` |
 | Interface test | Two `SUMMARY` lines with `failed=0` |
 | Defender, read only | `AMRunningMode` and the list of threats, for information only |
@@ -353,8 +363,8 @@ What was verified about the workflow before its first run, and what the runs of 
 | --- | --- | --- |
 | `python3 build_loader.py` | The builder | Start the window |
 | `python3 make_release.py` | The packaging script | Build the ZIP |
-| `python3 endpoint_server.py` | The reference endpoint | Serve a payload as JSON for `--endpoint` |
-| `python -m pytest -m "not payload"` | The tests, narrowed | Run only the 34 tests that build nothing with a payload |
+| `python3 endpoint_server.py` | The reference endpoint | Serve a payload as JSON; the endpoint program asks it when it starts |
+| `python -m pytest -m "not payload"` | The tests, narrowed | Run only the tests that build nothing with a payload |
 | `sha256sum`, `Get-FileHash` | Hash tools on Linux and Windows | Check that a file is unchanged |
 | `x86_64-w64-mingw32-objdump` | Part of MinGW-w64 | Read headers, sections and imports of a Windows program |
 | `strings` | Part of binutils | Show readable text in a file |
