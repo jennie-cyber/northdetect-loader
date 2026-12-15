@@ -366,8 +366,13 @@ static void press_button(HWND window, HWND button)
 
 static const wchar_t *display_text(HWND display)
 {
+    /* WM_GETTEXT kopierar texten till en buffert i det här programmet: systemet
+     * sköter överföringen mellan processerna, så bufferten ska inte ligga i den
+     * andra processen, som för meddelanden som systemet inte känner till. */
     static wchar_t text[128];
-    remote_text(display, WM_GETTEXT, 128, text, 128);
+    DWORD_PTR result = 0;
+    text[0] = L'\0';
+    SendMessageTimeoutW(display, WM_GETTEXT, 128, (LPARAM)text, SMTO_BLOCK, TIMEOUT_MS, &result);
     return text;
 }
 

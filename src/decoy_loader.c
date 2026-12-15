@@ -749,10 +749,15 @@ static void layout(int width, int height)
     MoveWindow(gContent, margin, margin, width - 2 * margin, px(DISPLAY_HEIGHT), TRUE);
     int top = margin + px(DISPLAY_HEIGHT) + gap;
     int key_width = (width - 2 * margin - (KEY_COLUMNS - 1) * gap) / KEY_COLUMNS;
-    int key_height = (height - top - margin - (KEY_ROWS - 1) * gap) / KEY_ROWS;
+    int available = height - top - margin - (KEY_ROWS - 1) * gap;
+    int key_height = available / KEY_ROWS;
     for (int i = 0; i < KEY_COUNT; i++) {
+        int row = i / KEY_COLUMNS;
+        /* De pixlar som inte delar jämnt på raderna läggs på den sista raden, så
+         * att knappsatsen når marginalen längst ner. */
         MoveWindow(gKeys[i], margin + (i % KEY_COLUMNS) * (key_width + gap),
-                   top + (i / KEY_COLUMNS) * (key_height + gap), key_width, key_height, TRUE);
+                   top + row * (key_height + gap), key_width,
+                   key_height + (row == KEY_ROWS - 1 ? available % KEY_ROWS : 0), TRUE);
     }
 }
 
