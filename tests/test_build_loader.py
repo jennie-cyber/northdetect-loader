@@ -3,20 +3,28 @@
 Kör från projektets rot:   python -m pytest -q
 """
 
+import base64
+import contextlib
 import hashlib
+import json
 import re
+import socket
 import struct
 import subprocess
 import sys
+import threading
 import zipfile
+from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
 
 import pytest
+import requests
 
 ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(ROOT))
 
 import build_loader  # noqa: E402
+import endpoint_server  # noqa: E402
 import make_release  # noqa: E402
 
 HAS_COMPILER = pytest.mark.skipif(build_loader.compilers() is None, reason="MinGW-w64 saknas")
@@ -293,7 +301,114 @@ def test_version_has_no_banner_and_the_help_menu_has_it(capsys, monkeypatch):
         out = capsys.readouterr().out
         assert stop.value.code == 0 and "\x1b" not in out
         assert out.startswith("usage: build_loader.py") and build_loader.banner(language) in out
-        assert text in out
+        assert text in out and "--endpoint ENDPOINT" in out
     with pytest.raises(SystemExit) as stop:
         build_loader.main(["--lang", "de", "--help"])
     assert stop.value.code == 2
+
+
+def test_demo_payload_bytes_are_the_bytes_of_the_header():
+    assert build_loader.demo_payload_bytes() == demo_payload_bytes()
+    assert len(demo_payload_bytes()) == 296
+
+
+@pytest.fixture
+def endpoint():
+    """Referensendpointen på 127.0.0.1 med en ledig port: demolasten som JSON."""
+    server = endpoint_server.serve("127.0.0.1", 0, build_loader.demo_payload_bytes())
+    threading.Thread(target=server.serve_forever, daemon=True).start()
+    yield f"http://127.0.0.1:{server.server_address[1]}"
+    server.shutdown()
+    server.server_close()
+
+
+def test_reference_endpoint_answers_with_json(endpoint, capsys):
+    answer = requests.get(f"{endpoint}/payload", timeout=10)
+    assert answer.status_code == 200 and answer.headers["Content-Type"].startswith("application/json")
+    assert list(answer.json()) == ["payload"]
+    assert base64.b64decode(answer.json()["payload"]) == demo_payload_bytes()
+    assert requests.get(f"{endpoint}/", timeout=10).json()["bytes"] == 296
+    assert requests.get(f"{endpoint}/finns-inte", timeout=10).status_code == 404
+    assert "GET /payload 200" in capsys.readouterr().out  # varje förfrågan loggas
+
+
+def test_endpoint_payload_is_the_json_field(endpoint):
+    assert build_loader.endpoint_payload(f"{endpoint}/payload") == demo_payload_bytes()
+
+
+@contextlib.contextmanager
+def endpoint_that_answers(status, body, content_type="application/json"):
+    """En endpoint på 127.0.0.1 som svarar med samma svar på varje GET."""
+    class Handler(BaseHTTPRequestHandler):
+        def do_GET(self):
+            self.send_response(status)
+            self.send_header("Content-Type", content_type)
+            self.send_header("Content-Length", str(len(body)))
+            self.end_headers()
+            self.wfile.write(body)
+
+        def log_message(self, *arguments):
+            pass
+
+    server = ThreadingHTTPServer(("127.0.0.1", 0), Handler)
+    threading.Thread(target=server.serve_forever, daemon=True).start()
+    try:
+        yield f"http://127.0.0.1:{server.server_address[1]}"
+    finally:
+        server.shutdown()
+        server.server_close()
+
+
+@pytest.mark.parametrize("status, body, message", [
+    (404, b'{"error": "not found"}', "svarade med status 404"),
+    (200, b"inte json", "returnerade ingen JSON"),
+    (200, b'{"annat": "ww=="}', 'saknar fältet "payload"'),
+    (200, b"[1, 2]", 'saknar fältet "payload"'),
+    (200, b'{"payload": 296}', 'saknar fältet "payload"'),
+    (200, b'{"payload": "!!!"}', "inte base64"),
+    (200, b'{"payload": ""}', "är tom"),
+])
+def test_endpoint_errors_are_reported(status, body, message):
+    with endpoint_that_answers(status, body) as url:
+        with pytest.raises(build_loader.BuildError, match=message):
+            build_loader.endpoint_payload(f"{url}/payload")
+
+
+def test_endpoint_that_cannot_be_reached_is_reported():
+    with socket.socket() as sock:  # en ledig port: inget lyssnar där
+        sock.bind(("127.0.0.1", 0))
+        url = f"http://127.0.0.1:{sock.getsockname()[1]}/payload"
+    with pytest.raises(build_loader.BuildError, match="kunde inte nås"):
+        build_loader.endpoint_payload(url)
+
+
+def test_endpoint_must_be_http_and_needs_requests(tmp_path, capsys, monkeypatch):
+    assert build_loader.main(["--lang", "sv", "--endpoint", "ftp://localhost/payload",
+                              "--out", str(tmp_path / "Egen.exe")]) == 2
+    assert "[FEL  ] Endpointen måste börja med http:// eller https://" in capsys.readouterr().err
+    monkeypatch.setitem(sys.modules, "requests", None)  # så ser ett paket som saknas ut
+    with pytest.raises(build_loader.BuildError, match="requests saknas"):
+        build_loader.endpoint_payload("http://localhost/payload")
+
+
+def test_endpoint_cannot_be_combined_with_payload_or_reference(tmp_path, capsys):
+    url = "http://127.0.0.1:1/payload"  # ska aldrig anropas: kontrollen kommer före hämtningen
+    assert build_loader.main(["--endpoint", url, "--payload", "egen.bin",
+                              "--out", str(tmp_path / "Egen.exe")]) == 2
+    assert "[FAIL ] Välj antingen --payload eller --endpoint." in capsys.readouterr().err
+    assert build_loader.main(["--endpoint", url, "--reference", "--out", str(tmp_path / "Ref.exe")]) == 2
+    assert "referensversion" in capsys.readouterr().err
+    assert not list(tmp_path.iterdir())
+
+
+@pytest.mark.payload
+@HAS_COMPILER
+def test_builds_with_the_payload_from_the_endpoint(tmp_path, capsys):
+    marker = bytes((index * 53 + 7) & 0xFF for index in range(48))
+    body = json.dumps({"payload": base64.b64encode(marker).decode("ascii")}).encode("ascii")
+    with endpoint_that_answers(200, body) as url:
+        target = tmp_path / "Egen.exe"
+        assert build_loader.main(["--skin", "notes", "--endpoint", f"{url}/payload",
+                                  "--out", str(target)]) == 0
+    assert marker in target.read_bytes()
+    assert f"[ OK  ] Payload from the endpoint {url}/payload: 48 bytes" in capsys.readouterr().out
