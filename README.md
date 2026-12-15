@@ -60,7 +60,7 @@ The project has several parts that are easy to mix up:
 | --- | --- | --- |
 | **The builder** (`build_loader.py`) | A Python script that compiles Windows programs from one C file | On the machine where you build, with Python and MinGW-w64 |
 | **The builder's window** | The same builder with a small window where you choose skin, file name, payload and icon. It opens when `build_loader.py` is started without arguments | On the same machines. It needs Tkinter |
-| **The Windows programs** (`Anteckningar.exe`, `Kalkylark.exe`) | What the builder makes: 64-bit Windows programs | On Windows only |
+| **The Windows programs** (`Anteckningar.exe`, `Kalkylark.exe`) | What the builder makes: 64-bit Windows programs. The two of the release are in the folder `windows` of the repository | On Windows only |
 | **Reference programs** (`--reference`) | The same two windows, built without payload: no shellcode and no payload thread. They are used in the examples and for testing the interface | Built anywhere, run on Windows |
 | **The interface test** (`ui_probe.exe`) | A small program that starts a reference program and checks its window: title, menus, shortcuts, status bar, icon, layout and scale | On Windows, together with the reference programs |
 | **The Windows workflow** (`.github/workflows/windows-reference.yml`) | A workflow for GitHub Actions: on a Windows runner it runs the tests without payload, the reference package with its checksums, and the interface test | On a Windows runner at GitHub. **Ran on 2026-12-15: every step passed.** It starts only by hand |
@@ -210,6 +210,7 @@ northdetect-loader/
 │   └── ui_probe.c             # The interface test, built as ui_probe.exe
 ├── handover/                  # An earlier proposal for NorthDetect Toolkit: superseded, kept as a record
 ├── docs/                      # The documentation in the table above
+├── windows/                   # The two ready-built programs with Readme.txt and SHA256SUMS: the same four files as the release package
 ├── README.md                  # English (this page)
 ├── README.sv.md               # Swedish
 ├── CHANGELOG.md
@@ -218,7 +219,7 @@ northdetect-loader/
 └── .github/workflows/windows-reference.yml  # Windows tests on a GitHub runner; starts only by hand
 ```
 
-Built files (`*.exe`) and `dist/` are not kept in version control. Ready-built programs are published as a GitHub release, see [Installation](#installation).
+Files you build yourself (`*.exe`, `dist/`) are not kept in version control. The two ready-built programs are: they are in `windows/`, so that the ZIP under **Code** holds everything, see [Installation](#installation).
 
 ## System Requirements
 
@@ -233,7 +234,28 @@ Verified on Linux with Python 3.14.10, MinGW-w64 GCC 16 and GNU windres 2.47. Bu
 
 ## Installation
 
-The builder is a Python script and needs no installation: download the project and run it. The programs it builds are published ready-made, so a Windows machine needs nothing else.
+The builder is a Python script and needs no installation: download the project and run it. The two ready-built programs are in the repository itself, in the folder `windows`. So the ZIP under **Code** holds everything: the programs, the builder with its source, and the documentation.
+
+### Windows: the ready-built programs
+
+On the page of the repository, click the green button **Code** and then **Download ZIP**. The ZIP holds one folder, `northdetect-loader-main`. Unpack it, open the folder `windows` in it, and double-click `Anteckningar.exe` or `Kalkylark.exe`: its window opens and Calculator starts.
+
+| File in the folder `windows` | What it is |
+| --- | --- |
+| `Anteckningar.exe` | The notepad, with the demo payload |
+| `Kalkylark.exe` | The spreadsheet, with the demo payload |
+| `Readme.txt` | A short text for whoever gets the folder on its own |
+| `SHA256SUMS` | The SHA-256 of the two programs |
+
+Microsoft Defender removes the two programs unless their folder is excluded first. So follow step 3 of [Verified Benign Usage Examples](#verified-benign-usage-examples) from its second point: exclude the folder first, then unpack.
+
+In PowerShell, the same download is:
+
+```powershell
+curl.exe -L -o northdetect-loader-main.zip https://github.com/jennie-cyber/northdetect-loader/archive/refs/heads/main.zip
+```
+
+The same four files are the package `northdetect-loader-0.2.0-win64.zip` on the [release page](https://github.com/jennie-cyber/northdetect-loader/releases/tag/v0.2.0). The release also has `northdetect-loader-0.2.0-reference-win64.zip`: the same two windows without payload, with the interface test `ui_probe.exe`. It contains no shellcode and needs no exclusion in Defender.
 
 ### Linux: download the program and install the build tools
 
@@ -245,30 +267,23 @@ cd northdetect-loader
 sudo apt install gcc-mingw-w64-x86-64 python3-tk
 ```
 
-Or download only the Windows package with `wget`:
+Or download the same without Git: it is the ZIP under **Code**, so the programs are in `windows`.
 
 ```bash
-wget https://github.com/jennie-cyber/northdetect-loader/releases/download/v0.2.0/northdetect-loader-0.2.0-win64.zip
-sha256sum northdetect-loader-0.2.0-win64.zip
+wget https://github.com/jennie-cyber/northdetect-loader/archive/refs/heads/main.zip
+unzip main.zip
+cd northdetect-loader-main/windows
+sha256sum -c SHA256SUMS
 ```
 
-The value that `sha256sum` prints must equal the SHA-256 value of the package on the [release page](https://github.com/jennie-cyber/northdetect-loader/releases/tag/v0.2.0).
+Output:
 
-### Windows: download the ready-built programs
-
-| Package | Contents | Use |
-| --- | --- | --- |
-| `northdetect-loader-0.2.0-win64.zip` | `Anteckningar.exe`, `Kalkylark.exe`, `Readme.txt` and `SHA256SUMS` | Unpack it and double-click a program: its window opens and Calculator starts |
-| `northdetect-loader-0.2.0-reference-win64.zip` | The same two windows without payload, `ui_probe.exe`, `Readme.txt` and `SHA256SUMS` | Looking at the interface without an exclusion in Defender |
-| Source code (`zip` or `tar.gz`), or `git clone` | The builder, the C source and the documentation | Building the programs yourself |
-
-Open the [release page](https://github.com/jennie-cyber/northdetect-loader/releases/tag/v0.2.0) in a browser and download `northdetect-loader-0.2.0-win64.zip`, or run this in PowerShell:
-
-```powershell
-curl.exe -L -o northdetect-loader-0.2.0-win64.zip https://github.com/jennie-cyber/northdetect-loader/releases/download/v0.2.0/northdetect-loader-0.2.0-win64.zip
+```text
+Anteckningar.exe: OK
+Kalkylark.exe: OK
 ```
 
-Unpack the ZIP and double-click `Anteckningar.exe` or `Kalkylark.exe`. Microsoft Defender removes the files unless their folder is excluded first, so follow step 3 of [Verified Benign Usage Examples](#verified-benign-usage-examples) from its second point.
+The ZIP under **Code** is made anew at every download, so it has no fixed SHA-256 value of its own. The two `OK` lines show that the programs are the ones the project built.
 
 ### Download with the GitHub CLI
 
@@ -554,12 +569,12 @@ Every line that starts with `PASS` is a check that held. The last line gives the
 python3 build_loader.py --skin notes --out dist/Anteckningar.exe
 ```
 
-Output: the banner, then `[INFO ] Building dist/Anteckningar.exe` and `[ OK  ] Built dist/Anteckningar.exe` with the file's size and SHA-256. `python3 make_release.py` makes the package `dist/northdetect-loader-0.2.0-win64.zip` with `Anteckningar.exe`, `Kalkylark.exe`, a `Readme.txt` and `SHA256SUMS`. The same programs are in the release on GitHub.
+Output: the banner, then `[INFO ] Building dist/Anteckningar.exe` and `[ OK  ] Built dist/Anteckningar.exe` with the file's size and SHA-256. `python3 make_release.py` makes the package `dist/northdetect-loader-0.2.0-win64.zip` with `Anteckningar.exe`, `Kalkylark.exe`, a `Readme.txt` and `SHA256SUMS`. The same four files are in the folder `windows` of the repository and in the package on the release page.
 
 ### 3. Run it in an isolated Windows lab
 
 1. **Start with the reference version.** It contains no payload, so the interface can be looked at and tested without any exclusion in Defender (example 1).
-2. **Copy the file or the package** into an isolated Windows virtual machine that has no shared folders and no access to anything you cannot afford to lose.
+2. **Copy the file, the package or the folder `windows`** into an isolated Windows virtual machine that has no shared folders and no access to anything you cannot afford to lose.
 3. **Add the lab folder to Defender's exclusions**, or Defender removes the file. In PowerShell as administrator:
    ```powershell
    Add-MpPreference -ExclusionPath C:\labb
@@ -592,6 +607,7 @@ python3 -m pytest -q
 | A custom icon is embedded as a resource | Passed | Not run |
 | Invalid input (unknown skin, bad or reserved file names, a missing payload or icon file, an empty payload, reference combined with payload) is refused with a clear message | Passed | Passed on a GitHub Windows runner |
 | Both release ZIPs hold their programs and `Readme.txt`, and every value in `SHA256SUMS` matches | Passed | The reference package: passed on a GitHub Windows runner. The normal package: not run |
+| The two programs in `windows/` are the ones of the package `northdetect-loader-0.2.0-win64.zip`: byte for byte, and every value in `SHA256SUMS` matches | Passed | Same files |
 | Compiler warnings for every skin and for the interface test (`-Wall -Wextra`) | None | Not run |
 | Build from a clean, unpacked copy of the project | Passed | Passed: the runner's checkout of the source |
 | Builder's window opens with all its fields | Passed, on a virtual display | Not run |
@@ -675,7 +691,7 @@ It is 296 bytes. It resolves three functions from `kernel32.dll` (`WinExec`, `Ge
 
 ### Verifying files with SHA-256
 
-A SHA-256 value is a fingerprint of a file's bytes. If one byte changes, the value changes. Every release ZIP holds a `SHA256SUMS` file with one value per program. Compare before you run anything:
+A SHA-256 value is a fingerprint of a file's bytes. If one byte changes, the value changes. Every release ZIP and the folder `windows` hold a `SHA256SUMS` file with one value per program. Compare before you run anything:
 
 ```bash
 # Linux
@@ -687,13 +703,14 @@ sha256sum -c SHA256SUMS
 Get-ChildItem C:\labb\*.exe | Get-FileHash -Algorithm SHA256 | Format-Table Hash, Path
 ```
 
-Each value must match the line with the same file name in `SHA256SUMS`. A mismatch means the file is not the one that was built: it was damaged, changed or replaced. The ZIP itself also gets a SHA-256 value, shown by GitHub on the release page, so the package can be checked before it is unpacked.
+Each value must match the line with the same file name in `SHA256SUMS`. A mismatch means the file is not the one that was built: it was damaged, changed or replaced. A package of the release also gets a SHA-256 value, shown by GitHub on the release page, so it can be checked before it is unpacked. The ZIP under **Code** is made anew at every download and has no fixed value.
 
 The project's own tests recompute every value of both packages and compare it with `SHA256SUMS`.
 
 ## Limitations
 
 - Antivirus detects the demo payload. The tool shows how a loader looks to a user; it is not made to avoid detection.
+- A `git clone` on a Windows machine with Defender active loses the two programs in `windows`: Defender removes them, and `git status` shows them as deleted. Clone into a folder that is excluded in Defender, and never commit their removal.
 - Neither demonstration program with the payload has been run on Windows, so Calculator has not been seen on Windows in version 0.2.0. The reference programs, which have the same windows, passed the interface test on a GitHub Windows runner (Windows Server 2025, 96 DPI): the window, the menu commands, the shortcuts, the status bar, the icon and the layout work there. The look on a real screen and other display scales are not seen.
 - The workflow for GitHub Actions ran three times on 2026-12-15; the third run passed every step. It starts only by hand and cannot check everything: a session without an interactive desktop skips the keyboard checks of the interface test, and the display scale and the look of the windows need a person at a Windows machine.
 - The builder's window, its dialogs and the error messages are in Swedish, and so are the built windows (menu names, titles, column headers, sample rows). The command line is English by default and Swedish with `--lang sv`.

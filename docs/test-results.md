@@ -97,7 +97,7 @@ The compiler (`x86_64-w64-mingw32-gcc` 16-win32, `-O2 -Wall -Wextra -s -mwindows
 
 ### 0.5 Release packages
 
-Built on 2026-12-15 from the clean copy of section 0.3. Not published.
+Built on 2026-12-15 from the clean copy of section 0.3 and published the same day as the two assets of release `v0.2.0`.
 
 #### Normal package
 
@@ -123,6 +123,10 @@ Built on 2026-12-15 from the clean copy of section 0.3. Not published.
 | `SHA256SUMS` | 262 | Holds the three values above |
 
 Every value was recomputed from the files in the ZIPs and compared with `SHA256SUMS`: all five match.
+
+#### The folder `windows` in the repository
+
+On 2026-12-15, on the owner's request, the four files of the normal package were committed to the repository as `windows/`, so that the ZIP under **Code → Download ZIP** on the page of the repository holds the two programs. Checked the same day, without an account: that ZIP was downloaded (GitHub makes it anew at every download, so its size and its SHA-256 change with every commit), unpacked, and `sha256sum -c SHA256SUMS` in `windows/` gave 2 times `OK`. The two programs have the sizes and the SHA-256 values in the table above: they are byte for byte the files of the release package.
 
 ### 0.6 Static facts of the built programs
 
@@ -223,11 +227,11 @@ Not run on Windows, by anyone:
 
 | Check | Result |
 | --- | --- |
-| Relative links and their anchors in the 14 Markdown files of the commit | Script, 2026-12-15, after the last change to the documents: 189 links checked, 0 problems. Every code fence is closed, every table row has as many cells as its table's header, and the English and Swedish README have the same shape: 14 second-level and 32 third-level headings, 13 tables with 121 rows and 26 code blocks each |
-| English and Swedish README | The same 14 second-level and 32 third-level headings, 13 tables with 121 rows and 26 code blocks each. The code blocks are the same, except translated comments, the three mermaid diagrams and the help menu, which the English file shows in English and the Swedish file in Swedish (`--lang sv --help`). The English file has the headings of the teacher's list |
+| Relative links and their anchors in the 14 Markdown files of the commit | Script, 2026-12-15, after the last change to the documents: 189 links checked, 0 problems. Every code fence is closed, every table row has as many cells as its table's header, and the English and Swedish README have the same shape: 14 second-level and 32 third-level headings, 13 tables with 123 rows and 27 code blocks each |
+| English and Swedish README | The same 14 second-level and 32 third-level headings, 13 tables with 123 rows and 27 code blocks each. The code blocks are the same, except translated comments, the three mermaid diagrams and the help menu, which the English file shows in English and the Swedish file in Swedish (`--lang sv --help`). The English file has the headings of the teacher's list |
 | Line references in the two walkthroughs | Script: 106 table rows in the Swedish walkthrough and 44 references in the English code walkthrough checked against the sources. All match. The C excerpt in the Swedish walkthrough is lines 72 to 94 of `src/decoy_loader.c`, word for word |
-| SHA-256 values in the documents | Every value is the hash of a file that exists: the two packages of version 0.2.0 with their programs, the two local packages of the original school project, `loader.exe` and the 296 bytes of the demo payload |
-| The examples of the README | Each command was run in the clean copy. All ended with code 0 and printed what the README says. The programs it built are the same as those in the packages, except build time and checksum. The help text in both README files is the actual output of `--help` |
+| SHA-256 values in the documents | Every value is the hash of a file that exists: the two packages of version 0.2.0 with their programs, the four files of the folder `windows/` (those of the normal package), the two local packages of the original school project, `loader.exe` and the 296 bytes of the demo payload |
+| The examples of the README | Each command was run in the clean copy. All ended with code 0 and printed what the README says. The programs it built are the same as those in the packages, except build time and checksum. The help text in both README files is the actual output of `--help`. The `wget` commands of the Installation section were run on 2026-12-15 after the commit of the folder `windows`: each download gave its file, and the programs matched `SHA256SUMS`. The PowerShell command names the same address as the `wget` command for Windows; it was not run on Windows |
 
 ### 0.11 Not verified
 

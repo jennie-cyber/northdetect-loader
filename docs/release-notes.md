@@ -46,10 +46,13 @@ Remove-MpPreference -ExclusionPath C:\labb   # when you are done
 
 Check every file against `SHA256SUMS` in the package before you run it. GitHub shows the SHA-256 of each package next to its name.
 
+**The two programs are also in the repository itself.** On the page of the repository, click **Code** and then **Download ZIP**. The folder `windows` in it holds `Anteckningar.exe`, `Kalkylark.exe`, `Readme.txt` and `SHA256SUMS`: the same four files as the first package.
+
 ## Linux
 
 ```bash
 wget https://github.com/jennie-cyber/northdetect-loader/releases/download/v0.2.0/northdetect-loader-0.2.0-win64.zip
+wget https://github.com/jennie-cyber/northdetect-loader/archive/refs/heads/main.zip   # the ZIP under Code: the programs in windows/, the builder and its source
 git clone https://github.com/jennie-cyber/northdetect-loader.git   # the builder and its source, to build on Linux
 ```
 
@@ -72,7 +75,7 @@ Isolated lab environment only, or systems you have written permission to test. T
 Building and the automated tests are verified on Linux: 27 passed, 2 skipped. On a GitHub Windows runner (Windows Server 2025), 21 of the 29 tests passed, the reference package's checksums matched, and the interface test passed for both reference programs: 24 and 21 checks. The demonstration programs with the payload have not been run on Windows. The results are in `docs/test-matrix.md` and `docs/test-results.md`.
 ````
 
-The text above was published with the release on 2026-12-15 and updated the same day with the results of the GitHub Windows runner (`gh release edit v0.2.0 --notes-file <file>`).
+The text above was published with the release on 2026-12-15 and updated the same day with the results of the GitHub Windows runner and with the folder `windows` (`gh release edit v0.2.0 --notes-file <file>`).
 
 After approval:
 

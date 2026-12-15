@@ -28,6 +28,7 @@ The work on this version was started on 2026-12-07 and finished on 2026-12-15. D
 - The texts of the command line are English by default and Swedish with `--lang sv`. The builder's window, its dialogs and the error messages are still Swedish.
 - `README.md` follows the teacher's list of sections: Project Overview, Architecture, Project Structure, System Requirements, Installation, How the Loader Demonstration Works, Command-Line Interface, Python argparse, Verified Benign Usage Examples, Testing, Security Considerations, Limitations and Licensing. It has a table of every argument and flag, and the actual help text of `--help`. `README.sv.md` is its Swedish mirror.
 - The repository was published on 2026-12-15: `northdetect-loader`, public, with release `v0.2.0`.
+- The two ready-built programs are in the repository, in the folder `windows/`: `Anteckningar.exe`, `Kalkylark.exe`, `Readme.txt` and `SHA256SUMS`, the same four files as the package of the release. The ZIP under **Code → Download ZIP** holds them, so nothing else is needed to run the programs. The README files start with that way of downloading.
 
 ### Added
 
@@ -60,6 +61,7 @@ The work on this version was started on 2026-12-07 and finished on 2026-12-15. D
 - The demonstration programs and the eight tests with the marker `payload` have not been run on Windows. What passed on the GitHub Windows runner is the reference programs, the interface test and 21 tests, on Windows Server 2025, not on a Windows 10 or 11 desktop.
 - The workflow for GitHub Actions has run: three runs on 2026-12-15. It starts only by hand, and it cannot check the demonstration programs. A session without an interactive desktop skips the keyboard checks of the interface test; they then have to be made by hand.
 - Building on macOS is untested. Building on Windows has passed only on a GitHub Windows runner (Windows Server 2025), with the runner's MinGW-w64 15.2.0.
+- The programs in `windows/` are a copy of the package of the release. A new version must replace them by hand, or the ZIP under **Code** holds the old programs. A `git clone` on a Windows machine with Defender active loses them: Defender removes the files.
 - No licence has been chosen.
 
 ## [0.1.0] - 2026-12-06

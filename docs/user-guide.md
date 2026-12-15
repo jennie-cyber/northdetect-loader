@@ -107,7 +107,7 @@ Keep the SHA-256 values you compute here. You will compare them with the files o
 
 1. Make sure the machine is isolated, and take a snapshot.
 2. Create a folder for the test, for example `C:\labb`. Nothing else belongs in it.
-3. Copy the program into the folder, for example with `scp` from a PowerShell window in the machine. Replace `user` and `kali-host` with the user name and address of your build machine:
+3. Copy the program into the folder, for example with `scp` from a PowerShell window in the machine. The program can also come from the repository itself: the ZIP under **Code → Download ZIP** holds the two ready-built programs in the folder `windows`. Replace `user` and `kali-host` with the user name and address of your build machine:
    ```powershell
    scp user@kali-host:northdetect-loader/dist/Anteckningar.exe C:\labb\Anteckningar.exe
    ```
@@ -267,6 +267,7 @@ Only the project owner publishes. Every step that leaves the machine needs the o
    python3 make_release.py --reference
    gh release create v<version> dist/northdetect-loader-<version>-win64.zip dist/northdetect-loader-<version>-reference-win64.zip
    ```
+6. **The folder `windows`.** Replace its four files with the files of the new normal package, so that the ZIP under **Code → Download ZIP** holds the current programs. Check them with `sha256sum -c SHA256SUMS` in the folder, and commit them with the version.
 
 **The name of the repository.** The repository was renamed from `decoy-loader-lab` to `northdetect-loader` on 2026-12-15, and the release `v0.2.0` was published under the new name. Another repository is renamed with:
 
