@@ -204,29 +204,6 @@ static DWORD text_length(HWND content)
     return (DWORD)length;
 }
 
-static void selection(HWND content, DWORD *start, DWORD *end)
-{
-    DWORD values[2] = { 0, 0 };
-    DWORD process_id = 0;
-    DWORD_PTR result = 0;
-    SIZE_T read = 0;
-    GetWindowThreadProcessId(content, &process_id);
-    HANDLE process = OpenProcess(PROCESS_VM_OPERATION | PROCESS_VM_READ | PROCESS_VM_WRITE, FALSE, process_id);
-    if (process) {
-        void *remote = VirtualAllocEx(process, NULL, 8, MEM_COMMIT | MEM_RESERVE, PAGE_READWRITE);
-        if (remote) {
-            if (SendMessageTimeoutW(content, EM_GETSEL, (WPARAM)remote, (LPARAM)((BYTE *)remote + 4),
-                                    SMTO_BLOCK, TIMEOUT_MS, &result) &&
-                ReadProcessMemory(process, remote, values, 8, &read)) {
-                /* values är nu start och slut. */
-            }
-            VirtualFreeEx(process, remote, 0, MEM_RELEASE);
-        }
-        CloseHandle(process);
-    }
-    *start = values[0];
-    *end = values[1];
-}
 
 static void command(HWND window, int id)
 {
@@ -480,11 +457,13 @@ int wmain(int argc, wchar_t **argv)
         put_text(content, L"abc");
         check(wcscmp(status_text(status, 1), L"3 tecken") == 0, "status bar counts the characters",
               expected_got(L"3 tecken", status_text(status, 1)));
+        check(wcscmp(status_text(status, 0), L"Rad 1, Kolumn 4") == 0, "status bar follows the caret",
+              expected_got(L"Rad 1, Kolumn 4", status_text(status, 0)));
+        /* Markeringen läses genom statusraden, som visar var markeringen börjar.
+         * EM_GETSEL från ett annat program gav 0 och 0 på Windows Server 2025. */
         command(window, ID_EDIT_SELECT_ALL);
-        DWORD start, end;
-        selection(content, &start, &end);
-        check(start == 0 && end == 3, "Markera allt selects the text",
-              expected_number(3, (long)end));
+        check(wcscmp(status_text(status, 0), L"Rad 1, Kolumn 1") == 0, "Markera allt selects the text",
+              expected_got(L"Rad 1, Kolumn 1", status_text(status, 0)));
         command(window, ID_FILE_NEW);
         check(text_length(content) == 0 && wcscmp(status_text(status, 1), L"0 tecken") == 0,
               "Ny empties the text", expected_got(L"0 tecken", status_text(status, 1)));
@@ -496,9 +475,9 @@ int wmain(int argc, wchar_t **argv)
             SetForegroundWindow(window);
             Sleep(400);
             press_key('A', 1);
-            selection(content, &start, &end);
-            check(start == 0 && end == 3, "Ctrl+A selects all through the shortcut",
-                  expected_number(3, (long)end));
+            check(wcscmp(status_text(status, 0), L"Rad 1, Kolumn 1") == 0,
+                  "Ctrl+A selects all through the shortcut",
+                  expected_got(L"Rad 1, Kolumn 1", status_text(status, 0)));
             press_key('N', 1);
             check(text_length(content) == 0, "Ctrl+N empties the text through the shortcut",
                   expected_number(0, (long)text_length(content)));

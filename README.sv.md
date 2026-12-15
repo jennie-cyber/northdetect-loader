@@ -270,9 +270,9 @@ curl.exe -L -o northdetect-loader-0.2.0-win64.zip https://github.com/jennie-cybe
 
 Packa upp ZIP-filen och dubbelklicka på `Anteckningar.exe` eller `Kalkylark.exe`. Microsoft Defender tar bort filerna om inte deras mapp är undantagen först, så följ steg 3 i [Verifierade ofarliga användningsexempel](#verifierade-ofarliga-användningsexempel) från dess andra punkt.
 
-### Under tiden repot är privat
+### Hämta med GitHub CLI
 
-I en webbläsare fungerar länkarna för varje konto som ägaren har bjudit in. `git clone`, `wget` och `curl.exe` får ingen åtkomst medan repot är privat. Använd GitHub CLI, som loggar in:
+Repot är publikt, så länkarna ovan fungerar för alla, utan konto. GitHub CLI är ett alternativ som loggar in:
 
 ```bash
 gh release download v0.2.0 -R jennie-cyber/northdetect-loader -p "*.zip"

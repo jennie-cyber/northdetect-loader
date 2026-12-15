@@ -40,7 +40,7 @@ python3 -m pytest --version          # to run the tests; verified with pytest 9.
 Get the project and run its tests before you build anything:
 
 ```bash
-git clone <repository address> northdetect-loader
+git clone https://github.com/jennie-cyber/northdetect-loader.git northdetect-loader
 cd northdetect-loader
 python3 -m pytest -q
 ```
@@ -268,13 +268,13 @@ Only the project owner publishes. Every step that leaves the machine needs the o
    gh release create v<version> dist/northdetect-loader-<version>-win64.zip dist/northdetect-loader-<version>-reference-win64.zip
    ```
 
-**The rename of the repository.** The repository on GitHub still has its old name, `decoy-loader-lab`. The planned name is `northdetect-loader`. After the owner approves it:
+**The name of the repository.** The repository was renamed from `decoy-loader-lab` to `northdetect-loader` on 2026-12-15, and the release `v0.2.0` was published under the new name. Another repository is renamed with:
 
 ```bash
-gh repo rename northdetect-loader
+gh repo rename <new name>
 ```
 
-Then check three things: the address `https://github.com/jennie-cyber/northdetect-loader` opens; the old address redirects to it; and the catalogue entry in `handover/northdetect-external-tools.json` still names the right addresses. After that, publish the release under the new name and update what the README files and the changelog say about the earlier name.
+Then check three things: the new address opens; the old address redirects to it; and the release and the README files name the new address.
 
 ## 12. Import into NorthDetect Toolkit
 

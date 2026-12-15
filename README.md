@@ -270,9 +270,9 @@ curl.exe -L -o northdetect-loader-0.2.0-win64.zip https://github.com/jennie-cybe
 
 Unpack the ZIP and double-click `Anteckningar.exe` or `Kalkylark.exe`. Microsoft Defender removes the files unless their folder is excluded first, so follow step 3 of [Verified Benign Usage Examples](#verified-benign-usage-examples) from its second point.
 
-### While the repository is private
+### Download with the GitHub CLI
 
-In a browser, the links work for every account the owner has invited. `git clone`, `wget` and `curl.exe` get no access while the repository is private. Use the GitHub CLI, which signs in:
+The repository is public, so the links above work for everyone, without an account. The GitHub CLI is an alternative that signs in:
 
 ```bash
 gh release download v0.2.0 -R jennie-cyber/northdetect-loader -p "*.zip"

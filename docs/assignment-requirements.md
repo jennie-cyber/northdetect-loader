@@ -53,12 +53,12 @@ The text was split into six requirements. Test results refer to [test-results.md
 | | |
 | --- | --- |
 | Requirement | "som vi ska lägga ut på github så läraren kan testa den" |
-| Status | **Partly fulfilled** |
-| Implementation | A private repository with the source. Release `v0.1.0` holds the three programs of that version. Release `v0.2.0` holds the two programs of this version, `Readme.txt` and `SHA256SUMS`, and a second package with the reference programs without payload. README files in English and Swedish have a download part and explain how to test safely |
+| Status | **Fulfilled for the publication.** The run on Windows is open |
+| Implementation | A public repository, `jennie-cyber/northdetect-loader`, with the source. Release `v0.1.0` holds the three programs of that version. Release `v0.2.0` holds the two programs of this version, `Readme.txt` and `SHA256SUMS`, and a second package with the reference programs without payload. README files in English and Swedish have a download part and explain how to test safely |
 | Files | The repository on GitHub; `README.md`, `README.sv.md`, `docs/user-guide.md`, `make_release.py` |
-| How it was verified | The repository and the release were read back from GitHub on 2026-12-06: private, release published, one asset with the checksum GitHub recorded. The packages of `v0.2.0` were built on 2026-12-15 from a clean copy of the project, and every value in `SHA256SUMS` was recomputed |
-| Result | The project is on GitHub and can be tested by anyone with access |
-| Deviation and limitations | The repository still has its old name, `decoy-loader-lab`. The rename to `northdetect-loader` and a release under the new name wait for the owner's approval. The repository is private, so the teacher can test only after being invited, or after the owner makes it public. No licence has been chosen, which must be settled before the project is made public. Whether the teacher can test it was not verified |
+| How it was verified | The repository and the release `v0.1.0` were read back from GitHub on 2026-12-06. On 2026-12-15 the repository was renamed to `northdetect-loader`, made public, and release `v0.2.0` was published with both packages, built from a clean copy of the project. The same day both packages were downloaded again without an account: both downloads gave the file, and its SHA-256 value was the one in `docs/test-results.md`. The old address `decoy-loader-lab` redirects to the new one |
+| Result | The project is on GitHub and anyone can download it |
+| Deviation and limitations | No licence has been chosen; until one is, all rights reserved. The two programs of this release have not been run on a Windows machine by the project: what the tests on a GitHub Windows runner showed is in `docs/test-results.md`, section 0 |
 
 ## Requirement 3: Look like another program and be it
 
@@ -123,7 +123,7 @@ Consequences for the requirements:
 | Requirement | Consequence | Status |
 | --- | --- | --- |
 | 1. Build a loader for education | Still fulfilled, and reversed on 2026-12-15: the option to build with a payload of one's own is back. A loader is a program that makes the operating system run shellcode; the demo payload is shellcode. Both tests exist: one embeds a custom payload byte for byte, one proves that a program built without `--payload` holds the demo payload exactly once | Done |
-| 2. Publish on GitHub | Unchanged. The packages are built with the demo payload, and the builder also takes a payload of one's own | Done in the packages of 0.2.0. The release waits for the owner's approval |
+| 2. Publish on GitHub | Unchanged. The packages are built with the demo payload, and the builder also takes a payload of one's own | Published as release `v0.2.0` on 2026-12-15 |
 | 3. Look like another program and be it | Two program types instead of three: the text editor is removed. The note for the teacher stays: the assignment's example names a document file, not a program | Done |
 | 4. Really be a loader | Unchanged. The demo payload and the five memory steps are not changed | Nothing to do |
 | 5. Enter the computer of the person who clicked | Unchanged: not built, on purpose. The distribution version cannot take any other payload than the demo component | Nothing to do |

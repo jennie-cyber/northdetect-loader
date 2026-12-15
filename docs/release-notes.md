@@ -1,6 +1,6 @@
 # Repository texts and release notes
 
-Prepared for version 0.2.0 on 2026-12-15. **Nothing on this page is published.** English is the main language of the project on GitHub, so the repository description and the release notes are written in English. Each text comes with the command that applies it, to be run only after the project owner has approved it.
+Prepared for version 0.2.0 on 2026-12-15 and applied the same day, after the owner's approval: the repository description, the topics and the release notes of `v0.2.0`. English is the main language of the project on GitHub, so the repository description and the release notes are written in English. Each text comes with the command that applies it.
 
 - [Repository description](#repository-description)
 - [Topics](#topics)
@@ -9,11 +9,11 @@ Prepared for version 0.2.0 on 2026-12-15. **Nothing on this page is published.**
 
 ## Repository description
 
-What GitHub shows under **About**. Today the description is in Swedish and describes version 0.1.0. Proposed text (English, under GitHub's limit of 350 characters):
+What GitHub shows under **About**. The description was in Swedish and described version 0.1.0. It was replaced by this text on 2026-12-15 (English, under GitHub's limit of 350 characters):
 
 > Educational loader for an isolated lab: a builder that creates 64-bit Windows programs looking like a notepad or a spreadsheet, while the demo payload opens Calculator in the background. The builder also takes a payload file of one's own, for the lab only. Reference builds without payload are included. Isolated lab only.
 
-After approval, and with the repository's name at that moment:
+The command that set it:
 
 ```bash
 gh repo edit jennie-cyber/northdetect-loader --description "Educational loader for an isolated lab: a builder that creates 64-bit Windows programs looking like a notepad or a spreadsheet, while the demo payload opens Calculator in the background. The builder also takes a payload file of one's own, for the lab only. Reference builds without payload are included. Isolated lab only."
@@ -25,7 +25,7 @@ Suggested topics for the repository: `security`, `education`, `red-team`, `malwa
 
 ## Release notes for v0.2.0
 
-Text for the release of version 0.2.0. Title: `NorthDetect Loader v0.2.0`. Version 0.2.0 was never published, so these notes say what is new since 0.1.0.
+Text of the release of version 0.2.0, published on 2026-12-15 with the title `NorthDetect Loader v0.2.0`. The notes say what is new since 0.1.0, because version 0.2.0 had not been published before.
 
 ````markdown
 Version 0.2.0 is the distribution version: the builder takes the demo payload that opens Calculator, or a payload file of one's own with `--payload`, for the lab only. There are two programs. The payload and the way it is started are unchanged since 0.1.0.
