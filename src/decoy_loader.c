@@ -5,6 +5,7 @@
  * tråd. Skalet väljs vid bygget:
  *
  *   -DDECOY_SKIN_NOTES     Anteckningar
+ *   -DDECOY_SKIN_CALC      Kalkylator
  *   -DDECOY_SKIN_SHEET     Kalkylark (Office-liknande)
  *
  * Med -DDECOY_NO_PAYLOAD byggs en referensversion i stället: samma fönster,
@@ -53,11 +54,12 @@ unsigned char payload[] = "";
 
 #if defined(DECOY_SKIN_SHEET)
 #define SKIN 3
+#elif defined(DECOY_SKIN_CALC)
+#define SKIN 2
 #else
 #define SKIN 1
 #endif
 
-#define WINDOW_HEIGHT 600
 #define STATUS_HEIGHT 22
 
 static HINSTANCE gInstance;
@@ -79,7 +81,13 @@ enum {
     ID_EDIT_DELETE,
     ID_EDIT_SELECT_ALL,
     ID_VIEW_STATUS,
-    ID_HELP_ABOUT
+    ID_HELP_ABOUT,
+    /* Kalkylatorns tangenter. Siffrorna ligger i ordning, så att en siffra
+     * räknas fram ur kommandonumret. */
+    ID_CALC_0 = 120,
+    ID_CALC_1, ID_CALC_2, ID_CALC_3, ID_CALC_4, ID_CALC_5, ID_CALC_6, ID_CALC_7, ID_CALC_8, ID_CALC_9,
+    ID_CALC_COMMA, ID_CALC_PLUS, ID_CALC_MINUS, ID_CALC_TIMES, ID_CALC_DIVIDE, ID_CALC_EQUALS,
+    ID_CALC_BACK, ID_CALC_CLEAR, ID_CALC_CLEAR_ENTRY, ID_CALC_NEGATE
 };
 
 /* ---------- Lasten: samma fem steg som i loader.c ---------- */
@@ -340,12 +348,45 @@ static HMENU popup(HMENU bar, const wchar_t *title)
     return menu;
 }
 
+#if SKIN != 1 /* Anteckningar kopierar genom textfältets eget kommando */
+/* Lägger en text på Urklipp som Unicode. Urklippet tar över minnet om
+ * kopieringen lyckas; annars frigörs det. */
+static void copy_text_to_clipboard(HWND owner, const wchar_t *text)
+{
+    SIZE_T bytes = (wcslen(text) + 1) * sizeof(wchar_t);
+    HGLOBAL memory = GlobalAlloc(GMEM_MOVEABLE, bytes);
+    if (!memory) {
+        return;
+    }
+    void *target = GlobalLock(memory);
+    if (!target) {
+        GlobalFree(memory);
+        return;
+    }
+    memcpy(target, text, bytes);
+    GlobalUnlock(memory);
+
+    if (OpenClipboard(owner)) {
+        EmptyClipboard();
+        if (!SetClipboardData(CF_UNICODETEXT, memory)) {
+            GlobalFree(memory);
+        }
+        CloseClipboard();
+    } else {
+        GlobalFree(memory);
+    }
+}
+#endif
+
 /* ---------- Skal 1: Anteckningar ---------- */
 #if SKIN == 1
 
 #define PROGRAM_NAME L"Anteckningar"
 #define WINDOW_TITLE L"Anteckningar"
 #define WINDOW_WIDTH 760
+#define WINDOW_HEIGHT 600
+#define MIN_WIDTH 520
+#define MIN_HEIGHT 360
 
 #define WINDOW_BACKGROUND ((HBRUSH)(COLOR_WINDOW + 1))
 #define STATUS_PART 220
@@ -463,6 +504,9 @@ static void on_skin_command(WPARAM parameter)
 #define PROGRAM_NAME L"Kalkylark"
 #define WINDOW_TITLE L"Tabell1 – Kalkylark"
 #define WINDOW_WIDTH 900
+#define WINDOW_HEIGHT 600
+#define MIN_WIDTH 520
+#define MIN_HEIGHT 360
 #define WINDOW_BACKGROUND ((HBRUSH)(COLOR_BTNFACE + 1))
 #define FORMULA_HEIGHT 30
 #define STATUS_PART 150
@@ -596,29 +640,7 @@ static void copy_selected_row(void)
         ListView_GetItemText(gContent, row, column, text, 64);
         wcscat(line, text);
     }
-    SIZE_T bytes = (wcslen(line) + 1) * sizeof(wchar_t);
-    HGLOBAL memory = GlobalAlloc(GMEM_MOVEABLE, bytes);
-    if (!memory) {
-        return;
-    }
-    void *target = GlobalLock(memory);
-    if (!target) {
-        GlobalFree(memory);
-        return;
-    }
-    memcpy(target, line, bytes);
-    GlobalUnlock(memory);
-
-    /* Urklippet tar över minnet om kopieringen lyckas. */
-    if (OpenClipboard(gContent)) {
-        EmptyClipboard();
-        if (!SetClipboardData(CF_UNICODETEXT, memory)) {
-            GlobalFree(memory);
-        }
-        CloseClipboard();
-    } else {
-        GlobalFree(memory);
-    }
+    copy_text_to_clipboard(gContent, line);
 }
 
 static void append_edit_menu(HMENU edit)
@@ -644,6 +666,328 @@ static void on_skin_command(WPARAM parameter)
 {
     if (LOWORD(parameter) == ID_EDIT_COPY) {
         copy_selected_row();
+    }
+}
+
+/* ---------- Skal 2: Kalkylator ---------- */
+#elif SKIN == 2
+
+#define PROGRAM_NAME L"Kalkylator"
+#define WINDOW_TITLE L"Kalkylator"
+#define WINDOW_WIDTH 360
+#define WINDOW_HEIGHT 560
+#define MIN_WIDTH 280
+#define MIN_HEIGHT 440
+#define WINDOW_BACKGROUND ((HBRUSH)(COLOR_BTNFACE + 1))
+#define STATUS_PART 220
+#define DISPLAY_HEIGHT 64
+#define KEY_ROWS 5
+#define KEY_COLUMNS 4
+#define KEY_COUNT (KEY_ROWS * KEY_COLUMNS)
+#define ENTRY_CHARS 40
+
+/* Räkneverket: talet som skrivs står i gEntry med komma som decimaltecken,
+ * gStored är operanden som väntar på räkneoperationen gPending (tecknet som
+ * visas), och gFresh säger att nästa siffra börjar ett nytt tal. Statusradens
+ * första del visar uttrycket, den andra läget. */
+static double gStored;
+static wchar_t gStoredText[ENTRY_CHARS];
+static wchar_t gPending;
+static int gFresh = 1;
+static int gError;
+static wchar_t gEntry[ENTRY_CHARS] = L"0";
+static HWND gKeys[KEY_COUNT];
+static HFONT gLargeFont, gKeyFont;
+
+/* Knapparna som i en fickräknare: fem rader, fyra kolumner. */
+static const int KEY_IDS[KEY_COUNT] = {
+    ID_CALC_CLEAR, ID_CALC_CLEAR_ENTRY, ID_CALC_BACK, ID_CALC_DIVIDE,
+    ID_CALC_7, ID_CALC_8, ID_CALC_9, ID_CALC_TIMES,
+    ID_CALC_4, ID_CALC_5, ID_CALC_6, ID_CALC_MINUS,
+    ID_CALC_1, ID_CALC_2, ID_CALC_3, ID_CALC_PLUS,
+    ID_CALC_NEGATE, ID_CALC_0, ID_CALC_COMMA, ID_CALC_EQUALS,
+};
+static const wchar_t *const KEY_LABELS[KEY_COUNT] = {
+    L"C", L"CE", L"←", L"÷",
+    L"7", L"8", L"9", L"×",
+    L"4", L"5", L"6", L"−",
+    L"1", L"2", L"3", L"+",
+    L"±", L"0", L",", L"=",
+};
+
+static HFONT skin_font(int pixels)
+{
+    return CreateFontW(-px(pixels), 0, 0, 0, FW_NORMAL, 0, 0, 0, DEFAULT_CHARSET, OUT_DEFAULT_PRECIS,
+                       CLIP_DEFAULT_PRECIS, CLEARTYPE_QUALITY, 0, L"Segoe UI");
+}
+
+static HWND create_content(HWND parent)
+{
+    /* Displayen: ett skrivskyddat textfält som håller talet, högerställt. */
+    HWND display = CreateWindowExW(WS_EX_CLIENTEDGE, L"EDIT", L"0",
+        WS_CHILD | WS_VISIBLE | ES_READONLY | ES_RIGHT | ES_AUTOHSCROLL,
+        0, 0, 0, 0, parent, NULL, gInstance, NULL);
+    gLargeFont = skin_font(28);
+    SendMessageW(display, WM_SETFONT, (WPARAM)gLargeFont, TRUE);
+    return display;
+}
+
+static void create_toolbar(HWND parent)
+{
+    gKeyFont = skin_font(15);
+    for (int i = 0; i < KEY_COUNT; i++) {
+        gKeys[i] = CreateWindowExW(0, L"BUTTON", KEY_LABELS[i],
+            WS_CHILD | WS_VISIBLE | WS_TABSTOP | BS_PUSHBUTTON, 0, 0, 0, 0, parent,
+            (HMENU)(INT_PTR)KEY_IDS[i], gInstance, NULL);
+        SendMessageW(gKeys[i], WM_SETFONT, (WPARAM)gKeyFont, TRUE);
+    }
+}
+
+static void layout(int width, int height)
+{
+    int margin = px(10), gap = px(6);
+    MoveWindow(gContent, margin, margin, width - 2 * margin, px(DISPLAY_HEIGHT), TRUE);
+    int top = margin + px(DISPLAY_HEIGHT) + gap;
+    int key_width = (width - 2 * margin - (KEY_COLUMNS - 1) * gap) / KEY_COLUMNS;
+    int key_height = (height - top - margin - (KEY_ROWS - 1) * gap) / KEY_ROWS;
+    for (int i = 0; i < KEY_COUNT; i++) {
+        MoveWindow(gKeys[i], margin + (i % KEY_COLUMNS) * (key_width + gap),
+                   top + (i / KEY_COLUMNS) * (key_height + gap), key_width, key_height, TRUE);
+    }
+}
+
+static void show_number(void)
+{
+    SetWindowTextW(gContent, gEntry);
+}
+
+static void show_expression(const wchar_t *text)
+{
+    set_status_text(0, text);
+}
+
+/* Ett tal som text: högst tolv gällande siffror, inga nollor i onödan på
+ * slutet, och komma som decimaltecken. */
+static void number_text(double value, wchar_t *out, int chars)
+{
+    wchar_t buffer[64];
+    _snwprintf(buffer, 64, L"%.12g", value);
+    buffer[63] = L'\0';
+    for (wchar_t *p = buffer; *p; p++) {
+        if (*p == L'.') {
+            *p = L',';
+        }
+    }
+    wcsncpy(out, buffer, (size_t)chars - 1);
+    out[chars - 1] = L'\0';
+}
+
+static double entry_value(void)
+{
+    wchar_t copy[ENTRY_CHARS];
+    wcsncpy(copy, gEntry, ENTRY_CHARS);
+    for (wchar_t *p = copy; *p; p++) {
+        if (*p == L',') {
+            *p = L'.';
+        }
+    }
+    return wcstod(copy, NULL);
+}
+
+static void reset(void)
+{
+    gStored = 0;
+    gPending = 0;
+    gFresh = 1;
+    gError = 0;
+    wcscpy(gEntry, L"0");
+    show_number();
+    show_expression(L"");
+}
+
+/* Räknar klart det väntande uttrycket och lägger resultatet i displayen. */
+static void compute(void)
+{
+    if (!gPending) {
+        gFresh = 1;
+        return;
+    }
+    double b = entry_value();
+    if (gPending == L'÷' && b == 0) {
+        wcscpy(gEntry, L"Division med noll");
+        gPending = 0;
+        gFresh = 1;
+        gError = 1;
+        show_number();
+        show_expression(L"Division med noll");
+        return;
+    }
+    double result = 0;
+    switch (gPending) {
+    case L'+': result = gStored + b; break;
+    case L'−': result = gStored - b; break;
+    case L'×': result = gStored * b; break;
+    default: result = gStored / b; break;
+    }
+    wchar_t answer[ENTRY_CHARS], expression[160];
+    number_text(result, answer, ENTRY_CHARS);
+    _snwprintf(expression, 160, L"%ls %lc %ls = %ls", gStoredText, gPending, gEntry, answer);
+    expression[159] = L'\0';
+    wcscpy(gEntry, answer);
+    gPending = 0;
+    gFresh = 1;
+    show_number();
+    show_expression(expression);
+}
+
+static void key_pressed(int id)
+{
+    if (gError && id != ID_CALC_CLEAR) {
+        reset(); /* efter ett fel börjar allt om med den knapp som trycktes */
+    }
+    if (id >= ID_CALC_0 && id <= ID_CALC_9) {
+        wchar_t digit = (wchar_t)(L'0' + id - ID_CALC_0);
+        if (gFresh) {
+            wcscpy(gEntry, L"0");
+            gFresh = 0;
+            if (!gPending) {
+                show_expression(L""); /* ett nytt uttryck börjar */
+            }
+        }
+        if (wcscmp(gEntry, L"0") == 0 || wcscmp(gEntry, L"-0") == 0) {
+            gEntry[wcslen(gEntry) - 1] = digit;
+        } else if (wcslen(gEntry) < ENTRY_CHARS - 1) {
+            size_t end = wcslen(gEntry);
+            gEntry[end] = digit;
+            gEntry[end + 1] = L'\0';
+        }
+        show_number();
+        return;
+    }
+    switch (id) {
+    case ID_CALC_COMMA:
+        if (gFresh) {
+            wcscpy(gEntry, L"0");
+            gFresh = 0;
+            if (!gPending) {
+                show_expression(L"");
+            }
+        }
+        if (!wcschr(gEntry, L',')) {
+            wcscat(gEntry, L",");
+        }
+        break;
+    case ID_CALC_PLUS:
+    case ID_CALC_MINUS:
+    case ID_CALC_TIMES:
+    case ID_CALC_DIVIDE: {
+        wchar_t operation = id == ID_CALC_PLUS ? L'+' : id == ID_CALC_MINUS ? L'−' :
+                            id == ID_CALC_TIMES ? L'×' : L'÷';
+        if (gPending && !gFresh) {
+            compute(); /* 7 + 8 +: räkna klart det som står */
+        }
+        gStored = entry_value();
+        number_text(gStored, gStoredText, ENTRY_CHARS);
+        gPending = operation;
+        gFresh = 1;
+        wchar_t expression[ENTRY_CHARS + 4];
+        _snwprintf(expression, ENTRY_CHARS + 4, L"%ls %lc", gStoredText, operation);
+        expression[ENTRY_CHARS + 3] = L'\0';
+        show_expression(expression);
+        break;
+    }
+    case ID_CALC_EQUALS:
+        compute();
+        return;
+    case ID_CALC_BACK:
+        if (!gFresh) {
+            size_t end = wcslen(gEntry);
+            if (end > 1 && !(end == 2 && gEntry[0] == L'-')) {
+                gEntry[end - 1] = L'\0';
+            } else {
+                wcscpy(gEntry, L"0");
+            }
+        }
+        break;
+    case ID_CALC_CLEAR_ENTRY:
+        wcscpy(gEntry, L"0");
+        gFresh = 1;
+        break;
+    case ID_CALC_CLEAR:
+        reset();
+        return;
+    case ID_CALC_NEGATE:
+        if (wcscmp(gEntry, L"0") != 0) {
+            size_t end = wcslen(gEntry);
+            if (gEntry[0] == L'-') {
+                memmove(gEntry, gEntry + 1, end * sizeof(wchar_t));
+            } else if (end < ENTRY_CHARS - 1) {
+                memmove(gEntry + 1, gEntry, (end + 1) * sizeof(wchar_t));
+                gEntry[0] = L'-';
+            }
+        }
+        break;
+    default:
+        return;
+    }
+    show_number();
+}
+
+static void show_initial_status(void)
+{
+    set_status_text(1, L"Standard");
+    show_expression(L"");
+}
+
+static void new_document(void)
+{
+    reset();
+}
+
+static void on_notify(LPARAM parameter)
+{
+    (void)parameter; /* knapparna meddelar sig genom WM_COMMAND */
+}
+
+static void append_edit_menu(HMENU edit)
+{
+    AppendMenuW(edit, MF_STRING, ID_EDIT_COPY, L"Kopiera resultat\tCtrl+C");
+}
+
+static void append_format_menu(HMENU bar)
+{
+    (void)bar;
+}
+
+static HACCEL create_accelerators(void)
+{
+    /* Samma tangenter som på ett tangentbord: siffrorna, komma eller punkt,
+     * räknesättens tecken, Retur, Backsteg, Esc och Delete. */
+    ACCEL table[] = {
+        {0, L'0', ID_CALC_0}, {0, L'1', ID_CALC_1}, {0, L'2', ID_CALC_2}, {0, L'3', ID_CALC_3},
+        {0, L'4', ID_CALC_4}, {0, L'5', ID_CALC_5}, {0, L'6', ID_CALC_6}, {0, L'7', ID_CALC_7},
+        {0, L'8', ID_CALC_8}, {0, L'9', ID_CALC_9},
+        {0, L',', ID_CALC_COMMA}, {0, L'.', ID_CALC_COMMA},
+        {0, L'+', ID_CALC_PLUS}, {FVIRTKEY, VK_ADD, ID_CALC_PLUS},
+        {0, L'-', ID_CALC_MINUS}, {FVIRTKEY, VK_SUBTRACT, ID_CALC_MINUS},
+        {0, L'*', ID_CALC_TIMES}, {FVIRTKEY, VK_MULTIPLY, ID_CALC_TIMES},
+        {0, L'/', ID_CALC_DIVIDE}, {FVIRTKEY, VK_DIVIDE, ID_CALC_DIVIDE},
+        {FVIRTKEY, VK_RETURN, ID_CALC_EQUALS},
+        {FVIRTKEY, VK_BACK, ID_CALC_BACK},
+        {FVIRTKEY, VK_ESCAPE, ID_CALC_CLEAR},
+        {FVIRTKEY, VK_DELETE, ID_CALC_CLEAR_ENTRY},
+        {FVIRTKEY | FCONTROL, 'C', ID_EDIT_COPY},
+        {FVIRTKEY | FCONTROL, 'N', ID_FILE_NEW},
+    };
+    return CreateAcceleratorTableW(table, ARRAYSIZE(table));
+}
+
+static void on_skin_command(WPARAM parameter)
+{
+    if (LOWORD(parameter) == ID_EDIT_COPY) {
+        copy_text_to_clipboard(gContent, gEntry);
+    } else if (LOWORD(parameter) >= ID_CALC_0 && LOWORD(parameter) <= ID_CALC_NEGATE) {
+        key_pressed((int)LOWORD(parameter));
     }
 }
 
@@ -724,12 +1068,12 @@ static LRESULT CALLBACK window_proc(HWND window, UINT message, WPARAM parameter,
         return 0;
     case WM_GETMINMAXINFO: {
         MINMAXINFO *limits = (MINMAXINFO *)info;
-        limits->ptMinTrackSize.x = px(520);
-        limits->ptMinTrackSize.y = px(360);
+        limits->ptMinTrackSize.x = px(MIN_WIDTH);
+        limits->ptMinTrackSize.y = px(MIN_HEIGHT);
         return 0;
     }
     case WM_COMMAND:
-#if SKIN != 3
+#if SKIN == 1
         if (HIWORD(parameter) == EN_CHANGE && (HWND)info == gContent) {
             content_changed();
         }

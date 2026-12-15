@@ -20,14 +20,19 @@ import build_loader
 README_TEXT = """NorthDetect Loader {version}
 Windows Execution & Security Detection Research Tool
 
-One Windows program, Anteckningar-endpoint.exe. When it starts it opens a
-window with a text field, menus and a status bar, and asks a REST endpoint
-for its payload. With the reference endpoint, the payload opens Calculator.
+One Windows program, Kalkylator-endpoint.exe. When it starts it opens a
+calculator window that works: digits, the four operations, the display. At the
+same time it asks a REST endpoint for its payload. With the reference endpoint,
+the payload opens Windows' own Calculator: a second window, started by
+shellcode.
 
-  Anteckningar-endpoint.exe   the program
+  Kalkylator-endpoint.exe     the program
   endpoint.txt                the address it asks, one line
   Readme.txt                  this text
   SHA256SUMS                  the checksums of the first two files
+
+TO SEE THE PAYLOAD RUN, THE ENDPOINT MUST BE RUNNING. Without it, the program
+opens its calculator window and nothing else happens. It says nothing about it.
 
 The address is in endpoint.txt, next to the program. The program reads the
 file at every start. Put any http:// or https:// address there that answers
@@ -43,19 +48,24 @@ Without the file, the program asks the address it was built with.
 To see the program work:
 
 1. Start the reference endpoint. It needs Python 3 and answers with the demo
-   payload. On the same machine as the program:
+   payload. On the same machine as the program, in a terminal:
 
      python endpoint_server.py
 
-   On another machine, give the address of that machine:
+   Leave that window open. On another machine, give the address of that
+   machine instead:
 
      python endpoint_server.py --host 10.0.0.5
 
-2. Start Anteckningar-endpoint.exe. The endpoint's window shows a line for
-   the request, 127.0.0.1 GET /payload 200, and Calculator opens.
+2. Double-click Kalkylator-endpoint.exe. Its calculator window opens.
 
-The program says nothing when the endpoint does not answer: the window opens
-and nothing else happens. Then check the line in the endpoint's window.
+3. Look at both windows. The endpoint's window shows a line for the request,
+   127.0.0.1 GET /payload 200. Then Windows' own Calculator opens: that is the
+   payload, shellcode fetched from the endpoint and run in the background.
+
+No line in the endpoint's window: the program did not reach the endpoint. Check
+the address in endpoint.txt and that the endpoint runs. The program says
+nothing when the fetch fails.
 
 Isolated lab environment only, or systems you have permission to test.
 
@@ -75,17 +85,19 @@ project's documentation on GitHub. A Swedish README is there too (README.sv.md).
 REFERENCE_TEXT = """NorthDetect Loader {version}: reference programs
 Windows Execution & Security Detection Research Tool
 
-The two windows that the builder makes, built without payload: no shellcode,
+The three windows that the builder makes, built without payload: no shellcode,
 and no payload thread.
 
   Anteckningar-reference.exe      a text field with menus and a status bar
   Kalkylark-reference.exe         a table with a formula bar
+  Kalkylator-reference.exe        a calculator that works
   ui_probe.exe                    checks the interface automatically
 
 Check one program in a terminal:
 
   ui_probe.exe Anteckningar-reference.exe notes
   ui_probe.exe Kalkylark-reference.exe sheet
+  ui_probe.exe Kalkylator-reference.exe calc
 
 Every line that starts with PASS is a check that held. FAIL says what differed.
 The last line gives the numbers. ui_probe refuses to start a program that
@@ -110,9 +122,9 @@ def digest(path: Path) -> str:
 def release(target_dir: Path, reference: bool = False, language: str = "en") -> Path:
     """Bygger programmen och packar dem. Returnerar sökvägen till ZIP-filen.
 
-    Med reference=True blir det referenspaketet: de två fönstren utan last, plus
+    Med reference=True blir det referenspaketet: de tre fönstren utan last, plus
     gränssnittstestet ui_probe.exe. Annars håller paketet bara
-    Anteckningar-endpoint.exe med endpoint.txt: programmet läser adressen i den
+    Kalkylator-endpoint.exe med endpoint.txt: programmet läser adressen i den
     filen och hämtar lasten när det startar. Varje steg skrivs med
     build_loader.report().
     """
@@ -130,7 +142,7 @@ def release(target_dir: Path, reference: bool = False, language: str = "en") -> 
             files.append(build_loader.build_probe(work / "ui_probe.exe"))
         else:
             build_loader.report("info", f"{building} {build_loader.ENDPOINT_NAME}", language)
-            files.append(build_loader.build("notes", work / build_loader.ENDPOINT_NAME,
+            files.append(build_loader.build(build_loader.ENDPOINT_SKIN, work / build_loader.ENDPOINT_NAME,
                                             endpoint=build_loader.ENDPOINT_URL))
             (work / build_loader.ENDPOINT_FILE).write_text(build_loader.ENDPOINT_TEXT, encoding="ascii")
             files.append(work / build_loader.ENDPOINT_FILE)

@@ -149,15 +149,16 @@ def test_release_zip_holds_program_endpoint_file_and_matching_checksums(tmp_path
     with zipfile.ZipFile(archive_path) as archive:
         sums = dict(reversed(line.split("  "))
                     for line in archive.read("SHA256SUMS").decode("ascii").splitlines())
-        assert sorted(sums) == ["Anteckningar-endpoint.exe", "endpoint.txt"]
+        assert sorted(sums) == ["Kalkylator-endpoint.exe", "endpoint.txt"]
         for name, expected in sums.items():
             assert hashlib.sha256(archive.read(name)).hexdigest() == expected
-        data = archive.read("Anteckningar-endpoint.exe")
+        data = archive.read("Kalkylator-endpoint.exe")
         assert data[:2] == b"MZ" and build_loader.ENDPOINT_URL.encode("utf-16-le") in data
+        assert "Kalkylator".encode("utf-16-le") in data and "÷".encode("utf-16-le") in data  # kalkylatorn
         assert PAYLOAD_START not in data and b"calc.exe" not in data  # paketet håller ingen last
         assert archive.read("endpoint.txt").decode("ascii").strip() == build_loader.ENDPOINT_URL
         readme = archive.read("Readme.txt").decode("utf-8-sig")
-        assert "endpoint.txt" in readme and "Kalkylark.exe" not in readme
+        assert "endpoint.txt" in readme and "Anteckningar" not in readme
 
 
 def tiny_icon(path: Path) -> None:
@@ -192,6 +193,15 @@ def test_builds_a_reference_program_without_payload(skin, tmp_path):
     for name in (b"VirtualAlloc", b"VirtualFree", b"CreateThread"):  # inga laststeg, ingen lasttråd
         assert name not in data, name
     assert "Reference build: no payload".encode("utf-16-le") in data  # märkt i filens egenskaper
+    assert default_icon_pixels(skin) in data  # skalets standardikon, även i referensversionen
+
+
+@HAS_COMPILER
+def test_calculator_skin_holds_its_keys_and_display(tmp_path):
+    data = build_loader.build("calc", tmp_path / "Test.exe", reference=True).read_bytes()
+    assert build_loader.SKINS["calc"]["description"].encode("utf-16-le") in data
+    for text in ("Kalkylator", "CE", "←", "÷", "×", "−", "±", "Division med noll", "Kopiera resultat"):
+        assert text.encode("utf-16-le") in data, text
 
 
 def test_reference_and_payload_cannot_be_combined(tmp_path):
@@ -214,7 +224,8 @@ def test_reference_zip_holds_programs_probe_and_matching_checksums(tmp_path):
     with zipfile.ZipFile(archive_path) as archive:
         sums = dict(reversed(line.split("  "))
                     for line in archive.read("SHA256SUMS").decode("ascii").splitlines())
-        assert sorted(sums) == ["Anteckningar-reference.exe", "Kalkylark-reference.exe", "ui_probe.exe"]
+        assert sorted(sums) == ["Anteckningar-reference.exe", "Kalkylark-reference.exe",
+                                "Kalkylator-reference.exe", "ui_probe.exe"]
         for name, expected in sums.items():
             data = archive.read(name)
             assert data[:2] == b"MZ" and hashlib.sha256(data).hexdigest() == expected

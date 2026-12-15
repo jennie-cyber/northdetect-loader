@@ -3,7 +3,7 @@
 # What runs here:
 #   - the tests that build nothing with a payload (pytest -m "not payload"),
 #   - the reference package with its checksums,
-#   - the interface test ui_probe.exe against the two reference programs,
+#   - the interface test ui_probe.exe against the three reference programs,
 #   - a read-only look at Defender.
 # Nothing that contains a payload is built, started or uploaded. Defender and
 # the other protections of the runner are left as they are.
@@ -89,6 +89,8 @@ jobs:
           .\ui_probe.exe .\Anteckningar-reference.exe notes | Tee-Object -FilePath ..\probe-notes.txt
           $failed += $LASTEXITCODE
           .\ui_probe.exe .\Kalkylark-reference.exe sheet | Tee-Object -FilePath ..\probe-sheet.txt
+          $failed += $LASTEXITCODE
+          .\ui_probe.exe .\Kalkylator-reference.exe calc | Tee-Object -FilePath ..\probe-calc.txt
           $failed += $LASTEXITCODE
           Pop-Location
           if ($failed -gt 0) { Write-Host "$failed interface checks failed"; exit 1 }

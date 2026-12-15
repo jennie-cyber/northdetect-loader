@@ -8,7 +8,7 @@
  *
  * Testet vägrar att starta ett program som innehåller demolastens bytes.
  *
- *   ui_probe.exe <program.exe> <notes|sheet>
+ *   ui_probe.exe <program.exe> <notes|sheet|calc>
  *
  * En rad per kontroll: PASS, FAIL med vad som skilde sig, eller SKIP när
  * miljön inte kan göra kontrollen (ingen interaktiv skrivbordssession, inget
@@ -32,6 +32,14 @@
 #define ID_VIEW_STATUS 108
 #define ID_HELP_ABOUT 109
 
+/* Kalkylatorns knappar, i den ordningen de står i fönstret. */
+enum { KEY_C, KEY_CE, KEY_BACK, KEY_DIV, KEY_7, KEY_8, KEY_9, KEY_MUL, KEY_4, KEY_5, KEY_6, KEY_SUB,
+       KEY_1, KEY_2, KEY_3, KEY_ADD, KEY_NEG, KEY_0, KEY_COMMA, KEY_EQ, KEY_COUNT };
+static const wchar_t *const KEY_LABELS[KEY_COUNT] = {
+    L"C", L"CE", L"←", L"÷", L"7", L"8", L"9", L"×", L"4", L"5", L"6", L"−",
+    L"1", L"2", L"3", L"+", L"±", L"0", L",", L"=",
+};
+
 #define TIMEOUT_MS 10000
 
 typedef struct {
@@ -48,6 +56,8 @@ static const Skin SKINS[] = {
       L"Arkiv|Redigera|Visa|Hjälp", 760 },
     { L"sheet", L"Tabell1 – Kalkylark", L"SysListView32", L"Rad 1 av 8",
       L"Arkiv|Redigera|Visa|Hjälp", 900 },
+    { L"calc", L"Kalkylator", L"Edit", L"",
+      L"Arkiv|Redigera|Visa|Hjälp", 360 },
 };
 
 static int gDpi = 96;
@@ -318,6 +328,49 @@ static int clipboard_text(wchar_t *out, int chars)
     return text != NULL;
 }
 
+/* ---------- Kalkylatorn: knappar och display ---------- */
+
+/* Knappen med en viss text, eller NULL. Knapparna är vanliga knappar (klass
+ * Button) med texten som fönstertext. */
+static HWND key_button(HWND window, const wchar_t *label)
+{
+    for (HWND button = FindWindowExW(window, NULL, L"Button", NULL); button;
+         button = FindWindowExW(window, button, L"Button", NULL)) {
+        wchar_t text[16];
+        GetWindowTextW(button, text, 16);
+        if (wcscmp(text, label) == 0) {
+            return button;
+        }
+    }
+    return NULL;
+}
+
+static int count_buttons(HWND window)
+{
+    int count = 0;
+    for (HWND button = FindWindowExW(window, NULL, L"Button", NULL); button;
+         button = FindWindowExW(window, button, L"Button", NULL)) {
+        count++;
+    }
+    return count;
+}
+
+/* Trycker en knapp som ett klick gör: meddelandet WM_COMMAND till fönstret. */
+static void press_button(HWND window, HWND button)
+{
+    DWORD_PTR result = 0;
+    SendMessageTimeoutW(window, WM_COMMAND, (WPARAM)MAKELONG(GetDlgCtrlID(button), BN_CLICKED),
+                        (LPARAM)button, SMTO_BLOCK, TIMEOUT_MS, &result);
+    Sleep(200);
+}
+
+static const wchar_t *display_text(HWND display)
+{
+    static wchar_t text[128];
+    remote_text(display, WM_GETTEXT, 128, text, 128);
+    return text;
+}
+
 /* ---------- Testet ---------- */
 
 int wmain(int argc, wchar_t **argv)
@@ -330,7 +383,7 @@ int wmain(int argc, wchar_t **argv)
     }
 
     if (argc != 3) {
-        printf("Use: ui_probe.exe <program.exe> <notes|sheet>\n");
+        printf("Use: ui_probe.exe <program.exe> <notes|sheet|calc>\n");
         return 2;
     }
     const Skin *skin = NULL;
@@ -340,9 +393,10 @@ int wmain(int argc, wchar_t **argv)
         }
     }
     if (!skin) {
-        printf("Unknown skin. Use notes or sheet.\n");
+        printf("Unknown skin. Use notes, sheet or calc.\n");
         return 2;
     }
+    int calculator = wcscmp(skin->name, L"calc") == 0;
     print_text("Program: ", argv[1], "");
     HDESK input = OpenInputDesktop(0, FALSE, DESKTOP_READOBJECTS);
     gInteractive = input != NULL;
@@ -421,8 +475,15 @@ int wmain(int argc, wchar_t **argv)
         GetClientRect(window, &client);
         rect_in_parent(content, window, &content_rect);
         rect_in_parent(status, window, &status_rect);
-        check(content_rect.left == 0 && content_rect.right == client.right, "content fills the width",
-              expected_number(client.right, content_rect.right));
+        if (calculator) {
+            check(content_rect.left > 0 && content_rect.left == client.right - content_rect.right,
+                  "display has equal margins",
+                  expected_number(content_rect.left, client.right - content_rect.right));
+            check(count_buttons(window) == KEY_COUNT, "twenty keys", expected_number(KEY_COUNT, count_buttons(window)));
+        } else {
+            check(content_rect.left == 0 && content_rect.right == client.right, "content fills the width",
+                  expected_number(client.right, content_rect.right));
+        }
         check(status_rect.bottom == client.bottom && content_rect.bottom <= status_rect.top,
               "status bar at the bottom, content above it",
               expected_number(status_rect.top, content_rect.bottom));
@@ -453,6 +514,87 @@ int wmain(int argc, wchar_t **argv)
         command(window, ID_FILE_NEW);
         check(wcscmp(status_text(status, 0), L"Rad 1 av 8") == 0, "Ny selects the first row",
               expected_got(L"Rad 1 av 8", status_text(status, 0)));
+    } else if (content && status && calculator) {
+        /* Knapparna trycks som ett klick gör: meddelandet WM_COMMAND till fönstret. */
+        HWND key[KEY_COUNT];
+        int found = 1;
+        for (int i = 0; i < KEY_COUNT; i++) {
+            key[i] = key_button(window, KEY_LABELS[i]);
+            found = found && key[i] != NULL;
+        }
+        check(found, "every key by its label", L"some keys were not found");
+        if (found) {
+            press_button(window, key[KEY_7]);
+            press_button(window, key[KEY_ADD]);
+            press_button(window, key[KEY_8]);
+            press_button(window, key[KEY_EQ]);
+            check(wcscmp(display_text(content), L"15") == 0, "7 + 8 = 15",
+                  expected_got(L"15", display_text(content)));
+            check(wcscmp(status_text(status, 0), L"7 + 8 = 15") == 0, "the status bar shows the expression",
+                  expected_got(L"7 + 8 = 15", status_text(status, 0)));
+            int clipboard = 0;
+            if (OpenClipboard(NULL)) {
+                EmptyClipboard();
+                CloseClipboard();
+                clipboard = 1;
+            }
+            command(window, ID_EDIT_COPY);
+            wchar_t copied[256];
+            clipboard_text(copied, 256);
+            if (clipboard) {
+                check(wcscmp(copied, L"15") == 0, "Kopiera resultat puts the result on the clipboard",
+                      expected_got(L"15", copied));
+            } else {
+                skipped++;
+                printf("SKIP Kopiera resultat: this session has no clipboard\n");
+            }
+            press_button(window, key[KEY_9]);
+            press_button(window, key[KEY_MUL]);
+            press_button(window, key[KEY_6]);
+            press_button(window, key[KEY_EQ]);
+            check(wcscmp(display_text(content), L"54") == 0, "9 × 6 = 54",
+                  expected_got(L"54", display_text(content)));
+            press_button(window, key[KEY_5]);
+            press_button(window, key[KEY_DIV]);
+            press_button(window, key[KEY_0]);
+            press_button(window, key[KEY_EQ]);
+            check(wcscmp(display_text(content), L"Division med noll") == 0,
+                  "5 ÷ 0 gives a message and no crash", expected_got(L"Division med noll", display_text(content)));
+            press_button(window, key[KEY_C]);
+            check(wcscmp(display_text(content), L"0") == 0 && wcscmp(status_text(status, 0), L"") == 0,
+                  "C starts over", expected_got(L"0", display_text(content)));
+            press_button(window, key[KEY_1]);
+            press_button(window, key[KEY_COMMA]);
+            press_button(window, key[KEY_5]);
+            press_button(window, key[KEY_SUB]);
+            press_button(window, key[KEY_1]);
+            press_button(window, key[KEY_EQ]);
+            check(wcscmp(display_text(content), L"0,5") == 0, "1,5 − 1 = 0,5 with a decimal comma",
+                  expected_got(L"0,5", display_text(content)));
+            press_button(window, key[KEY_7]);
+            press_button(window, key[KEY_BACK]);
+            check(wcscmp(display_text(content), L"0") == 0, "← removes the last digit",
+                  expected_got(L"0", display_text(content)));
+            press_button(window, key[KEY_C]);
+            /* Same keys through the keyboard, so the shortcut table is tested. It needs an
+             * interactive desktop: a service session has none to send keys to. */
+            if (gInteractive) {
+                SetForegroundWindow(window);
+                Sleep(400);
+                press_key('7', 0);
+                press_key(VK_ADD, 0);
+                press_key('8', 0);
+                press_key(VK_RETURN, 0);
+                check(wcscmp(display_text(content), L"15") == 0, "7 + 8 and Enter typed on the keyboard give 15",
+                      expected_got(L"15", display_text(content)));
+                press_key(VK_ESCAPE, 0);
+                check(wcscmp(display_text(content), L"0") == 0, "Esc starts over through the keyboard",
+                      expected_got(L"0", display_text(content)));
+            } else {
+                skipped += 2;
+                printf("SKIP keys typed on the keyboard: this session has no interactive desktop\n");
+            }
+        }
     } else if (content && status) {
         put_text(content, L"abc");
         check(wcscmp(status_text(status, 1), L"3 tecken") == 0, "status bar counts the characters",
@@ -493,8 +635,16 @@ int wmain(int argc, wchar_t **argv)
         command(window, ID_VIEW_STATUS);
         rect_in_parent(content, window, &content_rect);
         check(!IsWindowVisible(status), "Statusrad hides the status bar", L"still visible");
-        check(content_rect.bottom == client.bottom, "content takes the whole height without the status bar",
-              expected_number(client.bottom, content_rect.bottom));
+        if (calculator) {
+            RECT equals_rect;
+            rect_in_parent(key_button(window, L"="), window, &equals_rect);
+            check(equals_rect.bottom == client.bottom - content_rect.left,
+                  "the keys reach the bottom margin without the status bar",
+                  expected_number(client.bottom - content_rect.left, equals_rect.bottom));
+        } else {
+            check(content_rect.bottom == client.bottom, "content takes the whole height without the status bar",
+                  expected_number(client.bottom, content_rect.bottom));
+        }
         check((GetMenuState(GetMenu(window), ID_VIEW_STATUS, MF_BYCOMMAND) & MF_CHECKED) == 0,
               "the menu item loses its check mark", L"still checked");
         command(window, ID_VIEW_STATUS);
