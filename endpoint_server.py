@@ -54,12 +54,12 @@ def make_handler(payload: bytes) -> type[BaseHTTPRequestHandler]:
         def do_GET(self):
             body, status = {"/": (start, 200), "/payload": (document, 200)}.get(
                 self.path, (b'{"error": "not found"}', 404))
+            build_loader.report("info", f"{self.client_address[0]} GET {self.path} {status}")
             self.send_response(status)
             self.send_header("Content-Type", "application/json; charset=utf-8")
             self.send_header("Content-Length", str(len(body)))
             self.end_headers()
             self.wfile.write(body)
-            build_loader.report("info", f"{self.client_address[0]} GET {self.path} {status}")
 
         def log_message(self, *arguments):  # varje förfrågan skrivs ovan med [INFO ]
             pass
