@@ -48,6 +48,12 @@ def test_release_names_the_programs_that_are_missing(tmp_path, missing):
     assert not (source / "SHA256SUMS").exists() and not target.exists()
 
 
+def test_the_address_file_of_the_source_is_the_one_of_the_package():
+    # python loader.py reads endpoint.txt next to loader.py; the package holds windows/endpoint.txt
+    assert (ROOT / "endpoint.txt").read_bytes() == (ROOT / "windows" / "endpoint.txt").read_bytes()
+    assert (ROOT / "endpoint.txt").read_text(encoding="ascii") == "http://127.0.0.1:8000/payload\n"
+
+
 def test_main_without_the_programs_says_what_to_do(tmp_path, monkeypatch, capsys):
     monkeypatch.setattr(make_release, "ROOT", tmp_path)
     (tmp_path / "windows").mkdir()
