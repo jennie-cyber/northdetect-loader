@@ -1,9 +1,9 @@
 #!/usr/bin/env python3
 """NorthDetect Loader – referensendpoint: serverar en last som JSON.
 
-Utbildningsverktyg för isolerad labbmiljö. Ett program byggt med
-build_loader.py --endpoint http://<den här maskinens adress>:<port>/payload hämtar
-lasten här när det startar:
+Utbildningsverktyg för isolerad labbmiljö. loader.py hämtar lasten här med requests
+från http://<den här maskinens adress>:<port>/payload. Ett program byggt med
+build_loader.py --endpoint på samma adress hämtar den också här när det startar:
     GET /         {"name": ..., "payload_url": "/payload", "bytes": 296, "sha256": ...}
     GET /payload  {"payload": "<lasten i base64>"}
 
@@ -54,7 +54,8 @@ def make_handler(payload: bytes) -> type[BaseHTTPRequestHandler]:
         def do_GET(self):
             body, status = {"/": (start, 200), "/payload": (document, 200)}.get(
                 self.path, (b'{"error": "not found"}', 404))
-            build_loader.report("info", f"{self.client_address[0]} GET {self.path} {status}")
+            build_loader.report("info", f"{self.client_address[0]} GET {self.path} {status} "
+                                        f"{self.headers.get('User-Agent', '-')}")
             self.send_response(status)
             self.send_header("Content-Type", "application/json; charset=utf-8")
             self.send_header("Content-Length", str(len(body)))
