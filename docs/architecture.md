@@ -21,11 +21,11 @@ How NorthDetect Loader is built, what the built file contains, and what the prog
 | Builder | `build_loader.py` (Python, standard library and Tk only) | Turns a choice of skin, file name, payload (a file, or an address for `--endpoint`) and icon into a Windows program |
 | Reference endpoint | `endpoint_server.py` (Python, standard library only) | Answers a payload as JSON on `/payload`, for the lab and the tests; a program built with `--endpoint` fetches from it when it starts |
 | Program | `src/decoy_loader.c` with `src/payload_demo.h` as the payload header, and `src/endpoint_decode.h` for the endpoint program | The program that is built: the window, the skins and the payload thread |
-| Packaging | `make_release.py` | Builds the calculator as the endpoint program, `Kalkylator-endpoint.exe`, and packs it with `endpoint.txt`, `Readme.txt` and `SHA256SUMS`. The two demonstration programs are built by `build_loader.py` only; they are not in the package |
+| Packaging | `make_release.py` | Builds the calculator as the endpoint program, `Kalkylator.exe`, and packs it with `endpoint.txt`, `Readme.txt` and `SHA256SUMS`. The two demonstration programs are built by `build_loader.py` only; they are not in the package |
 
 The builder needs two external tools: `gcc` and `windres` from MinGW-w64, which compiles Windows programs from Linux, Windows or macOS. The builder itself never runs a payload and never runs the program it builds.
 
-The builder opens no network connection. With `--endpoint` it writes the address into the program, and the built program fetches the payload itself when it starts: see [the payload from a REST endpoint](#the-payload-from-a-rest-endpoint).
+The builder opens no network connection. With `--endpoint` it writes the address into the program, and the built program fetches the payload itself when it starts, or runs the demo payload in the file when no endpoint answers: see [the payload from a REST endpoint](#the-payload-from-a-rest-endpoint).
 
 `loader.c` and `payload.h` in the project root are the older **step 1**: a console program that runs the same kind of payload without a window. It is kept for comparison; see [the last section](#step-1-compared-the-console-loader).
 
@@ -35,12 +35,12 @@ The builder opens no network connection. With `--endpoint` it writes the address
 flowchart TD
     input["Input: skin, file name, payload or --endpoint, icon, output path"] --> check["1. Validate the input"]
     check --> work["2. Create a private temporary folder"]
-    work -->     payload["3. Payload header: src/payload_demo.h, the file given with --payload, or none with --endpoint"]
+    work -->     payload["3. Payload header: src/payload_demo.h, the file given with --payload, or the demo payload again with --endpoint"]
     payload --> files["4. Copy the icon to app.ico and write app.manifest"]
     files --> rc["5. Write resource.rc: icon, manifest, version information"]
     rc --> windres["6. windres compiles the resource file to resource.o"]
     windres --> gcc["7. gcc compiles decoy_loader.c and links it with resource.o"]
-    gcc --> out["Output: one PE32+ program (GUI subsystem); with --endpoint it fetches the payload when it starts"]
+    gcc --> out["Output: one PE32+ program (GUI subsystem); with --endpoint it asks the endpoint first, else runs the demo payload"]
     out --> clean["8. Remove the temporary folder"]
 ```
 
@@ -48,7 +48,7 @@ flowchart TD
 
 **2. Temporary folder.** `tempfile.TemporaryDirectory(prefix="decoy-loader-")` creates a folder that only the user may read, and removes it when the build ends, also after an error.
 
-**3. Payload header.** Without `--payload` and without `--endpoint`, `src/payload_demo.h` is copied as `payload.h`. With `--payload`, `write_payload_header()` writes the bytes of the given file as a C array in the format of `msfvenom -f c`. With `--endpoint`, no `payload.h` is written: the program holds no payload. The C array is followed by this block:
+**3. Payload header.** Without `--payload`, `src/payload_demo.h` is copied as `payload.h`: for the demonstration programs, and for an endpoint build, where it is the fallback for when no endpoint answers. With `--payload`, `write_payload_header()` writes the bytes of the given file as a C array in the format of `msfvenom -f c`. A reference build gets no `payload.h`. The C array is followed by this block:
 
 ```c
 unsigned char payload[] =
@@ -96,16 +96,17 @@ The compiler's output is captured. If a command fails, the last 1 500 characters
 | --- | --- | --- | --- |
 | Reference (`--reference`) | `-DDECOY_NO_PAYLOAD` | None, no thread | Nothing: `WinMain` starts no thread |
 | Normal (without `--reference` and `--endpoint`) | `payload.h`: the demo payload or the file given with `--payload` | Yes, in `.data` | Runs the five steps on the array `payload` |
-| Endpoint (`--endpoint URL`) | `-DDECOY_ENDPOINT=L"<address>"`, `-lwinhttp`, no `payload.h` | None; the address as a UTF-16 string, and the file name `endpoint.txt` | `endpoint_from_file()` reads `endpoint.txt` next to the program and `endpoint_address()` checks the line; the address from the build is the fallback. Then `endpoint_payload()` fetches the bytes and `run_payload()` runs the five steps on them |
+| Endpoint (`--endpoint URL`) | `-DDECOY_ENDPOINT=L"<address>"`, `-lwinhttp`, and `payload.h` with the demo payload | The demo payload once; the address as a UTF-16 string, and the file name `endpoint.txt` | `endpoint_from_file()` reads `endpoint.txt` next to the program and `endpoint_address()` checks the line; the address from the build is the fallback. Then `endpoint_payload()` fetches the bytes and `run_payload()` runs the five steps on them; when it returns `NULL`, `payload_thread()` runs `run_payload()` on the array `payload` from the file |
 
 The four notepad and spreadsheet programs built without `--endpoint` (the two demo programs and the two reference programs) are unchanged section for section by the endpoint program. Everything below about the window, the menus, the payload bytes and the PE file describes them.
 
 ### The payload from a REST endpoint
 
-With `--endpoint URL` the payload is nowhere on the build machine: the built program fetches it when it starts. The chain is:
+With `--endpoint URL` the program asks the endpoint first: the built program fetches the payload when it starts, and when no endpoint answers it runs the demo payload that is in the file. The chain is:
 
 ```text
 the program starts → endpoint.txt in the program's folder: one address, else the address from the build → one GET with WinHTTP to the address → JSON, field "payload" → base64 → run_payload(): the five memory steps
+                                                                       ↳ no answer: run_payload() on payload, the demo payload in the file
 ```
 
 **At build time** the builder checks the address (`http://` or `https://`, a host, a port that is a number, ASCII only, no whitespace, quotation marks or backslashes, at most 2048 characters), refuses `--endpoint` together with `--payload` or `--reference`, prints an `[INFO ]` line that names the address as the fallback, the one used when `endpoint.txt` is missing or invalid, and builds with `-DDECOY_ENDPOINT`. Nothing is fetched.
@@ -119,9 +120,9 @@ the program starts → endpoint.txt in the program's folder: one address, else t
 5. `base64_decode()` in the same file decodes the string. Whitespace is skipped, padding may be absent, and the result must have at least one byte.
 6. `run_payload(bytes, length)` runs the same five memory steps as the demo payload, described under [Runtime](#runtime-process-threads-and-memory).
 
-When anything fails, `endpoint_payload()` returns `NULL` and the thread ends with the result 1: the program says nothing, the window stays and no code runs. Every handle is closed with `WinHttpCloseHandle`.
+When anything fails, `endpoint_payload()` returns `NULL`. Then `payload_thread()` (line 265) runs `run_payload(payload, sizeof(payload))` on the demo payload in the file, and the thread ends with the result of `run_payload()`. Every handle is closed with `WinHttpCloseHandle`. The program says nothing about which of the two ran: the only sign of a fetched payload is the line in the endpoint's own window.
 
-The builder does not know what the endpoint will answer, and the program does not check it: the endpoint decides what runs, at every start.
+The builder does not know what the endpoint will answer, and the program does not check it: the endpoint decides what runs, at every start at which it answers.
 
 **The reference endpoint.** `endpoint_server.py` is a small endpoint on Python's standard library for the lab, on `127.0.0.1:8000` by default. It has two answers:
 
@@ -130,7 +131,7 @@ The builder does not know what the endpoint will answer, and the program does no
 | `GET /` | `{"name": "NorthDetect Loader reference endpoint", "payload_url": "/payload", "bytes": 296, "sha256": "8aa47dcf594680ceb9f7e68d8468065109f4b75388d884949a1568675a9b72b2"}` |
 | `GET /payload` | `{"payload": "<the payload in base64>"}`; by default the 296 bytes of the demo payload |
 
-Any other path gets status 404. Its default address is `build_loader.ENDPOINT_URL`, `http://127.0.0.1:8000/payload`. So the lab needs one machine: unpack the package, start `python3 endpoint_server.py`, then start `Kalkylator-endpoint.exe`: it opens its own calculator window, and Windows' Calculator comes from the payload only when the endpoint answers; `endpoint.txt` next to it holds `http://127.0.0.1:8000/payload`. An endpoint on another machine is started with `python3 endpoint_server.py --host <that machine's address>`, and `endpoint.txt` then holds `http://<that address>:8000/payload`. No new build is needed for either; only `127.0.0.1` was tested. The endpoint program has not been run on Windows.
+Any other path gets status 404. Its default address is `build_loader.ENDPOINT_URL`, `http://127.0.0.1:8000/payload`. So the lab needs one machine: unpack the package, start `python3 endpoint_server.py`, then start `Kalkylator.exe`. It opens its own calculator window, and Windows' Calculator opens every time: with the endpoint answering, the payload comes from the endpoint; without one, from the file. The endpoint's window is the only place where the difference shows. `endpoint.txt` next to the program holds `http://127.0.0.1:8000/payload`. An endpoint on another machine is started with `python3 endpoint_server.py --host <that machine's address>`, and `endpoint.txt` then holds `http://<that address>:8000/payload`. No new build is needed for either; only `127.0.0.1` was tested. The endpoint program has not been run on Windows, and the fallback has never run anywhere.
 
 ## The PE file
 
@@ -178,7 +179,7 @@ The spreadsheet adds 11 functions: the clipboard functions (`OpenClipboard`, `Em
 
 There is no import for networking (no `ws2_32.dll`), none for files or the registry (`CreateFile`, `RegOpenKey`), and none for writing into another process (`WriteProcessMemory`, `CreateRemoteThread`). The program cannot do any of that. The payload, however, resolves its own functions at run time, so the import table says nothing about what a payload can do.
 
-**The endpoint program** (`Kalkylator-endpoint.exe`, 107 008 bytes) imports one library more: `WINHTTP.dll` (11): `WinHttpOpen`, `WinHttpConnect`, `WinHttpOpenRequest`, `WinHttpSendRequest`, `WinHttpReceiveResponse`, `WinHttpQueryHeaders`, `WinHttpQueryDataAvailable`, `WinHttpReadData`, `WinHttpCrackUrl`, `WinHttpSetTimeouts`, `WinHttpCloseHandle`. For `endpoint.txt` its `KERNEL32.dll` holds the four file functions `GetModuleFileNameW`, `CreateFileW`, `ReadFile` and `CloseHandle`; `WriteFile` is not in the import table. The file holds no payload bytes and no `calc.exe` text; the address lies at file offset 40 984 and the file name at 41 044, both as UTF-16LE. Its sections: `.text` 0x9700, `.data` 0x310, `.rdata` 0x14b8, `.pdata` 0x468, `.xdata` 0x41c, `.bss` 0xcf0, `.idata` 0x1154, `.tls` 0x10, `.rsrc` 0xc988, `.reloc` 0xc0.
+**The endpoint program** (`Kalkylator.exe`, 107 520 bytes, built on 2026-12-16) imports one library more: `WINHTTP.dll` (11): `WinHttpOpen`, `WinHttpConnect`, `WinHttpOpenRequest`, `WinHttpSendRequest`, `WinHttpReceiveResponse`, `WinHttpQueryHeaders`, `WinHttpQueryDataAvailable`, `WinHttpReadData`, `WinHttpCrackUrl`, `WinHttpSetTimeouts`, `WinHttpCloseHandle`. For `endpoint.txt` its `KERNEL32.dll` holds the four file functions `GetModuleFileNameW`, `CreateFileW`, `ReadFile` and `CloseHandle`; `WriteFile` is not in the import table. The file holds the demo payload at file offset 40 032, exactly once, with the `calc.exe` text inside it at 40 319; the address lies at 41 496 and the file name at 41 556, both as UTF-16LE. The certificate table is empty. Its sections: `.text` 0x9740, `.data` 0x450, `.rdata` 0x14b8, `.pdata` 0x474, `.xdata` 0x424, `.bss` 0xcf0, `.idata` 0x1154, `.tls` 0x10, `.rsrc` 0xc960, `.reloc` 0xc0.
 
 **Where the payload lies.** The payload is a C array with initial values, so it lies in `.data`, as plain bytes. In the notepad program it starts at file offset `0x2e20`; the command string `C:\Windows\System32\calc.exe` lies 267 bytes later. In `Kalkylark.exe` the payload starts at `0x3220`. A hex editor shows the payload, and so does a signature scan. A reference program has neither.
 
@@ -216,7 +217,7 @@ sequenceDiagram
 4. `((void (*)(void))memory)()`. The address is cast to a function pointer and called. The payload now runs. When it returns, execution continues after the call.
 5. `VirtualFree(memory, 0, MEM_RELEASE)`. Releases the memory. **This line runs only when the payload returns to its caller.** The demo payload ends its own thread with `ExitThread`, so with it the line is never reached: the page stays allocated until the process ends, when Windows releases everything.
 
-`payload_thread` is the same function in versions 0.1.0 and 0.2.0 for the programs built without `--endpoint`. In the endpoint program the five steps lie in `run_payload()`, called by `payload_thread()` after `endpoint_payload()`; the steps are the same, except that the size is the decoded length and not `sizeof(payload)`.
+`payload_thread` is the same function in versions 0.1.0 and 0.2.0 for the programs built without `--endpoint`. In the endpoint program the five steps lie in `run_payload()` (line 96), called by `payload_thread()` (line 265) with the bytes of `endpoint_payload()` (line 169), or with the array `payload` when that returns `NULL`; the steps are the same, except that the size is the decoded length and not `sizeof(payload)` for a fetched payload.
 
 **Failure handling.** If `VirtualAlloc` returns `NULL`, the thread ends. If `VirtualProtect` fails, the memory is released and the thread ends. In both cases the thread's result is 1, but nothing reads it, so the user sees a working window and no payload. The result of `CreateThread` is not checked either.
 
@@ -249,15 +250,15 @@ The window is a normal Win32 window: a registered window class (`DecoyLoaderWind
 
 ### The calculator skin
 
-The calculator is the window of the endpoint program `Kalkylator-endpoint.exe`. It is a calculator of the program's own that works; Windows' Calculator is started by the payload only, when the endpoint answers. Line numbers are those of `src/decoy_loader.c` of version 0.2.0.
+The calculator is the window of the endpoint program `Kalkylator.exe`. It is a calculator of the program's own that works; Windows' Calculator is started by the payload, which comes from the endpoint when it answers and otherwise from the file. Line numbers are those of `src/decoy_loader.c` of version 0.2.0.
 
-- **Display.** `create_content` (line 724) makes a read-only text field (`EDIT` with `ES_READONLY | ES_RIGHT`, 64 pixels high) that holds the number being typed, right aligned.
-- **Keys.** `create_toolbar` (line 735) makes the twenty buttons of `KEY_LABELS` (line 710): `C`, `CE`, `←`, `÷` / `7 8 9 ×` / `4 5 6 −` / `1 2 3 +` / `± 0 , =`. Each button sends its `WM_COMMAND` to `on_skin_command` (line 990), which hands it to `key_pressed` (line 848).
-- **The calculation.** The entry is text, `gEntry`, with a decimal comma; `entry_value` (line 790) reads it as a number, and `number_text` (line 776) writes a number back with at most twelve significant digits and a comma. `key_pressed` appends digits and the comma, and an operation sign stores the entry in `gStored` with the sign in `gPending`. `compute` (line 814) then does the four operations `+ − × ÷` on the stored number and the entry: `7 + 8 =` gives `15`, `9 × 6 =` gives `54`, `1,5 − 1 =` gives `0,5`. Division by zero (`5 ÷ 0 =`) puts `Division med noll` on the display and in the status bar; the next key but `C` starts over through `reset` (line 802).
-- **The keyboard.** `create_accelerators` (line 967) makes an accelerator table with the same keys as the buttons: the digits, `,` or `.`, `+ - * /` (also on the numeric key pad), Enter, Backspace, Esc (C) and Delete (CE). The message loop calls `TranslateAcceleratorW` first, so a key becomes a `WM_COMMAND`.
-- **The status bar.** `show_expression` (line 769) puts the expression in the first part (`7 + 8 = 15`); `show_initial_status` (line 941) puts `Standard` in the second.
-- **The menu.** `append_edit_menu` (line 957) adds **Kopiera resultat** (Ctrl+C) to **Redigera**; it calls `copy_text_to_clipboard` (line 354), which the spreadsheet's Kopiera rad uses too. **Arkiv → Ny** calls `reset`.
-- **The layout.** `layout` (line 746) gives the display and the keys a margin of 10 pixels and a gap of 6, and puts the pixels that do not divide evenly on the last row, so the keys reach the bottom margin.
+- **Display.** `create_content` (line 725) makes a read-only text field (`EDIT` with `ES_READONLY | ES_RIGHT`, 64 pixels high) that holds the number being typed, right aligned.
+- **Keys.** `create_toolbar` (line 736) makes the twenty buttons of `KEY_LABELS` (line 711): `C`, `CE`, `←`, `÷` / `7 8 9 ×` / `4 5 6 −` / `1 2 3 +` / `± 0 , =`. Each button sends its `WM_COMMAND` to `on_skin_command` (line 991), which hands it to `key_pressed` (line 849).
+- **The calculation.** The entry is text, `gEntry`, with a decimal comma; `entry_value` (line 791) reads it as a number, and `number_text` (line 777) writes a number back with at most twelve significant digits and a comma. `key_pressed` appends digits and the comma, and an operation sign stores the entry in `gStored` with the sign in `gPending`. `compute` (line 815) then does the four operations `+ − × ÷` on the stored number and the entry: `7 + 8 =` gives `15`, `9 × 6 =` gives `54`, `1,5 − 1 =` gives `0,5`. Division by zero (`5 ÷ 0 =`) puts `Division med noll` on the display and in the status bar; the next key but `C` starts over through `reset` (line 803).
+- **The keyboard.** `create_accelerators` (line 968) makes an accelerator table with the same keys as the buttons: the digits, `,` or `.`, `+ - * /` (also on the numeric key pad), Enter, Backspace, Esc (C) and Delete (CE). The message loop calls `TranslateAcceleratorW` first, so a key becomes a `WM_COMMAND`.
+- **The status bar.** `show_expression` (line 770) puts the expression in the first part (`7 + 8 = 15`); `show_initial_status` (line 942) puts `Standard` in the second.
+- **The menu.** `append_edit_menu` (line 958) adds **Kopiera resultat** (Ctrl+C) to **Redigera**; it calls `copy_text_to_clipboard` (line 355), which the spreadsheet's Kopiera rad uses too. **Arkiv → Ny** calls `reset`.
+- **The layout.** `layout` (line 747) gives the display and the keys a margin of 10 pixels and a gap of 6, and puts the pixels that do not divide evenly on the last row, so the keys reach the bottom margin.
 
 ## Menu bar, shortcuts and status bar
 
@@ -378,8 +379,8 @@ The two payload headers are identical except for the four bytes that hold the ha
 | Reference builds have no payload | `#ifdef DECOY_NO_PAYLOAD` | The interface can be studied and tested without any shellcode |
 | The result of `CreateThread` and the thread's return value are not used | `WinMain`, `payload_thread` | A payload that fails is silent, and so is an endpoint that fails |
 | Any payload given is embedded unchanged: a file with `--payload` | `build()`, `write_payload_header()` | The builder does not know what a payload does. Only use payloads you generated yourself |
-| The endpoint program contacts a remote endpoint at every start and runs what it answers, unchecked | `endpoint_payload()`, `run_payload()` in `src/decoy_loader.c` | The endpoint decides what runs on the computer. `https` with a trusted certificate is the only protection on the way; there is no option that ignores certificate errors. Only use an endpoint you run yourself |
+| The endpoint program contacts a remote endpoint at every start and runs what it answers, unchecked; when nothing answers it runs the demo payload in the file | `endpoint_payload()`, `run_payload()` in `src/decoy_loader.c` | The endpoint decides what runs on the computer as long as it answers. `https` with a trusted certificate is the only protection on the way; there is no option that ignores certificate errors. Only use an endpoint you run yourself |
 | Programs without `--endpoint` open no connection | no network import | The address is in the file only in the endpoint program |
-| The endpoint program takes its address from `endpoint.txt` in its own folder; the address from the build is the fallback | `endpoint_from_file()`, `endpoint_address()` | Whoever can write in that folder chooses the endpoint. Nothing checks the answer, and a failed fetch is silent |
+| The endpoint program takes its address from `endpoint.txt` in its own folder; the address from the build is the fallback | `endpoint_from_file()`, `endpoint_address()` | Whoever can write in that folder chooses the endpoint. Nothing checks the answer, and a failed fetch is silent: the demo payload in the file runs instead |
 | The compiler runs with an argument list, without a shell | `_run()` | File names cannot be mistaken for shell commands |
 | The temporary build folder is private and removed afterwards | `build()` | No leftover `payload.h` with the payload bytes on disk |
