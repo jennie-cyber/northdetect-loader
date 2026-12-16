@@ -1,0 +1,44 @@
+# The tests of the project, on GitHub: once on Linux and once on Windows.
+#
+# What runs here is  python -m pytest -q . On Windows that includes the two
+# tests that run six bytes in memory through the loader's own memory steps. The
+# bytes are "mov eax, 42; ret": they open nothing and touch nothing. The demo
+# payload is never run here. It is fetched over HTTP on the loopback address
+# and compared as bytes.
+# Nothing is built with PyInstaller here. The two programs of the release are
+# built on the owner's Windows machine, with build_exe.py.
+#
+# The actions are pinned to the commits that their version tags pointed to on
+# 2026-12-07. Update them together, to the commit of a tag and not to the tag
+# alone. The workflow uses no secret and may only read the repository.
+name: Tests
+
+on:
+  push:
+    branches: [main]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  tests:
+    strategy:
+      matrix:
+        os: [ubuntu-2025, windows-2025]
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 20
+    steps:
+      - name: Check out the source
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1  # v7.0.1
+
+      - name: Set up Python
+        uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0  # v7.1.0
+        with:
+          python-version: "3.14"
+
+      - name: Install pytest and requests
+        run: python -m pip install pytest==9.1.1 requests==2.34.2
+
+      - name: Tests
+        run: python -m pytest -q -rA
