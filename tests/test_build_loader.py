@@ -143,19 +143,20 @@ def test_command_line_reports_errors_without_traceback(tmp_path, capsys):
     assert "[FEL  ] Filnamnet" in capsys.readouterr().err
 
 
-@HAS_COMPILER  # paketet håller ingen last, så testet behöver inte markeringen payload
+@pytest.mark.payload  # paketets program håller demolasten som reserv
+@HAS_COMPILER
 def test_release_zip_holds_program_endpoint_file_and_matching_checksums(tmp_path):
     archive_path = make_release.release(tmp_path)
     with zipfile.ZipFile(archive_path) as archive:
         sums = dict(reversed(line.split("  "))
                     for line in archive.read("SHA256SUMS").decode("ascii").splitlines())
-        assert sorted(sums) == ["Kalkylator-endpoint.exe", "endpoint.txt"]
+        assert sorted(sums) == [build_loader.ENDPOINT_NAME, "endpoint.txt"]
         for name, expected in sums.items():
             assert hashlib.sha256(archive.read(name)).hexdigest() == expected
-        data = archive.read("Kalkylator-endpoint.exe")
+        data = archive.read(build_loader.ENDPOINT_NAME)
         assert data[:2] == b"MZ" and build_loader.ENDPOINT_URL.encode("utf-16-le") in data
         assert "Kalkylator".encode("utf-16-le") in data and "÷".encode("utf-16-le") in data  # kalkylatorn
-        assert PAYLOAD_START not in data and b"calc.exe" not in data  # paketet håller ingen last
+        assert data.count(demo_payload_bytes() + b"\0") == 1  # demolasten som reserv, exakt en gång
         assert archive.read("endpoint.txt").decode("ascii").strip() == build_loader.ENDPOINT_URL
         readme = archive.read("Readme.txt").decode("utf-8-sig")
         assert "endpoint.txt" in readme and "Anteckningar" not in readme
@@ -460,7 +461,7 @@ def test_builds_a_program_that_fetches_the_payload_when_it_starts(tmp_path, caps
     assert data[:2] == b"MZ" and pe_subsystem(data) == 2
     assert build_loader.ENDPOINT_URL.encode("utf-16-le") in data  # adressen följer med i filen
     assert b"WINHTTP.dll" in data and b"WinHttpOpen" in data  # hämtar med Windows egen WinHTTP
-    assert PAYLOAD_START not in data and b"calc.exe" not in data  # men ingen last i filen
+    assert data.count(demo_payload_bytes() + b"\0") == 1  # demolasten i filen som reserv, exakt en gång
     assert b"VirtualAlloc" in data and b"CreateThread" in data  # laststegen finns ändå
     assert "endpoint.txt".encode("utf-16-le") in data  # adressen läses ur filen bredvid programmet
     for function in (b"GetModuleFileNameW", b"CreateFileW", b"ReadFile", b"CloseHandle"):

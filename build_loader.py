@@ -161,9 +161,9 @@ def build(skin: str, output: Path, payload: Path | None = None, icon: Path | Non
 
     Utan payload bäddas demolasten från src/payload_demo.h in. Med en lastfil
     bäddas dess bytes in oförändrade. Med endpoint hämtar programmet lasten från
-    den REST-endpointen när det startar, och ingen last följer med i filen. Med
-    reference=True blir det en referensversion: samma fönster, men ingen last
-    och ingen lasttråd.
+    den REST-endpointen när det startar; demolasten följer med i filen som reserv
+    och körs om endpointen inte svarar. Med reference=True blir det en
+    referensversion: samma fönster, men ingen last och ingen lasttråd.
     """
     if skin not in SKINS:
         raise BuildError(f"Okänt skal: {skin}. Välj bland: {', '.join(SKINS)}.")
@@ -193,7 +193,7 @@ def build(skin: str, output: Path, payload: Path | None = None, icon: Path | Non
     output.parent.mkdir(parents=True, exist_ok=True)
     with tempfile.TemporaryDirectory(prefix="decoy-loader-") as work:
         work = Path(work)
-        if not reference and not endpoint:
+        if not reference:  # demolasten följer med även i endpointbyggen, som reserv
             if payload is None:
                 shutil.copyfile(DEMO_PAYLOAD, work / "payload.h")
             else:
@@ -354,7 +354,7 @@ TEXT = {
                  "window: a notepad, a spreadsheet or a calculator. The demo payload opens Calculator "
                  "and nothing else. In an isolated lab, --payload gives a payload of your own, and "
                  "--endpoint makes the program fetch one from a REST endpoint that answers with "
-                 "JSON, when it starts.",
+                 "JSON, when it starts; without an answer the demo payload runs.",
         "skin": "which program the window looks like (default: notes)",
         "out": "path of the program to build (default: the program's name in the current folder)",
         "payload": "raw shellcode in a .bin file, for an isolated lab only. Without it the demo "
@@ -363,7 +363,8 @@ TEXT = {
                     "{\"payload\": \"<shellcode in base64>\"}. The built program fetches the "
                     "payload from it when it starts, with Windows' own WinHTTP, for an isolated "
                     "lab only. The program reads endpoint.txt next to itself first, and uses this "
-                    "address when that file is missing or holds no valid address",
+                    "address when that file is missing or holds no valid address. When no endpoint "
+                    "answers, the demo payload in the file runs instead",
         "icon": ".ico file as the program's icon",
         "reference": "build the reference version: the same window, without payload and shellcode",
         "lang": "language of the help menu and the messages (default: en)",
@@ -386,7 +387,8 @@ TEXT = {
                  "demonstrationsprogram med ett fungerande fönster: anteckningar, ett kalkylark "
                  "eller en kalkylator. Demolasten öppnar Kalkylatorn och gör ingenting annat. I en "
                  "isolerad labb kan --payload ge en egen last, och --endpoint låta programmet "
-                 "hämta den från en REST-endpoint som svarar med JSON, när det startar.",
+                 "hämta den från en REST-endpoint som svarar med JSON, när det startar; utan svar "
+                 "körs demolasten.",
         "skin": "vilket program fönstret ska se ut som (standard: notes)",
         "out": "sökväg till programmet som byggs (standard: programmets namn i aktuell mapp)",
         "payload": "rå shellcode i en .bin-fil, endast för isolerad labb. Utan detta används "
@@ -395,7 +397,8 @@ TEXT = {
                     "{\"payload\": \"<shellcode i base64>\"}. Det byggda programmet hämtar lasten "
                     "där när det startar, med Windows egna WinHTTP, endast för isolerad labb. "
                     "Programmet läser endpoint.txt bredvid sig först och använder den här adressen "
-                    "när den filen saknas eller inte håller någon giltig adress",
+                    "när den filen saknas eller inte håller någon giltig adress. När ingen endpoint "
+                    "svarar körs demolasten i filen i stället",
         "icon": ".ico-fil som programmets ikon",
         "reference": "bygg en referensversion: samma fönster, men utan last och shellcode",
         "lang": "språk i hjälpmenyn och meddelandena (standard: en)",
@@ -550,7 +553,7 @@ def report_built(path: Path, language: str = "en") -> None:
 
 ENDPOINT_URL = "http://127.0.0.1:8000/payload"  # referensendpointens standardadress (endpoint_server.py)
 ENDPOINT_SKIN = "calc"                          # paketets program är kalkylatorn
-ENDPOINT_NAME = "Kalkylator-endpoint.exe"      # programmet i paketet som hämtar sin last där
+ENDPOINT_NAME = "Kalkylator.exe"               # programmet i paketet som hämtar sin last där
 ENDPOINT_FILE = "endpoint.txt"                  # filen bredvid programmet med adressen, en rad
 ENDPOINT_TEXT = ENDPOINT_URL + "\n"             # paketets innehåll i den filen
 ENDPOINT_PATTERN = re.compile(r"^[\x21-\x7e]+$")  # ASCII och inga blanksteg

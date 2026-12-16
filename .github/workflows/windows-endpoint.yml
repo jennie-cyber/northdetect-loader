@@ -1,9 +1,13 @@
 # The endpoint program on a GitHub Windows runner. It starts only by hand, and
 # only after the project owner's approval.
 #
+# Since 2026-12-16 the endpoint program holds the demo payload as a fallback. If
+# the fetch failed here, that payload (Calculator) would run on the runner. This
+# workflow may therefore start only when the owner accepts that.
+#
 # What runs here:
-#   - the endpoint program is built with --endpoint http://127.0.0.1:8765/payload.
-#     It holds no payload: it asks the reference endpoint for one,
+#   - the endpoint program is built with --skin calc and --endpoint
+#     http://127.0.0.1:8765/payload,
 #   - the reference endpoint runs on the same runner and answers with two
 #     harmless test payloads, one byte and two bytes:
 #       C3        returns at once, so the window stays up,
@@ -12,11 +16,9 @@
 # What is checked:
 #   - the endpoint logs GET /payload 200 both times: the program asked,
 #   - the second time the process ends with 0xC000001D (illegal instruction):
-#     the two fetched bytes ran as code,
+#     the two fetched bytes ran as code, so the fallback did not,
 #   - the first time the window stays up and passes the interface test.
-# The demo payload (Calculator) is not used here, and nothing with a payload is
-# built, started or uploaded. Defender and the other protections of the runner
-# are left as they are.
+# Defender and the other protections of the runner are left as they are.
 #
 # What leaves the runner: the interface test's log, the endpoint's logs and the
 # run log. The workflow uses no secret and may only read the repository.
@@ -61,7 +63,7 @@ jobs:
 
       - name: Build the endpoint program, the interface test and two harmless answers
         run: |
-          python build_loader.py --skin notes --endpoint http://127.0.0.1:8765/payload --out dist\Anteckningar-endpoint.exe
+          python build_loader.py --skin calc --endpoint http://127.0.0.1:8765/payload --out dist\Kalkylator.exe
           if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
           python -c "import pathlib, build_loader; build_loader.build_probe(pathlib.Path('ui_probe.exe'))"
           if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
@@ -73,7 +75,7 @@ jobs:
         run: |
           $server = Start-Process python -ArgumentList "endpoint_server.py --port 8765 --payload stop.bin" -RedirectStandardOutput endpoint-stop.txt -RedirectStandardError endpoint-stop.err -PassThru -WindowStyle Hidden
           Start-Sleep -Seconds 3
-          $program = Start-Process .\dist\Anteckningar-endpoint.exe -PassThru
+          $program = Start-Process .\dist\Kalkylator.exe -PassThru
           if (-not $program.WaitForExit(60000)) { Stop-Process -Id $program.Id; Write-Host "the program did not stop"; exit 1 }
           Stop-Process -Id $server.Id -ErrorAction SilentlyContinue
           Get-Content endpoint-stop.txt
@@ -85,7 +87,7 @@ jobs:
         run: |
           $server = Start-Process python -ArgumentList "endpoint_server.py --port 8765 --payload return.bin" -RedirectStandardOutput endpoint-return.txt -RedirectStandardError endpoint-return.err -PassThru -WindowStyle Hidden
           Start-Sleep -Seconds 3
-          .\ui_probe.exe .\dist\Anteckningar-endpoint.exe notes | Tee-Object -FilePath probe-endpoint.txt
+          .\ui_probe.exe .\dist\Kalkylator.exe calc | Tee-Object -FilePath probe-endpoint.txt
           $failed = $LASTEXITCODE
           Stop-Process -Id $server.Id -ErrorAction SilentlyContinue
           Get-Content endpoint-return.txt
