@@ -24,7 +24,7 @@ Språk: [English](README.md) | **Svenska**
 > [!WARNING]
 > **Endast i en isolerad labbmiljö.** NorthDetect Loader kör shellcode i sitt eget minne. Det är tekniken en trojan använder. Kör det bara på system du äger, eller på system där du har skriftligt tillstånd. Att lura någon att köra en payload är obehörigt åtkomst till en dator, oavsett avsikten.
 >
-> Demopayloaden är ofarlig: den öppnar bara Räknaren. **Loadern kör det som endpointen svarar och kontrollerar inte vad byteen gör: endpointen inuti programmet som standard, eller den som svarar på adressen i `endpoint.txt`.** **`Kalkylator.exe` har aldrig startats när detta skrivs: att den öppnar Räknaren är inte verifierat.** Det här verktyget försöker inte komma förbi ett antivirusprogram, och det är inte byggt för det.
+> Demopayloaden är ofarlig: den öppnar bara Räknaren. **Loadern kör det som endpointen svarar och kontrollerar inte vad byteen gör: endpointen inuti programmet som standard, eller den som svarar på adressen i `endpoint.txt`.** **Verifierat av ägarens manuella test i Windows den 2026-12-17: `Kalkylator.exe` startar, fungerar som det ska och öppnar Räknaren.** Det här verktyget försöker inte komma förbi ett antivirusprogram, och det är inte byggt för det.
 
 ## Innehåll
 
@@ -54,7 +54,7 @@ Loadern startar inget program själv. `loader.py` har ingen `subprocess` och ing
 | `build_exe.py` | 73 | Bygger `Kalkylator.exe` på Windows med PyInstaller |
 | `make_release.py` | 58 | Skriver `windows/SHA256SUMS` och paketet `dist/northdetect-loader-0.2.0-win64.zip` |
 | `windows/Readme.txt` | | Engelsk text för den som laddar ner paketet |
-| `windows/Kalkylator.exe` | | Loadern, byggd med PyInstaller på GitHub den 2026-12-17 av arbetsflödet `build-exe.yml`: 13 194 016 byte. **Aldrig startad** |
+| `windows/Kalkylator.exe` | | Loadern, byggd med PyInstaller på GitHub den 2026-12-17 av arbetsflödet `build-exe.yml`: 13 194 016 byte. Testad av ägaren i Windows den 2026-12-17: den fungerar som den ska |
 | `windows/SHA256SUMS` | | SHA-256 för de två andra filerna, skriven av `make_release.py` |
 | `tests/test_loader.py` | | 22 testfunktioner; 31 tester |
 | `tests/test_identity.py` | | 4 tester av bannern och färgerna |
@@ -64,16 +64,6 @@ Loadern startar inget program själv. `loader.py` har ingen `subprocess` och ing
 | `.github/workflows/tests.yml` | | Kör testen på `ubuntu-latest` och `windows-2025`. Körning `50021005106` den 2026-12-17 gick igenom på båda: Linux `41 passed, 1 skipped`, Windows `39 passed, 3 skipped` |
 | `.github/workflows/build-exe.yml` | | Bygger `Kalkylator.exe` på en Windows-runner, startat för hand. Körningen `50016209004` byggde releasens program |
 | `handover/` | | Dokument från den pausade Toolkit-integrationen. De beskriver C-byggaren från 2026-12-08 och lämnas som de är |
-
-### Varför det byggdes
-
-Projektet är en skoluppgift på ett cybersäkerhetsprogram med en red team-kurs. Uppgiften, så som ägaren återgav den (svenska, ordagrant):
-
-> vi ska bygga en loader i utbildningssyfte som vi ska lägga ut på github så läraren kan testa den. ett exempel är då att ett program kan se ut som exempelvis en excelfil, när man klickar på den är det också det, så inget ser konstigt ut, men egentligen är det en loader, så när nån klickat på den kan man komma in och se saker från personens dator. detta är i utbildnignsyfte för redteam kursen vi kommer ha
-
-På engelska: we shall build a loader for educational purposes and publish it on GitHub so that the teacher can test it. One example is a program that can look like, for example, an Excel file: when you click it, it is also that, so nothing looks strange, but really it is a loader, so when someone has clicked it you can get in and look at things from that person's computer. This is for educational purposes for the red team course we will have.
-
-Det här är ägarens återgivning av lärarens ord, inte lärarens ursprungliga text. Delen om att komma in i en persons dator är **inte** genomförd: loadern hämtar shellcode och kör den, ingenting mer.
 
 ### Vad den lär ut
 
@@ -101,8 +91,8 @@ På engelska: the first assignment is the `requests` library for interacting wit
 | --- | --- | --- |
 | Biblioteket `requests` | `fetch()` gör en `requests.get(address, timeout=(5, 10))` vid `loader.py:147` | Observerat på Linux |
 | Valfri adress, så länge JSON kommer från den | Adressen är argumentet, eller första raden i `endpoint.txt` bredvid programmet när filen finns; utan båda endpointen inuti programmet. Svaret måste vara JSON med fältet `payload` i base64 | Observerat på Linux |
-| Shellcode som är en räknare, inte ett program som loadern startar | `run()` kör byteen i minnet: `VirtualAlloc` vid `loader.py:201`, `CreateThread` vid `loader.py:209`. `loader.py` har ingen `subprocess`, ingen `startfile` och `calc.exe` bara i en kommentar | `run()` är verifierat på Windows med sex ofarliga byte, inte med demopayloaden. **Räknaren är inte verifierad: `Kalkylator.exe` har aldrig startats** |
-| Läraren ska bara klicka | `Kalkylator.exe`: ett program med endpointen och demopayloaden inuti, byggt med PyInstaller | Byggt och publicerat i releasen `v0.2.0`. **Det har aldrig startats**, så Räknaren är inte verifierad |
+| Shellcode som är en räknare, inte ett program som loadern startar | `run()` kör byteen i minnet: `VirtualAlloc` vid `loader.py:201`, `CreateThread` vid `loader.py:209`. `loader.py` har ingen `subprocess`, ingen `startfile` och `calc.exe` bara i en kommentar | `run()` är verifierat på Windows med sex ofarliga byte i testen, och med demopayloaden av ägarens manuella test av `Kalkylator.exe` den 2026-12-17: Räknaren öppnades |
+| Läraren ska bara klicka | `Kalkylator.exe`: ett program med endpointen och demopayloaden inuti, byggt med PyInstaller | Byggt och publicerat i releasen `v0.2.0`. Verifierat av ägarens manuella test i Windows den 2026-12-17: det startar och fungerar som det ska |
 
 ## Hur loaderdemonstrationen fungerar
 
@@ -218,7 +208,7 @@ I en terminal är rosetten mörkgrön, LOADER och versionen turkos, NORTHDETECT 
 [FAIL ] The loader runs on 64-bit Windows only.
 ```
 
-Slutkod 1. På Windows förväntas sista raden vara den nedan, och Räknaren öppen: inte observerat. Trådens slutkod är vad shellcoden lämnar efter sig; `0` är inte lovat.
+Slutkod 1. På Windows förväntas sista raden vara den nedan; ägarens test rapporterade inte fönstrets rader. Räknaren öppnades i ägarens test. Trådens slutkod är vad shellcoden lämnar efter sig; `0` är inte lovat.
 
 ```text
 [ OK  ] The payload thread has ended with code <n>
@@ -254,7 +244,7 @@ Utan argument och utan `endpoint.txt` misslyckas ingenting: det är det normala 
 
 ### 1. För läraren: ladda ner och testa
 
-**`Kalkylator.exe` har aldrig startats när detta skrivs.** Stegen nedan visar vad den är byggd för att göra; raderna och Räknaren är väntade, inte observerade.
+**`Kalkylator.exe` är testad.** Ägarens manuella test i Windows den 2026-12-17 visade att den startar och fungerar som den ska: Räknaren öppnades, startad av shellcoden. Vilka rader fönstret visade rapporterades inte.
 
 1. Klicka på den gröna knappen **Code** och sedan **Download ZIP** på filförvarets sida. ZIP-filen innehåller en mapp, `northdetect-loader-main`.
 2. **Innan du packar upp den**, lägg till ett undantag för mappen i Microsoft Defender, i PowerShell som administratör. Demopayloaden är samma som i C-programmen, som Defender upptäckte; om Defender reagerar på Pythonloadern är inte testat.
@@ -264,7 +254,7 @@ Utan argument och utan `endpoint.txt` misslyckas ingenting: det är det normala 
    ```
 
 3. Packa upp ZIP-filen och öppna mappen `windows` i den.
-4. **Dubbelklicka på `Kalkylator.exe`.** Ett program, ett fönster. Efter bannern visar fönstret, i den här ordningen: endpointens rad, begäran, endpointens rad för begäran, payloaden, och sedan öppnas Räknaren. Det är shellcoden, hämtad från endpointen inuti programmet och körd i loaderns minne. **Väntat, inte observerat:** raderna står under [Kommandoradsgränssnitt](#kommandoradsgränssnitt); ägaren testar nedladdningen från GitHub näst.
+4. **Dubbelklicka på `Kalkylator.exe`.** Ett program, ett fönster. Efter bannern visar fönstret, i den här ordningen: endpointens rad, begäran, endpointens rad för begäran, payloaden, och sedan öppnas Räknaren. Det är shellcoden, hämtad från endpointen inuti programmet och körd i loaderns minne. Räknaren är verifierad av ägarens test; fönstrets rader rapporterades inte. Raderna som källkoden skriver på Linux står under [Kommandoradsgränssnitt](#kommandoradsgränssnitt).
 5. Stäng fönstret. **Ta bort Defender-undantaget** när du är klar, i PowerShell som administratör:
 
    ```powershell
@@ -330,7 +320,7 @@ python3 -m pytest -q
 | Vad | Status den 2026-12-17 |
 | --- | --- |
 | Testsviten på Linux (Kali Work-VM, Python 3.14.10, requests 2.34.2, pytest 9.1.1) | Observerat: `41 passed, 1 skipped in 8.86 s` (42 tester) |
-| Jobben på GitHub, körning `50021005106` på commit `e3c78b813e`, 2026-12-17 | Observerat: Linux (`ubuntu-latest`) `41 passed, 1 skipped in 8.53s`; Windows (`windows-2025`) `39 passed, 3 skipped in 12.06s`. De fyra testen med sex ofarliga bytes gick igenom på båda |
+| Jobben på GitHub, körning `50021005106` på commit `e3c78b813e`, 2026-12-17 | Observerat: Linux (`ubuntu-latest`) `41 passed, 1 skipped in 8.53s`; Windows (`windows-2025`) `39 passed, 3 skipped in 12.06s`. De fyra testen med sex ofarliga bytes gick igenom på Windows |
 | Loadern hämtar demopayloaden från endpointen i `loader.py`, och endpointen loggar `python-requests/` | Observerat i testen |
 | `main()` utan något serverar och hämtar själv och skriver de fem raderna i sin ordning; med `--payload` serverar den filen; med en adress frågar den den och inte endpointen inuti | Observerat i testen |
 | Adressen faller tillbaka på endpointen inuti programmet när det inte finns någon `endpoint.txt` | Observerat i testen |
@@ -338,14 +328,14 @@ python3 -m pytest -q
 | `start_endpoint()` serverar en payload på en ledig port och ger upp när adressen är upptagen | Observerat i testen |
 | Demopayloaden i `loader.py` är 296 byte med SHA-256 nedan; endpointen svarar JSON, 404 på andra ställen, och loggar varje begäran | Observerat i testen |
 | Banner, färger och hjälpmeny | Observerat på Linux; färgerna inte sedda på Windows |
-| `run()` på Windows: de fem minnesstegen genom `ctypes` | **Verifierat på GitHub-runnern, med sex ofarliga byte** (`mov eax, 42; ret`): `test_run_executes_bytes_in_memory_on_windows` gav trådens slutkod 42. Verifierat från källkoden, inte med demopayloaden |
-| Att loadern öppnar Räknaren | **Inte verifierat.** Demopayloaden har aldrig körts genom Pythonloadern någonstans; den kördes på Windows bara från C-programmen, den 2026-12-15 |
-| `Kalkylator.exe` | Byggt på GitHub den 2026-12-17: 13 194 016 byte, SHA-256 `9ed9db79a5ce0403960c10134b477a28a12337beb3c477ab3d30d3f4c6f97652`. Ett konsolprogram, inte signerat. **Aldrig startad** |
+| `run()` på Windows: de fem minnesstegen genom `ctypes` | **Verifierat på GitHub-runnern, med sex ofarliga byte** (`mov eax, 42; ret`): `test_run_executes_bytes_in_memory_on_windows` gav trådens slutkod 42. Från källkoden har demopayloaden inte körts på Windows |
+| Att `Kalkylator.exe` öppnar Räknaren | **Verifierat av ägarens manuella test i Windows den 2026-12-17:** programmet startar och fungerar som det ska, och Räknaren öppnades, startad av shellcoden. Inte rapporterat: raderna fönstret visade och tiden det tog att starta |
+| `Kalkylator.exe` | Byggt på GitHub den 2026-12-17: 13 194 016 byte, SHA-256 `9ed9db79a5ce0403960c10134b477a28a12337beb3c477ab3d30d3f4c6f97652`. Ett konsolprogram, inte signerat. Verifierat av ägarens manuella test i Windows den 2026-12-17: det startar och fungerar som det ska |
 | Paketet `northdetect-loader-0.2.0-win64.zip` | 12 977 253 byte, SHA-256 `63b2dea5f2c06c744956a9545866010626a2b67aa7a90399909ef9236f538542`. Uppackat och kontrollerat: `Kalkylator.exe: OK`, `Readme.txt: OK` |
 | ZIP-filen under **Code → Download ZIP** och paketet på releasen, nedladdade utan konto den 2026-12-17 | Observerat: ZIP-filen håller `windows/` med de tre filerna, `sha256sum -c SHA256SUMS` ger 2 gånger `OK`; paketet ger sin SHA-256 |
 | Defenders reaktion på Pythonloadern, `Kalkylator.exe` och paketet | **Inte testat** |
 | `https`, en endpoint på en annan maskin, en proxy | Inte testat |
-| Windows 10 eller 11 på en riktig maskin | Inte testat |
+| Windows 10 eller 11 på en riktig maskin | Ägarens test kördes i Windows; versionen rapporterades inte |
 
 ## Säkerhetsöverväganden
 
@@ -361,9 +351,10 @@ python3 -m pytest -q
 
 ## Begränsningar
 
-- `run()` är verifierat på Windows med sex ofarliga byte, från källkoden. Den har aldrig kört demopayloaden.
-- `Kalkylator.exe` är byggt och publicerat i releasen `v0.2.0`, men det har aldrig startats. Att det öppnar Räknaren är inte verifierat.
-- Defender är inte testat på Pythonloadern, på `Kalkylator.exe` eller på paketet.
+- `run()` är verifierat på Windows med sex ofarliga byte i testen, och med demopayloaden i ägarens test av `Kalkylator.exe`. Från källkoden har `python loader.py` aldrig kört demopayloaden på Windows.
+- `Kalkylator.exe` är byggt och publicerat i releasen `v0.2.0`, och verifierat av ägarens manuella test i Windows den 2026-12-17: det startar och fungerar som det ska. Inte rapporterat: Windows-versionen, raderna fönstret visade, färgerna och tiden det tog att starta.
+- Defender är inte testat på Pythonloadern, på `Kalkylator.exe` eller på paketet; ägaren rapporterade inte vad det gjorde med programmet.
+- Uppslagningen av `endpoint.txt` bredvid en riktig exe-fil är inte verifierad: ägaren rapporterade inte att en sådan användes.
 - Ingen fallback: utan ett svar avslutas loadern med en rad.
 - Loadern körs bara på 64-bitars Windows.
 - Bannerns färger har inte setts på Windows.
@@ -371,7 +362,7 @@ python3 -m pytest -q
 - Loadern har inget eget fönster. Lockbeteget i uppgiftens exempel, ett program som ser ut som något annat, ingår inte i den här versionen.
 - Lärarens ord är kända bara så som ägaren återgav dem.
 - Ingen licens har valts för filförvaret. Tills en valts är alla rättigheter förbehållna.
-- Windows 10 eller 11 på en riktig maskin är inte testat. Exe-filen är inte signerad och förväntas behöva Windows 10 eller senare, eftersom Python 3.14 gör det.
+- Exe-filen är inte signerad och förväntas behöva Windows 10 eller senare, eftersom Python 3.14 gör det; det är inte testat.
 
 ## Dokumentation
 

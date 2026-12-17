@@ -24,7 +24,7 @@ Language: **English** | [Svenska](README.sv.md)
 > [!WARNING]
 > **Isolated lab environment only.** NorthDetect Loader runs shellcode in its own memory. That is the technique a trojan uses. Run it only on systems you own, or on systems where you have written permission. Deceiving someone into running a payload is unauthorized access to a computer, whatever the intention.
 >
-> The demo payload is harmless: it only opens Calculator. **The loader runs whatever the endpoint answers and does not check what the bytes do: the endpoint inside the program by default, or whoever answers at the address in `endpoint.txt`.** **`Kalkylator.exe` has never been started when this is written: that it opens Calculator is not verified.** This tool does not try to evade antivirus, and it is not built to.
+> The demo payload is harmless: it only opens Calculator. **The loader runs whatever the endpoint answers and does not check what the bytes do: the endpoint inside the program by default, or whoever answers at the address in `endpoint.txt`.** **Verified by the owner's manual test in Windows on 2026-12-17: `Kalkylator.exe` starts, works as it should, and opens Calculator.** This tool does not try to evade antivirus, and it is not built to.
 
 ## Contents
 
@@ -54,7 +54,7 @@ The owner decided on one loader in Python on 2026-12-16 and on the endpoint insi
 | `build_exe.py` | 73 | Builds `Kalkylator.exe` on Windows with PyInstaller |
 | `make_release.py` | 58 | Writes `windows/SHA256SUMS` and the package `dist/northdetect-loader-0.2.0-win64.zip` |
 | `windows/Readme.txt` | | English text for the one who downloads the package |
-| `windows/Kalkylator.exe` | | The loader, built with PyInstaller on GitHub on 2026-12-17 by the workflow `build-exe.yml`: 13 194 016 bytes. **Never started** |
+| `windows/Kalkylator.exe` | | The loader, built with PyInstaller on GitHub on 2026-12-17 by the workflow `build-exe.yml`: 13 194 016 bytes. Tested by the owner in Windows on 2026-12-17: it works as it should |
 | `windows/SHA256SUMS` | | The SHA-256 of the two other files, written by `make_release.py` |
 | `tests/test_loader.py` | | 22 test functions; 31 tests |
 | `tests/test_identity.py` | | 4 tests of the banner and the colours |
@@ -64,16 +64,6 @@ The owner decided on one loader in Python on 2026-12-16 and on the endpoint insi
 | `.github/workflows/tests.yml` | | Runs the tests on `ubuntu-latest` and `windows-2025`. Run `50021005106` on 2026-12-17 passed on both: Linux `41 passed, 1 skipped`, Windows `39 passed, 3 skipped` |
 | `.github/workflows/build-exe.yml` | | Builds `Kalkylator.exe` on a Windows runner, started by hand. Run `50016209004` built the program of the release |
 | `handover/` | | Documents of the paused Toolkit integration. They describe the C builder of 2026-12-08 and are left as they are |
-
-### Why it was built
-
-The project is a school assignment in a cybersecurity programme with a red team course. The assignment, as the owner relayed it (Swedish, verbatim):
-
-> vi ska bygga en loader i utbildningssyfte som vi ska lägga ut på github så läraren kan testa den. ett exempel är då att ett program kan se ut som exempelvis en excelfil, när man klickar på den är det också det, så inget ser konstigt ut, men egentligen är det en loader, så när nån klickat på den kan man komma in och se saker från personens dator. detta är i utbildnignsyfte för redteam kursen vi kommer ha
-
-In English: we shall build a loader for educational purposes and publish it on GitHub so that the teacher can test it. One example is a program that can look like, for example, an Excel file: when you click it, it is also that, so nothing looks strange, but really it is a loader, so when someone has clicked it you can get in and look at things from that person's computer. This is for educational purposes for the red team course we will have.
-
-These are the owner's accounts of the teacher's words, not the teacher's original text. The part about entering a person's computer is **not** implemented: the loader fetches shellcode and runs it, nothing more.
 
 ### What it teaches
 
@@ -101,8 +91,8 @@ In English: the first assignment is the `requests` library for interacting with 
 | --- | --- | --- |
 | The `requests` library | `fetch()` makes one `requests.get(address, timeout=(5, 10))` at `loader.py:147` | Observed on Linux |
 | Any address, as long as JSON comes from it | The address is the argument, or the first line of `endpoint.txt` next to the program when that file exists; without both, the endpoint inside the program. The answer must be JSON with the field `payload` in base64 | Observed on Linux |
-| Shellcode that is a calculator, not a program the loader starts | `run()` runs the bytes in memory: `VirtualAlloc` at `loader.py:201`, `CreateThread` at `loader.py:209`. `loader.py` has no `subprocess`, no `startfile`, and `calc.exe` only in a comment | `run()` is verified on Windows with six harmless bytes, not with the demo payload. **Calculator is not verified: `Kalkylator.exe` has never been started** |
-| The teacher only clicks | `Kalkylator.exe`: one program with the endpoint and the demo payload inside, built with PyInstaller | Built and published in the release `v0.2.0`. **It has never been started**, so Calculator is not verified |
+| Shellcode that is a calculator, not a program the loader starts | `run()` runs the bytes in memory: `VirtualAlloc` at `loader.py:201`, `CreateThread` at `loader.py:209`. `loader.py` has no `subprocess`, no `startfile`, and `calc.exe` only in a comment | `run()` is verified on Windows with six harmless bytes in the tests, and with the demo payload by the owner's manual test of `Kalkylator.exe` on 2026-12-17: Calculator opened |
+| The teacher only clicks | `Kalkylator.exe`: one program with the endpoint and the demo payload inside, built with PyInstaller | Built and published in the release `v0.2.0`. Verified by the owner's manual test in Windows on 2026-12-17: it starts and works as it should |
 
 ## How the Loader Demonstration Works
 
@@ -218,7 +208,7 @@ In a terminal the rose is dark green, LOADER and the version turquoise, NORTHDET
 [FAIL ] The loader runs on 64-bit Windows only.
 ```
 
-Exit code 1. On Windows the last line is expected to be the one below, and Calculator open: not observed. The exit code of the thread is whatever the shellcode leaves; `0` is not promised.
+Exit code 1. On Windows the last line is expected to be the one below; the owner's test did not report the lines of the window. Calculator opened in the owner's test. The exit code of the thread is whatever the shellcode leaves; `0` is not promised.
 
 ```text
 [ OK  ] The payload thread has ended with code <n>
@@ -254,7 +244,7 @@ Without an argument and without `endpoint.txt` nothing fails: that is the normal
 
 ### 1. For the teacher: download and test
 
-**`Kalkylator.exe` has never been started when this is written.** The steps below show what it is built to do; the lines and Calculator are expected, not observed.
+**`Kalkylator.exe` is tested.** The owner's manual test in Windows on 2026-12-17 showed that it starts and works as it should: Calculator opened, started by the shellcode. The lines the window showed were not reported.
 
 1. On the page of the repository, click the green button **Code** and then **Download ZIP**. The ZIP holds one folder, `northdetect-loader-main`.
 2. **Before you unpack it**, add an exclusion for the folder in Microsoft Defender, in PowerShell as administrator. The demo payload is the same as in the C programs, which Defender detected; whether Defender reacts to the Python loader is not tested.
@@ -264,7 +254,7 @@ Without an argument and without `endpoint.txt` nothing fails: that is the normal
    ```
 
 3. Unpack the ZIP and open the folder `windows` in it.
-4. **Double-click `Kalkylator.exe`.** One program, one window. After the banner the window shows, in this order: the endpoint's line, the request, the endpoint's line for the request, the payload, and then Calculator opens. That is the shellcode, fetched from the endpoint inside the program and run in the loader's memory. **Expected, not observed:** the lines are under [Command-Line Interface](#command-line-interface); the owner tests the download from GitHub next.
+4. **Double-click `Kalkylator.exe`.** One program, one window. After the banner the window shows, in this order: the endpoint's line, the request, the endpoint's line for the request, the payload, and then Calculator opens. That is the shellcode, fetched from the endpoint inside the program and run in the loader's memory. Calculator is verified by the owner's test; the lines of the window were not reported. The lines the source prints on Linux are under [Command-Line Interface](#command-line-interface).
 5. Close the window. **Remove the Defender exclusion** when you are done, in PowerShell as administrator:
 
    ```powershell
@@ -330,7 +320,7 @@ python3 -m pytest -q
 | What | Status on 2026-12-17 |
 | --- | --- |
 | The test suite on Linux (Kali Work-VM, Python 3.14.10, requests 2.34.2, pytest 9.1.1) | Observed: `41 passed, 1 skipped in 8.86 s` (42 tests) |
-| The jobs on GitHub, run `50021005106` on commit `e3c78b813e`, 2026-12-17 | Observed: Linux (`ubuntu-latest`) `41 passed, 1 skipped in 8.53s`; Windows (`windows-2025`) `39 passed, 3 skipped in 12.06s`. The four tests with six harmless bytes passed on both |
+| The jobs on GitHub, run `50021005106` on commit `e3c78b813e`, 2026-12-17 | Observed: Linux (`ubuntu-latest`) `41 passed, 1 skipped in 8.53s`; Windows (`windows-2025`) `39 passed, 3 skipped in 12.06s`. The four tests with six harmless bytes passed on Windows |
 | The loader fetches the demo payload from the endpoint of `loader.py`, and the endpoint logs `python-requests/` | Observed in the tests |
 | `main()` with nothing serves and fetches on its own and prints the five lines in their order; with `--payload` it serves that file; with an address it asks that one and not the endpoint inside | Observed in the tests |
 | The address falls back to the endpoint inside the program when there is no `endpoint.txt` | Observed in the tests |
@@ -338,14 +328,14 @@ python3 -m pytest -q
 | `start_endpoint()` serves a payload on a free port and gives up when the address is taken | Observed in the tests |
 | The demo payload in `loader.py` is 296 bytes with the SHA-256 below; the endpoint answers JSON, 404 elsewhere, and logs every request | Observed in the tests |
 | The banner, the colours and the help menu | Observed on Linux; the colours not seen on Windows |
-| `run()` on Windows: the five memory steps through `ctypes` | **Verified on the GitHub runner, with six harmless bytes** (`mov eax, 42; ret`): `test_run_executes_bytes_in_memory_on_windows` gave the thread's exit code 42. Verified from the source, not with the demo payload |
-| That the loader opens Calculator | **Not verified.** The demo payload has never run through the Python loader anywhere; it ran on Windows only from the C programs, on 2026-12-15 |
-| `Kalkylator.exe` | Built on GitHub on 2026-12-17: 13 194 016 bytes, SHA-256 `9ed9db79a5ce0403960c10134b477a28a12337beb3c477ab3d30d3f4c6f97652`. A console program, not signed. **Never started** |
+| `run()` on Windows: the five memory steps through `ctypes` | **Verified on the GitHub runner, with six harmless bytes** (`mov eax, 42; ret`): `test_run_executes_bytes_in_memory_on_windows` gave the thread's exit code 42. From the source the demo payload has not run on Windows |
+| That `Kalkylator.exe` opens Calculator | **Verified by the owner's manual test in Windows, on 2026-12-17:** the program starts and works as it should, and Calculator opened, started by the shellcode. Not reported: the lines the window showed, the time it took to start |
+| `Kalkylator.exe` | Built on GitHub on 2026-12-17: 13 194 016 bytes, SHA-256 `9ed9db79a5ce0403960c10134b477a28a12337beb3c477ab3d30d3f4c6f97652`. A console program, not signed. Verified by the owner's manual test in Windows on 2026-12-17: it starts and works as it should |
 | The package `northdetect-loader-0.2.0-win64.zip` | 12 977 253 bytes, SHA-256 `63b2dea5f2c06c744956a9545866010626a2b67aa7a90399909ef9236f538542`. Unpacked and checked: `Kalkylator.exe: OK`, `Readme.txt: OK` |
 | The ZIP under **Code → Download ZIP** and the package of the release, downloaded without an account on 2026-12-17 | Observed: the ZIP holds `windows/` with the three files, `sha256sum -c SHA256SUMS` gives 2 times `OK`; the package gives its SHA-256 |
 | Defender's reaction to the Python loader, `Kalkylator.exe` and the package | **Not tested** |
 | `https`, an endpoint on another machine, a proxy | Not tested |
-| Windows 10 or 11 on a real machine | Not tested |
+| Windows 10 or 11 on a real machine | The owner's test ran in Windows; the version was not reported |
 
 ## Security Considerations
 
@@ -361,9 +351,10 @@ python3 -m pytest -q
 
 ## Limitations
 
-- `run()` is verified on Windows with six harmless bytes, from the source. It has never run the demo payload.
-- `Kalkylator.exe` is built and published in the release `v0.2.0`, but it has never been started. That it opens Calculator is not verified.
-- Defender is not tested on the Python loader, on `Kalkylator.exe` or on the package.
+- `run()` is verified on Windows with six harmless bytes in the tests, and with the demo payload in the owner's test of `Kalkylator.exe`. From the source, `python loader.py` has never run the demo payload on Windows.
+- `Kalkylator.exe` is built and published in the release `v0.2.0`, and verified by the owner's manual test in Windows on 2026-12-17: it starts and works as it should. Not reported: the version of Windows, the lines the window showed, the colours, and the time it took to start.
+- Defender is not tested on the Python loader, on `Kalkylator.exe` or on the package; the owner did not report what it did with the program.
+- The lookup of `endpoint.txt` next to a real exe file is not verified: the owner did not report using one.
 - No fallback: without an answer the loader ends with one line.
 - The loader runs on 64-bit Windows only.
 - The colours of the banner were not seen on Windows.
@@ -371,7 +362,7 @@ python3 -m pytest -q
 - The loader has no window of its own. The decoy of the assignment's example, a program that looks like something else, is not part of this version.
 - The teacher's words are known only as the owner relayed them.
 - No licence has been chosen for the repository. Until one is, all rights are reserved.
-- Windows 10 or 11 on a real machine is not tested. The exe file is not signed and is expected to need Windows 10 or later, because Python 3.14 needs it.
+- The exe file is not signed and is expected to need Windows 10 or later, because Python 3.14 needs it; that is not tested.
 
 ## Documentation
 

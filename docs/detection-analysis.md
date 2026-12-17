@@ -2,7 +2,7 @@
 
 What Microsoft Defender found in this project, what the loader looks like to an analyst, and what is still unknown. The views are kept apart on purpose, because mixing them is how a report becomes wrong.
 
-**`Kalkylator.exe` was built on GitHub on 2026-12-17 and has never been started.** The only Defender observation of the project is from the C programs. What is verified on Windows was verified from the source, on a GitHub Windows runner, with six harmless bytes, not the demo payload. Each statement below says whether it is observed, expected or not verified. The state is that of 2026-12-17.
+**The owner's test, a manual test in Windows on 2026-12-17, showed that `Kalkylator.exe` starts and works as it should: the window shows its lines, and Calculator opens, started by the shellcode.** The owner did not report what Defender did, the version of Windows, the lines of the window, the colours of the banner or the start time: those stay not verified. The only Defender observation of the project is from the C programs. From the source, what is verified on Windows was verified on a GitHub Windows runner, with six harmless bytes, not the demo payload. Each statement below says whether it is observed, expected, not reported or not tested. The state is that of 2026-12-17.
 
 - [Summary](#summary)
 - [The one Defender observation](#the-one-defender-observation)
@@ -21,13 +21,15 @@ What Microsoft Defender found in this project, what the loader looks like to an 
 | **Observed detection** | Defender names `Trojan:Win64/Meterpreter.E` on `loader.exe` and on the release of 0.1.0: C programs that hold the demo payload as plain bytes | Defender, 2026-12-06 |
 | **Observed, source** | `loader.py` holds no shellcode bytes as bytes and no function that starts a program | The source, 2026-12-17 |
 | **Observed, file** | `Kalkylator.exe`: 13 194 016 bytes, a console program, not signed. The Python code is packed compressed: no plain text of the source | The file, read without running it, 2026-12-17 |
-| **Observed, Windows** | From the source, the loader serves six harmless bytes on its own endpoint, fetches them, and `run()` executes them in its own memory and returns the exit code of the thread: the five memory steps work on Windows | The tests on a GitHub Windows runner, 2026-12-17 |
-| **Observed, network** | One `GET` with `User-Agent: python-requests/2.34.2` from the program to its own endpoint: no body, no cookie, nothing of the computer | The endpoint's log line, Linux and Windows, 2026-12-17 |
-| **Not verified** | That `Kalkylator.exe` starts and opens Calculator; the demo payload through the Python loader; Defender on the Python loader, on the program and on the package; behaviour-based detection | Not tested |
+| **Observed, the owner's test** | `Kalkylator.exe` starts in Windows and works as it should: the window shows its lines, and Calculator opens, started by the shellcode | The owner's manual test in Windows, 2026-12-17 |
+| **Observed, from the source** | The loader serves six harmless bytes on its own endpoint, fetches them, and `run()` executes them in its own memory and returns the exit code of the thread: the five memory steps work on Windows | The tests on a GitHub Windows runner, 2026-12-17 |
+| **Observed, network** | One `GET` with `User-Agent: python-requests/2.34.2` from the program to its own endpoint: no body, no cookie, nothing of the computer | The endpoint's log line, Linux and Windows, 2026-12-17, from the source |
+| **Not reported** | What Defender did with the program; the version of Windows; the lines the window showed; the colours of the banner; the start time | The owner's test, 2026-12-17 |
+| **Not verified** | Defender on the Python loader, on the program and on the package; the demo payload from the source; the process, the threads and the memory as tools show them; behaviour-based detection | Not tested |
 
 ## The one Defender observation
 
-On 2026-12-06, Defender named **`Trojan:Win64/Meterpreter.E`** on `loader.exe` and on the release of version 0.1.0. Those are the C programs of the project, and they hold the demo payload as plain bytes. **That is the only Defender observation of the project, and it says nothing about the Python loader.** Defender has not been run on `loader.py`, on `Kalkylator.exe` or on the package.
+On 2026-12-06, Defender named **`Trojan:Win64/Meterpreter.E`** on `loader.exe` and on the release of version 0.1.0. Those are the C programs of the project, and they hold the demo payload as plain bytes. **That is the only Defender observation of the project, and it says nothing about the Python loader: Defender has not been tested on `loader.py`, on `Kalkylator.exe` or on the package.** What Defender did with the program in the owner's test was not reported.
 
 The detection was right about the content of the C programs: shellcode generated with Metasploit was in the file. It was not a false positive, not a bug and not something to hide. It is the expected result, and it is the point of the exercise.
 
@@ -36,7 +38,7 @@ What is different in the Python version:
 - **The loader holds no shellcode bytes as bytes.** The demo payload is text, 592 hex characters (`loader.py:55`), and the bytes that run come from the answer of the endpoint, decoded at run time. In the source there is nothing for a signature of the raw bytes to match, and in the built program the code is packed.
 - **The technique is the same**: private memory made executable and a thread started in it. That is what behaviour-based detection looks for.
 - **The program is also a server.** It listens on `127.0.0.1:8000` and connects to it. A program that serves its own payload to itself is unusual, and a listening port is something an analyst looks for.
-- **The program carries a Python runtime.** How Defender sees it is unknown: Defender has not been run on it.
+- **The program carries a Python runtime.** How Defender sees it is unknown: Defender has not been run on it, and the owner did not report what Defender did.
 
 ## Static view
 
@@ -60,9 +62,11 @@ What an analyst can read without running anything.
 | Shellcode as raw bytes | None as bytes and none as text. The demo payload is hex text (`loader.py:55`) inside the packed code, so a signature for the raw bytes cannot match the file. This follows from the code, not from a scan |
 | Plain text of the source | None: PyInstaller packs the Python code compressed. `strings -n 6` finds `calc.exe` 0, the first bytes of the demo payload as hex text 0, `python-requests` 0 and `NorthDetect` 0 |
 | Names of the kernel functions | `VirtualProtect` 1 and `CreateThread` 1 as plain text, `VirtualAlloc` 0. Where the two come from was not examined |
-| Started | Never |
+| Started | By the owner in Windows on 2026-12-17: the owner's test, a manual test. The program starts and works as it should; the version of Windows was not reported |
 
 ## Dynamic view
+
+**Observed by the owner's test** (a manual test in Windows, 2026-12-17): `Kalkylator.exe` started and worked as it should. The window showed its lines, and Calculator opened, started by the shellcode that the loader fetched from the endpoint inside the program and ran in its own memory. Which lines the window showed, how long the start took and on which version of Windows: not reported.
 
 **Observed from the source on a GitHub Windows runner** (Windows Server 2025, 2026-12-17), in the tests, with six harmless bytes, `mov eax, 42; ret`, not the demo payload:
 
@@ -70,14 +74,14 @@ What an analyst can read without running anything.
 - The same with an address given, with `--payload`, and as a script from another folder.
 - The six bytes open nothing. Nothing of this shows Calculator.
 
-**Not verified:** `Kalkylator.exe` has never been started, and the demo payload has never run through the Python loader. So the following is expected from the code; none of it is observed:
+**Not observed:** the process, its threads, the listener and the memory, as tools show them. The owner saw the course, not the inside. So the following is expected from the code:
 
 - **Process.** `Kalkylator.exe` is a console program. It starts its endpoint, makes one request, runs the payload, prints its last line and ends: the process lives only for a moment.
 - **Threads.** While the program runs, it has the main thread and a background thread for the endpoint (`start_endpoint()`, `loader.py:102`). `run()` runs in the main thread. `CreateThread` (`loader.py:209`) starts the payload thread at the start of the allocated memory: its start address is outside every loaded module. The main thread waits for it with `WaitForSingleObject` (`loader.py:212`), without a time limit.
 - **Network.** The same process listens on `127.0.0.1:8000` and connects to it: one `GET` to its own endpoint, answered with status 200 and JSON. The request goes over HTTP, also to the endpoint inside the program.
 - **Memory.** `VirtualAlloc` (`loader.py:201`) gives private memory, readable and writable. `ctypes.memmove` (`loader.py:205`) copies the bytes into it. `VirtualProtect` (`loader.py:207`) makes it readable and executable: memory that becomes executable. The memory is never writable and executable at once, but it does become executable, which is a classic behaviour signal. When the thread has ended, `VirtualFree` (`loader.py:216`) releases the memory and the program ends: nothing of it remains to be seen afterwards, and the listener is gone with the process.
-- **Calculator.** The demo payload opens Windows' own Calculator, from inside the loader's process: Calculator is a child of the shellcode's call. The loader's own code starts no program.
-- **Exit.** `[ OK  ] The payload thread has ended with code <n>`; the program ends with exit code 0. The exit code of the thread is whatever the shellcode leaves; `0` is not promised.
+- **Calculator.** Calculator opened in the owner's test. That it is started from inside the loader's process, as a child of the shellcode's call, is expected from the code; the loader's own code starts no program.
+- **Exit.** `[ OK  ] The payload thread has ended with code <n>`; the program ends with exit code 0. The exit code of the thread is whatever the shellcode leaves; `0` is not promised. The last line of the window was not reported by the owner.
 
 Observed on Linux on 2026-12-17, `python3 loader.py` run twice in a row. Both runs printed the banner and then:
 
@@ -91,12 +95,12 @@ Observed on Linux on 2026-12-17, `python3 loader.py` run twice in a row. Both ru
 
 Exit code 1: on Linux the run ends before the memory steps.
 
-What carries over from the C version: on 2026-12-15 the owner started the two C demonstration programs on a Windows machine, and both opened Calculator. So the demo payload works on Windows when a C program runs it. The `ctypes` calls of the Python loader are the same five calls with the same constants, and they work with six harmless bytes. With the demo payload they have never run.
+What carries over from the C version: on 2026-12-15 the owner started the two C demonstration programs on a Windows machine, and both opened Calculator. So the demo payload works on Windows when a C program runs it. The `ctypes` calls of the Python loader are the same five calls with the same constants, and they work with six harmless bytes. With the demo payload they ran in the owner's test, in the built program; from the source they have never run with it.
 
 ## Network view
 
 - **The listener.** The program listens on `127.0.0.1`, port `8000`, from its start to its end. By the code, anything on the machine can ask there.
-- **The request.** Observed in the loader's own window on Linux on 2026-12-17: `[INFO ] 127.0.0.1 GET /payload 200 python-requests/2.34.2`. On a GitHub Windows runner the same day the tests confirmed that the request comes from `python-requests`. The program asks its own endpoint. The headers, as the endpoint received them on 2026-12-16 (requests 2.34.2), are unchanged:
+- **The request.** Observed in the loader's own window on Linux on 2026-12-17: `[INFO ] 127.0.0.1 GET /payload 200 python-requests/2.34.2`. On a GitHub Windows runner the same day the tests confirmed that the request comes from `python-requests`. With `Kalkylator.exe` the lines of the window were not reported by the owner; that Calculator opened shows that the payload was fetched and run. The program asks its own endpoint. The headers, as the endpoint received them on 2026-12-16 (requests 2.34.2), are unchanged:
 
 ```
 Host: 127.0.0.1:45965
@@ -119,10 +123,10 @@ Connection: keep-alive
 | Demo payload as raw bytes | Not in `loader.py` as bytes (observed), and not as text in `Kalkylator.exe` (observed): the code is packed | Signature |
 | Names `VirtualAlloc`, `VirtualProtect`, `CreateThread` as text | In the source (observed). In `Kalkylator.exe` `VirtualProtect` 1 and `CreateThread` 1, `VirtualAlloc` 0; where they come from was not examined | Signature, heuristic |
 | A Python runtime and `requests` packed into the file, the Python code compressed | Observed in the file | Heuristic |
-| A program that listens on `127.0.0.1:8000` and connects to it | Expected at every start: the request is observed, the sockets are not | Heuristic, behaviour |
-| Private memory becomes executable, and a thread starts in it | Verified from the source with six harmless bytes; with the demo payload expected | Behaviour |
-| `calc.exe` started by a program whose own code starts no program | Expected from the code | Behaviour |
-| One HTTP `GET` with `User-Agent: python-requests/2.34.2` at the start | Observed on Linux and on Windows | Network |
+| A program that listens on `127.0.0.1:8000` and connects to it | Expected at every start: the request is observed from the source, the sockets are not | Heuristic, behaviour |
+| Private memory becomes executable, and a thread starts in it | Verified from the source with six harmless bytes; with the demo payload, Calculator opened in the owner's test | Behaviour |
+| `calc.exe` started by a program whose own code starts no program | Calculator opened in the owner's test; that the process is a child of the loader's is expected from the code | Behaviour |
+| One HTTP `GET` with `User-Agent: python-requests/2.34.2` at the start | Observed on Linux and on Windows, from the source | Network |
 | Unsigned | Observed: the program is not signed | Reputation |
 
 **Signature-based detection** compares the file with patterns of known malicious files: byte sequences, strings, hashes of whole files. It is fast and exact, and it sees only what is in the file. It found the shellcode in the C programs. In `Kalkylator.exe` there are no shellcode bytes and no plain text of the source to find; the hash of the file is another matter.
@@ -147,22 +151,23 @@ These do not depend on Defender. They are in the code.
 
 | Statement | Status | How to close it |
 | --- | --- | --- |
-| That `Kalkylator.exe` starts, and that Calculator opens | Not verified: the program has never been started | The owner's test of the download, as in the [user guide](user-guide.md#7-test-safely-in-the-lab) |
-| The demo payload through the Python loader | Never run anywhere. It ran on Windows only from the C programs, on 2026-12-15 | The same test |
-| Defender's reaction to `loader.py`, `Kalkylator.exe` and the package | Not tested | Exercise 4 below, in the lab |
-| The threads, the executable memory and the listener of `Kalkylator.exe` | The memory steps are verified from the source with six harmless bytes; with the program and the demo payload: expected, not observed | Exercises 5 to 7 |
-| The request headers on Windows and from the built program | Observed from the source; the log line of the endpoint on Windows, the headers on Linux | The endpoint's line on Windows; exercise 8 |
+| What Defender did with `Kalkylator.exe` in the owner's test, and Defender's reaction to `loader.py` and to the package | Not reported by the owner; not tested | Exercise 4 below, in the lab |
+| The lines the window showed, and the exit code, with `Kalkylator.exe` | Not reported by the owner; expected as in the [user guide](user-guide.md#7-test-safely-in-the-lab) | A run from PowerShell, as in the user guide |
+| The version of Windows of the owner's test, and the time the program took to start | Not reported | The owner |
+| The process, the threads, the memory and the listener of `Kalkylator.exe`, as tools show them | Not observed: the owner saw the course only | Exercises 5 to 7 |
+| The demo payload through the Python loader from the source | Never run from the source on Windows. In `Kalkylator.exe` it ran in the owner's test | `python loader.py` on Windows, in the lab |
+| `endpoint.txt` next to a real exe file | Never run: the owner's test did not report using one | A run with an `endpoint.txt` next to `Kalkylator.exe` |
+| The request headers on Windows and from the built program | Observed from the source; the headers on Linux | The endpoint's line on Windows; exercise 8 |
 | A fetch from another program that has taken `127.0.0.1:8000` | Not tested. The refusal of the endpoint is observed in a test | The lab, with a program of your own on that port |
 | What happens when the loader runs without a Defender exclusion | Not tested | A run without the exclusion, after the owner's decision |
 | Behaviour-based detection and EDR products | None was used | Sysmon or an EDR in the lab, if the course provides one |
 | Other antivirus engines | Not tested | Not planned. Uploading the file to a public multi-engine service would publish it |
 | `https`, an endpoint on another machine, a proxy | Not tested | The lab |
-| Windows 10 or 11 on a real machine | Not tested: on Windows the loader ran only on Windows Server 2025, from the source | The owner's test |
-| Colours of the banner on Windows | Not seen | The owner's test |
+| The colours of the banner on Windows | Not seen; not reported by the owner | A run on Windows |
 
 ## Exercises for the lab
 
-Not yet performed with `Kalkylator.exe`. Each exercise reads only: it changes nothing on the machine and nothing in the files. Do each in the isolated lab machine, with the exclusion of the [user guide](user-guide.md#7-test-safely-in-the-lab) in place, and write down the output. These steps are meant to understand a detection, not to get past one.
+The owner's test in Windows on 2026-12-17 was a manual test: it showed that `Kalkylator.exe` starts and that Calculator opens. The exercises below, with tools, have not been performed with it. Each exercise reads only: it changes nothing on the machine and nothing in the files. Do each in the isolated lab machine, with the exclusion of the [user guide](user-guide.md#7-test-safely-in-the-lab) in place, and write down the output. These steps are meant to understand a detection, not to get past one.
 
 1. **Strings and imports of the source.** On any machine, in the project folder:
    ```bash

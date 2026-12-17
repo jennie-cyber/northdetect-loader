@@ -2,7 +2,7 @@
 
 A walk through the code of the Python loader, for the owner who shall explain it to the teacher. Read it next to `loader.py`, one section at a time. Line numbers were measured on 2026-12-17 and name the line where a function or a statement starts.
 
-What has run and what has not: the endpoint inside the loader, the fetch, the command line and the failure lines were observed on Linux on 2026-12-17. `run()` needs 64-bit Windows, and it ran there on the same day, on the GitHub Windows runner: it executed six harmless bytes, `mov eax, 42; ret`, and gave the exit code 42. The demo payload has never run through the Python loader, and `Kalkylator.exe` has never been started: everything about that is what the code says, not a result. The results are in [test-results.md](test-results.md), and each test in [test-matrix.md](test-matrix.md).
+What has run and what has not: the endpoint inside the loader, the fetch, the command line and the failure lines were observed on Linux on 2026-12-17. `run()` needs 64-bit Windows, and it ran there on the same day, on the GitHub Windows runner: it executed six harmless bytes, `mov eax, 42; ret`, and gave the exit code 42. The same day the owner tested `Kalkylator.exe` by hand in Windows, the owner's test: the program starts and works as it should, and Calculator opens. The owner did not report the lines of the window. From the source, `python loader.py` with the demo payload has not run on Windows. The results are in [test-results.md](test-results.md), and each test in [test-matrix.md](test-matrix.md).
 
 ## 1. The picture in whole
 
@@ -50,7 +50,7 @@ Observed on Linux on 2026-12-17, with no argument and no `endpoint.txt`, the sam
 [FAIL ] The loader runs on 64-bit Windows only.
 ```
 
-The five lines in their order: the endpoint's line, the request, the endpoint's line for the request, the payload, and on Linux the refusal of `run()`. On Windows the last line is expected to be `[ OK  ] The payload thread has ended with code <n>`, and Calculator open: not observed, because `Kalkylator.exe` has never been started.
+The five lines in their order: the endpoint's line, the request, the endpoint's line for the request, the payload, and on Linux the refusal of `run()`. On Windows the last line is expected to be `[ OK  ] The payload thread has ended with code <n>`, and Calculator open: the owner's test did not report the lines of the window.
 
 The loader starts **no program of its own**. `loader.py` has no `subprocess`, no `startfile`, and the text `calc.exe` occurs once, in the comment above the demo payload: no code starts a program. Its imports are `argparse`, `base64`, `binascii`, `ctypes`, `hashlib`, `http.server`, `json`, `sys`, `threading`, `pathlib`, `requests` and `identity`. Calculator comes from the shellcode.
 
@@ -125,7 +125,7 @@ The file is optional: nothing ships it. Whoever wants another endpoint creates i
 
 An `endpoint.txt` that exists and is empty is an error: `[FAIL ] endpoint.txt is empty: write the address on one line`. The function does not check whether the address is valid. `fetch()` does, and refuses an address without `http://` or `https://`.
 
-The lookup next to a real exe file has not run: `Kalkylator.exe` has never been started.
+The lookup next to a real exe file: not reported by the owner, so not verified.
 
 ### `fetch()`: where `requests` is
 
@@ -178,7 +178,7 @@ Say it like this: "`requests.get` at line 147 sends one `GET`, also when the end
 
 ### `run()`: the five memory steps
 
-**Verified with six harmless bytes.** `run()` (`loader.py:176`) needs 64-bit Windows. On the GitHub Windows runner, on 2026-12-17, it executed six bytes, `mov eax, 42; ret`, in memory and gave the exit code 42: the five memory steps work. The demo payload has never run through this function, so what happens with it is what the code says, not a result.
+**Verified.** `run()` (`loader.py:176`) needs 64-bit Windows. On the GitHub Windows runner, on 2026-12-17, it executed six harmless bytes, `mov eax, 42; ret`, in memory and gave the exit code 42: the five memory steps work. With the demo payload it ran in the owner's test the same day: `Kalkylator.exe` works as it should, and Calculator opens. From the source, `python loader.py` with the demo payload has not run on Windows.
 
 The function starts with a guard. On any other system, or with a 32-bit Python, it raises `The loader runs on 64-bit Windows only.` (observed on Linux). Then `ctypes.WinDLL("kernel32")` gives the loader Windows' `kernel32.dll`, where the functions of the five steps live.
 
@@ -270,7 +270,7 @@ In a terminal on Linux the rose is dark green, LOADER and the version turquoise,
 - It runs `python -m PyInstaller --onefile --clean --noconfirm --name Kalkylator loader.py`. The program comes to `dist/Kalkylator.exe`; the intermediate files go to `dist/build`.
 - When PyInstaller fails, the last fifteen lines of its output are shown with `[FAIL ]`.
 
-The program is a console program: one window with the banner and the lines. It was built on 2026-12-17 by the workflow `.github/workflows/build-exe.yml`, on a GitHub Windows runner, in eleven seconds: 13 194 016 bytes, not signed. **It has never been started**, so its start time and its behaviour are unknown.
+The program is a console program: one window with the banner and the lines. It was built on 2026-12-17 by the workflow `.github/workflows/build-exe.yml`, on a GitHub Windows runner, in eleven seconds: 13 194 016 bytes, not signed. The owner started it by hand in Windows the same day, the owner's test: it works as it should. The time it took to start and the lines of the window were not reported.
 
 ### `make_release.py`: the package
 

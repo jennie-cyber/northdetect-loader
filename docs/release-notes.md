@@ -9,7 +9,7 @@ Prepared and applied for version 0.2.0 on 2026-12-17, after the owner's decision
 
 ## Release notes for v0.2.0
 
-The text of the release `v0.2.0` on GitHub, applied on 2026-12-17 with `--notes-file`. It is kept here as it was published; a next version changes it here first.
+The text of the release `v0.2.0` on GitHub. It was applied on 2026-12-17 with `--notes-file`, and applied again on 2026-12-17 after the owner's test, because the section **Verification status** changed.
 
 ````markdown
 Version 0.2.0 holds **one program, written in Python: `Kalkylator.exe`.** It serves the demo payload on an endpoint inside the program, fetches it from there with the library `requests`, and runs the bytes in its own memory on 64-bit Windows. The demo payload opens Windows' own Calculator and nothing else. **This release replaces the C programs published on 2026-12-15.** They were written in C and had a window of their own. The Python loader has no window and **no fallback**: the payload comes only from the endpoint that is asked, and without an answer the loader writes one line with the reason and ends.
@@ -77,7 +77,8 @@ Isolated lab environment only, or systems you have written permission to test. T
 
 - Observed on Linux, on the Work-VM, on 2026-12-17: the tests give `41 passed, 1 skipped` (42 tests); the program serves the demo payload on its own endpoint, fetches it (296 bytes) and ends before the memory steps, which need Windows.
 - Observed on a GitHub Windows runner (Windows Server 2025), on 2026-12-17, from the source: `39 passed, 3 skipped`. The four tests that run six harmless bytes in memory passed, so the memory steps work on Windows: `run()` executes bytes in the loader's own memory and returns the exit code of the thread. The six bytes are harmless bytes, not the demo payload.
-- Not verified: that `Kalkylator.exe` starts and opens Calculator. Defender has not been tested on the Python loader, on the program or on the package. `https` and an endpoint on another machine are not tested.
+- Observed by the owner's test, a manual test in Windows, on 2026-12-17: `Kalkylator.exe` starts and works as it should. The window shows its lines, and Calculator opens, started by the shellcode. The version of Windows, the lines of the window and what Defender did were not reported.
+- Not tested: Defender on the Python loader, on the program and on the package; `https` and an endpoint on another machine.
 ````
 
 ## Repository description
@@ -94,7 +95,7 @@ Suggested topics for the repository: `security`, `education`, `red-team`, `malwa
 
 ## Commands for the owner
 
-These commands did it on 2026-12-17, in the project folder, after the push of the source (commit `4178437c78`), the build of the program on GitHub (run `50016209004`) and the package:
+These commands did it on 2026-12-17, in the project folder, after the push of the source (commit `4178437c78`), the build of the program on GitHub (run `50016209004`) and the package. The third was run again after the owner's test, to apply the text with its section **Verification status** changed:
 
 ```bash
 gh release upload v0.2.0 dist/northdetect-loader-0.2.0-win64.zip --clobber

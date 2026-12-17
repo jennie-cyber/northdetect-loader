@@ -1,6 +1,6 @@
 # Test matrix
 
-Every check of the project: the automated tests, where each one runs, and the tests that remain for the owner. Nothing is marked as passed unless it was run. On 2026-12-17 the suite ran on Linux, on the Work-VM: `41 passed, 1 skipped` (42 tests), in 8.86 s. The same day it ran on Windows, on the GitHub runner: `39 passed, 3 skipped in 10.26s`.
+Every check of the project: the automated tests, where each one runs, and what remains for the owner. Nothing is marked as passed unless it was run. On 2026-12-17 the suite ran on Linux, on the Work-VM: `41 passed, 1 skipped` (42 tests), in 8.86 s. The same day it ran on GitHub, in run `50021005106`: Linux `41 passed, 1 skipped in 8.53s`, Windows `39 passed, 3 skipped in 12.06s`. And the owner tested `Kalkylator.exe` by hand in Windows: it starts and works as it should.
 
 - [The automated tests](#the-automated-tests)
 - [GitHub Actions workflow](#github-actions-workflow)
@@ -10,7 +10,7 @@ Every check of the project: the automated tests, where each one runs, and the te
 
 "pytest" is `python3 -m pytest -q`, run in the project folder. **Runs on** tells where the test is not skipped. **Bytes in memory** tells whether the test makes the loader execute bytes: on Windows four tests do, all with six harmless bytes, `mov eax, 42; ret`. They ran and passed on the GitHub Windows runner on 2026-12-17. The demo payload is never run by a test: it is fetched over HTTP on the loopback address and compared as bytes.
 
-Results of 2026-12-17: on Linux, on the Work-VM, every test in the table passed except the one marked Windows only, which was skipped. On Windows, in run `50021005106`, the four tests that run bytes in memory passed, and the three marked Linux were skipped. Details are in [test-results.md](test-results.md).
+Results of 2026-12-17: on Linux, on the Work-VM, every test in the table passed except the one marked Windows only, which was skipped. On Windows, in runs `50016128126` and `50021005106`, the four tests that run bytes in memory passed, and the three marked Linux were skipped. Details are in [test-results.md](test-results.md).
 
 | File | Test | What it checks | Runs on | Bytes in memory |
 | --- | --- | --- | --- | --- |
@@ -65,26 +65,26 @@ The Linux job on GitHub gave the same numbers as the Work-VM. No test runs the d
 
 ## Windows checklist
 
-What remains is the owner's test of the download from GitHub. `Kalkylator.exe` is built (run `50016209004`) and has never been started.
+The owner's test was made on 2026-12-17: a manual test by hand, with `Kalkylator.exe` in Windows. The program starts and works as it should. What remains is what the owner did not report: the version of Windows, what Defender did, the lines of the window, the colours of the banner and the time the program took to start.
 
-The folder `windows/` of the repository holds three files: `Kalkylator.exe` (13 194 016 bytes), `Readme.txt` (1 700 bytes) and `SHA256SUMS`. The package `northdetect-loader-0.2.0-win64.zip` on the release `v0.2.0` holds the three files; the ZIP under **Code → Download ZIP** on GitHub holds the whole repository, with them in `windows/`. Download one of them, unpack it, and compare the two files with `SHA256SUMS`: in PowerShell with `Get-FileHash`, on Linux with `sha256sum -c SHA256SUMS`. The values are in [test-results.md](test-results.md).
+The folder `windows/` of the repository holds three files: `Kalkylator.exe` (13 194 016 bytes), `Readme.txt` (1 700 bytes) and `SHA256SUMS`. The package `northdetect-loader-0.2.0-win64.zip` on the release `v0.2.0` holds the three files; the ZIP under **Code → Download ZIP** on GitHub holds the whole repository, with them in `windows/`. Whoever downloads one of them can compare the two files with `SHA256SUMS`: in PowerShell with `Get-FileHash`, on Linux with `sha256sum -c SHA256SUMS`. The values are in [test-results.md](test-results.md).
 
 Whoever builds the program again gets the same program with another hash: PyInstaller builds a different file each time.
 
 The instructions of the project since 2026-12-06 work with an exclusion of the folder of the unpacked package, in PowerShell as administrator: `Add-MpPreference -ExclusionPath C:\labb` before unpacking and `Remove-MpPreference -ExclusionPath C:\labb` afterwards. Not re-verified.
 
-Nothing in the table below has been run. Write the result in the last column and move it to [test-results.md](test-results.md).
+The table below shows what the owner's test covers and what is still open. Fill in a result when more is reported, and move it to [test-results.md](test-results.md).
 
 | # | Test | How | Expected | Result |
 | --- | --- | --- | --- | --- |
-| M1 | The download from GitHub | Unpack the ZIP under **Code → Download ZIP** or the package of the release. Compare `Kalkylator.exe` and `Readme.txt` with `SHA256SUMS` | Three files: `Kalkylator.exe`, 13 194 016 bytes, `Readme.txt`, 1 700 bytes, and `SHA256SUMS`. Both values match. The package was unpacked and checked: `sha256sum -c SHA256SUMS` gave `Kalkylator.exe: OK` and `Readme.txt: OK` | |
-| M2 | Double-click `Kalkylator.exe` and see Calculator | Double-click it. Nothing else has to run | One window with the banner, then `[ OK  ] Endpoint http://127.0.0.1:8000/payload serves 296 bytes`, `[INFO ] GET http://127.0.0.1:8000/payload`, `[INFO ] 127.0.0.1 GET /payload 200 python-requests/<version>`, `[ OK  ] Payload from the endpoint: 296 bytes`, `[ OK  ] The payload thread has ended with code <n>`, and Windows' Calculator open. The exit code of the thread is whatever the shellcode leaves: `0` is not promised | |
-| M3 | Defender: `Kalkylator.exe` | With Defender on, write down the name it gives the file at the download and the unpacking, and what it does when the file runs | Not known: Defender has not seen the Python loader or the exe file | |
-| M4 | The colours of the banner in Windows Terminal | Start `Kalkylator.exe` from the folder `windows/` in Windows Terminal | On Linux: the rose dark green, LOADER and the version turquoise, NORTHDETECT white and the tagline grey-blue. Never seen on Windows | |
-| M5 | The colours of the banner in PowerShell | The same in PowerShell | The same | |
-| M6 | The colours of the banner in cmd | The same in cmd | The same | |
-| M7 | Another endpoint by address | An endpoint of one's own that answers `/payload` with JSON, on another machine of the lab. First give its address as the argument; then write it in `endpoint.txt` next to `Kalkylator.exe` | The line of the endpoint inside the program, then `[INFO ] GET <that address>` and `[ OK  ] Payload from the endpoint: <N> bytes`, without the line of the endpoint inside the program in between. Not tested. The lookup of `endpoint.txt` next to a real exe file has never run | |
-| M8 | `https` | An endpoint of one's own that answers over `https`, with a certificate the Windows machine trusts; its address as the argument or in `endpoint.txt` | The same lines as in M7. A certificate the machine does not trust: `[FAIL ] The certificate of <address> is not trusted by this computer` (observed on Linux). Not tested with a working `https` | |
-| M9 | Port 8000 already taken | Start another program that listens on `127.0.0.1:8000`, then `Kalkylator.exe` | No endpoint line. The loader starts no endpoint of its own and asks `http://127.0.0.1:8000/payload`, so whatever answers there decides. By the code: the refusal is tested, the fetch from another program there is not | |
+| M1 | The download from GitHub | Unpack the ZIP under **Code → Download ZIP** or the package of the release. Compare `Kalkylator.exe` and `Readme.txt` with `SHA256SUMS` | Three files: `Kalkylator.exe`, 13 194 016 bytes, `Readme.txt`, 1 700 bytes, and `SHA256SUMS`. Both values match. The package was unpacked and checked: `sha256sum -c SHA256SUMS` gave `Kalkylator.exe: OK` and `Readme.txt: OK` | 2026-12-17: the ZIP and the package were downloaded without an account, and `sha256sum -c SHA256SUMS` gave two times `OK` for each. On Windows: not reported |
+| M2 | Double-click `Kalkylator.exe` and see Calculator | Double-click it. Nothing else has to run | One window with the banner, then `[ OK  ] Endpoint http://127.0.0.1:8000/payload serves 296 bytes`, `[INFO ] GET http://127.0.0.1:8000/payload`, `[INFO ] 127.0.0.1 GET /payload 200 python-requests/<version>`, `[ OK  ] Payload from the endpoint: 296 bytes`, `[ OK  ] The payload thread has ended with code <n>`, and Windows' Calculator open. The exit code of the thread is whatever the shellcode leaves: `0` is not promised | The owner's test, 2026-12-17: `Kalkylator.exe` starts and works as it should, the course the documents describe. The lines of the window and the start time were not reported |
+| M3 | Defender: `Kalkylator.exe` | With Defender on, write down the name it gives the file at the download and the unpacking, and what it does when the file runs | Not known | Not reported |
+| M4 | The colours of the banner in Windows Terminal | Start `Kalkylator.exe` from the folder `windows/` in Windows Terminal | On Linux: the rose dark green, LOADER and the version turquoise, NORTHDETECT white and the tagline grey-blue. Never seen on Windows | Not reported |
+| M5 | The colours of the banner in PowerShell | The same in PowerShell | The same | Not reported |
+| M6 | The colours of the banner in cmd | The same in cmd | The same | Not reported |
+| M7 | Another endpoint by address | An endpoint of one's own that answers `/payload` with JSON, on another machine of the lab. First give its address as the argument; then write it in `endpoint.txt` next to `Kalkylator.exe` | The line of the endpoint inside the program, then `[INFO ] GET <that address>` and `[ OK  ] Payload from the endpoint: <N> bytes`, without the line of the endpoint inside the program in between. By the code | Not run. Whether the owner's test had an `endpoint.txt` next to the exe file is not reported |
+| M8 | `https` | An endpoint of one's own that answers over `https`, with a certificate the Windows machine trusts; its address as the argument or in `endpoint.txt` | The same lines as in M7. A certificate the machine does not trust: `[FAIL ] The certificate of <address> is not trusted by this computer` (observed on Linux) | Not run |
+| M9 | Port 8000 already taken | Start another program that listens on `127.0.0.1:8000`, then `Kalkylator.exe` | No endpoint line. The loader starts no endpoint of its own and asks `http://127.0.0.1:8000/payload`, so whatever answers there decides. By the code: the refusal is tested, the fetch from another program there is not | Not reported |
 
 The only Defender observation of the project is from the C programs: `Trojan:Win64/Meterpreter.E`, on 2026-12-06 on `loader.exe` and the release of 0.1.0. That says nothing about the Python loader. A proxy was not tested either.

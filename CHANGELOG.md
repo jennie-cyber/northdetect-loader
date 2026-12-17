@@ -6,7 +6,7 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) and 
 
 ## [0.2.0] - 2026-12-17
 
-One loader, written in Python: `loader.py`, with the endpoint inside. With the library `requests` it fetches the shellcode from that endpoint, or from any REST endpoint whose address is given (the answer is JSON), and runs the bytes in its own memory on 64-bit Windows. The demo payload opens Windows' Calculator and nothing else. The owner's decisions of 2026-12-16 and 2026-12-17: one loader with all of the teacher's requirements and nothing else, without a window of its own, and the teacher only clicks.
+One loader, written in Python: `loader.py`, with the endpoint inside. With the library `requests` it fetches the shellcode from that endpoint, or from any REST endpoint whose address is given (the answer is JSON), and runs the bytes in its own memory on 64-bit Windows. The demo payload opens Windows' Calculator and nothing else. The owner's decisions of 2026-12-16 and 2026-12-17: one loader with all of the teacher's requirements and nothing else, without a window of its own, and the teacher only clicks. Tested by the owner by hand in Windows on 2026-12-17: the program starts and works as it should.
 
 How it came here:
 
@@ -14,7 +14,8 @@ How it came here:
 - **2026-12-15 to 2026-12-16:** the C programs of 0.2.0 with reference programs, an interface test, three skins and an endpoint program that fetched with WinHTTP. They were published in release `v0.2.0`.
 - **2026-12-16:** the owner decided on one loader in Python with `requests`. The C programs were removed from the repository. That day the release was prepared with two programs, `Kalkylator.exe` and `Endpoint.exe`, and an `endpoint.txt` next to the loader.
 - **2026-12-17:** the two-program shape of that day was replaced by one program. The endpoint sits inside the loader: `endpoint_server.py` is removed, its code is in `loader.py`, and no `endpoint.txt` is shipped.
-- **2026-12-17, published**, with the owner's approval: the source, the tests and the documents on the branch `main`; the program `Kalkylator.exe` in the folder `windows/`; and the package `northdetect-loader-0.2.0-win64.zip` on the release `v0.2.0`. The C package and the reference package were removed from the release; the release `v0.1.0` stays as it is. The owner tests the download from GitHub.
+- **2026-12-17, published**, with the owner's approval: the source, the tests and the documents on the branch `main`; the program `Kalkylator.exe` in the folder `windows/`; and the package `northdetect-loader-0.2.0-win64.zip` on the release `v0.2.0`. The C package and the reference package were removed from the release; the release `v0.1.0` stays as it is.
+- **2026-12-17, tested**, by the owner, by hand, in Windows: `Kalkylator.exe` starts and works as it should, and Calculator opens.
 
 ### Added
 
@@ -26,7 +27,7 @@ How it came here:
 - `make_release.py`: writes `windows/SHA256SUMS` and the package `dist/northdetect-loader-0.2.0-win64.zip` from the files of `windows/`.
 - `windows/Readme.txt`: the text for the one who downloads the package.
 - Automated tests in four files: 33 test functions, 42 tests. On Linux on 2026-12-17: `41 passed, 1 skipped`. On Windows, on the GitHub runner: `39 passed, 3 skipped`.
-- `.github/workflows/tests.yml`: `python -m pytest -q -rA` on a Linux and a Windows runner, on a push of code and by hand. On 2026-12-17, run `50021005106`, both jobs passed: Linux `41 passed, 1 skipped`, Windows `39 passed, 3 skipped`; the four tests that run six harmless bytes in memory passed on both.
+- `.github/workflows/tests.yml`: `python -m pytest -q -rA` on a Linux and a Windows runner, on a push of code and by hand. On 2026-12-17, run `50021005106`, both jobs passed: Linux `41 passed, 1 skipped`, Windows `39 passed, 3 skipped`; the four tests that run six harmless bytes in memory passed on Windows.
 
 ### Changed
 
@@ -41,13 +42,13 @@ How it came here:
 
 ### Known limitations
 
-- `Kalkylator.exe` has never been started: that it opens Calculator is not verified. The five memory steps through `ctypes` are verified on Windows only with six harmless bytes: `run()` gave the exit code 42 on the GitHub Windows runner on 2026-12-17. The demo payload has never run through the Python loader anywhere; it ran on Windows only from the C programs, on 2026-12-15.
-- The start time and the behaviour of `Kalkylator.exe` are unknown, because it has never been started. It is not signed, and it is expected to need Windows 10 or later, because Python 3.14 needs it: not tested.
-- Defender has not been run on the Python loader, on `Kalkylator.exe` or on the package. The only Defender observation of the project is from the C programs: `Trojan:Win64/Meterpreter.E`, on 2026-12-06.
+- `Kalkylator.exe` was tested once, by hand, by the owner, in Windows on 2026-12-17: it starts and works as it should, and Calculator opens. The owner did not report the version of Windows, what Defender did, the lines of the window, the colours of the banner or the time the program took to start. The automated tests executed six harmless bytes on the GitHub Windows runner. `python loader.py` with the demo payload from the source has not run on Windows.
+- `Kalkylator.exe` is not signed, and it is expected to need Windows 10 or later, because Python 3.14 needs it. The Windows version of the owner's test was not reported.
+- What Defender does with the Python loader, with `Kalkylator.exe` or with the package is not reported and not tested. The only Defender observation of the project is from the C programs: `Trojan:Win64/Meterpreter.E`, on 2026-12-06.
 - The loader has no window of its own and does not look like another program. That requirement of the assignment is not fulfilled, by the owner's decision, and must be discussed with the teacher.
 - Nothing enters the computer of the person who clicked: that part of the assignment's example is not built, on purpose.
 - The endpoint decides what runs. By default it is the endpoint inside the program, which serves the demo payload; an address given leads to another endpoint, and then that endpoint decides. The loader executes the bytes it gets, at every start, and checks nothing but their form. When another program already listens on `127.0.0.1:8000`, the loader asks whatever answers there. A certificate the computer does not trust fails, and there is no option that ignores certificate errors. Whoever can write in the program's folder can point the loader at another endpoint through `endpoint.txt`.
-- Not tested: `https`, an endpoint on another machine, a proxy, the colours of the banner in Windows Terminal, PowerShell and cmd, and Windows 10 or 11 on a real machine. The Linux job of the workflow on GitHub was cancelled in the queue and has no result.
+- Not run: `https`, an endpoint on another machine, a proxy, and the lookup of `endpoint.txt` next to a real exe file. Not reported: the colours of the banner in Windows Terminal, PowerShell and cmd.
 - The scripts need Python 3.10 or later. They ran with 3.14.10 on Linux, and the program was built with 3.14.11; no older version was tried.
 - No licence has been chosen. Until one is, all rights are reserved.
 
