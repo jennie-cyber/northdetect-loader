@@ -1,6 +1,6 @@
 # Architecture
 
-How NorthDetect Loader is built and what the program does when it runs. The project is **one program, written in Python** (`loader.py`): the loader, with the endpoint and the demo payload inside. Every statement below was read against the source on 2026-12-17. **`Kalkylator.exe` is not built yet**: what is said about it is expected from the code, and `run()`, the part that runs the payload, has never executed anywhere.
+How NorthDetect Loader is built and what the program does when it runs. The project is **one program, written in Python** (`loader.py`): the loader, with the endpoint and the demo payload inside. Every statement below was read against the source on 2026-12-17. `Kalkylator.exe` was built on GitHub that day and **has never been started**: what is said about its behaviour is expected from the code. The steps themselves are verified from the source, on Linux and on Windows: on Windows with six harmless bytes, not the demo payload.
 
 - [The program](#the-program)
 - [The files](#the-files)
@@ -15,7 +15,7 @@ How NorthDetect Loader is built and what the program does when it runs. The proj
 
 ## The program
 
-`Kalkylator.exe` is made from `loader.py` by `build_exe.py`, with PyInstaller on Windows, so that the teacher needs no Python. It is a console program: one window. The teacher double-clicks it, and the same program serves the demo payload on its own endpoint, fetches it from there with `requests`, and runs it. No second exe file, no second window. The loader has no window of its own and no fallback.
+`Kalkylator.exe` is made from `loader.py` by `build_exe.py`, with PyInstaller: on GitHub, by the workflow `build-exe.yml`, which is how the program of the release was built, or on a 64-bit Windows machine. It is a console program: one window, and the teacher needs no Python. He double-clicks it, and the same program serves the demo payload on its own endpoint, fetches it from there with `requests`, and runs it. No second exe file, no second window. The loader has no window of its own and no fallback. **The program has never been started**: that it opens Calculator is not verified.
 
 ## The files
 
@@ -25,14 +25,16 @@ How NorthDetect Loader is built and what the program does when it runs. The proj
 | `identity.py` | 139 | The visual identity in the terminal (the compass rose): the banner, the colours, the lines `[INFO ]`, `[ OK  ]`, `[FAIL ]`, and `VERSION` (`identity.py:16`) |
 | `build_exe.py` | 73 | Builds `Kalkylator.exe` on Windows with PyInstaller |
 | `make_release.py` | 58 | Writes `windows/SHA256SUMS` and the package `dist/northdetect-loader-0.2.0-win64.zip` |
+| `windows/Kalkylator.exe` | | The program, built on GitHub on 2026-12-17: 13 194 016 bytes |
 | `windows/Readme.txt` | | English text for the one who downloads the package |
-| `windows/Kalkylator.exe`, `windows/SHA256SUMS` | | **Do not exist yet.** The owner builds the program on Windows and copies it into `windows/`; `make_release.py` writes the checksum |
+| `windows/SHA256SUMS` | | The checksums of the two other files, written by `make_release.py` |
 | `tests/test_loader.py` | | 22 test functions; 31 tests |
 | `tests/test_identity.py` | | 4 tests of the banner and the colours |
 | `tests/test_make_release.py` | | 4 tests of the package |
 | `tests/test_build_exe.py` | | 3 tests of the build script |
 | `pytest.ini` | 4 | `testpaths = tests` |
-| `.github/workflows/tests.yml` | 34 | `python -m pytest -q -rA` on `ubuntu-2025` and `windows-2025`; starts on a push to `main` and by hand. **Not run yet** |
+| `.github/workflows/tests.yml` | | `python -m pytest -q -rA` on `ubuntu-latest` and `windows-2025`; starts on a push of code to `main` and by hand |
+| `.github/workflows/build-exe.yml` | | Builds `Kalkylator.exe` on `windows-2025`, only by hand; the program comes back as the artifact `kalkylator` |
 | `handover/` | | Documents of the paused Toolkit integration. They describe the C builder of 2026-12-08 and are left as they are |
 
 The suite holds 33 test functions and collects 42 tests.
@@ -83,7 +85,7 @@ The steps, with their lines in `loader.py`:
 10. `run()` (`loader.py:176`) runs the bytes in the loader's own memory: [the five memory steps](#the-five-memory-steps).
 11. `[ OK  ] The payload thread has ended with code <n>`. The program ends with exit code 0, and the endpoint inside it ends with the program.
 
-Steps 1 to 9 are observed on Linux (2026-12-17): a run there ends with `[FAIL ] The loader runs on 64-bit Windows only.` after step 9. Step 10 has never run.
+Steps 1 to 9 are observed on Linux on the Work-VM (2026-12-17): a run there ends with `[FAIL ] The loader runs on 64-bit Windows only.` after step 9. On Windows, on a GitHub Windows runner (2026-12-17), the loader ran from the source, in the tests, with six harmless bytes, `mov eax, 42; ret`, not the demo payload: steps 1 to 11 all ran, and step 10 returned the exit code of the thread, 42. So the five memory steps work on Windows. `Kalkylator.exe` itself has never been started, and the demo payload has never run through the Python loader.
 
 ## The endpoint inside the loader
 
@@ -137,7 +139,7 @@ The loader checks the answer in this order: the status is 200, the answer is JSO
 
 ## The five memory steps
 
-`run()` (`loader.py:176`) works through `ctypes` and `kernel32.dll`, in the loader's own process. Before the first step it refuses everything but 64-bit Windows with `[FAIL ] The loader runs on 64-bit Windows only.` **None of the five steps has ever executed.** They are read from the code.
+`run()` (`loader.py:176`) works through `ctypes` and `kernel32.dll`, in the loader's own process. Before the first step it refuses everything but 64-bit Windows with `[FAIL ] The loader runs on 64-bit Windows only.` **The five steps are verified on Windows with six harmless bytes only.** On a GitHub Windows runner, on 2026-12-17, `run()` executed `mov eax, 42; ret` in the loader's own memory and returned 42. The six bytes are harmless bytes, not the demo payload: with the demo payload the steps have never run through the Python loader.
 
 | Step | Call | Constants | What it does |
 | --- | --- | --- | --- |
@@ -157,7 +159,7 @@ The timeouts belong to the request, not to the memory: `TIMEOUT` (`loader.py:44`
 
 ### The exit code of the thread
 
-`GetExitCodeThread` gives the exit code of the payload thread, and `run()` returns it. The loader prints it, `[ OK  ] The payload thread has ended with code <n>`, and ends itself with exit code 0. The exit code of the thread is whatever the shellcode leaves; `0` is not promised. With the demo payload, which ends its own thread, `0` is expected: not observed.
+`GetExitCodeThread` gives the exit code of the payload thread, and `run()` returns it. The loader prints it, `[ OK  ] The payload thread has ended with code <n>`, and ends itself with exit code 0. The exit code of the thread is whatever the shellcode leaves. With the six harmless bytes it was 42, as the bytes leave it (observed on the runner). With the demo payload, which ends its own thread, `0` is expected: not observed.
 
 Because `WaitForSingleObject` has no time limit, a payload that never ends its thread keeps the loader waiting, and a payload that ends the process ends the loader at once.
 
@@ -175,14 +177,23 @@ What is risky about the loader is in [SECURITY.md](../SECURITY.md): the answer o
 
 ## Inside the exe file
 
-PyInstaller puts into `Kalkylator.exe` the Python runtime, `requests`, `loader.py` and `identity.py`. That is why the teacher needs no Python. It is built with `--onefile`. In the built program PyInstaller sets `sys.frozen`, and `sys.executable` is the exe file: that is how `endpoint_file()` finds `endpoint.txt` next to the program.
+PyInstaller 6.22.3 put into `Kalkylator.exe` the Python runtime 3.14.11, `requests` 2.34.2, `loader.py` and `identity.py`. That is why the teacher needs no Python. It is built with `--onefile`. In the built program PyInstaller sets `sys.frozen`, and `sys.executable` is the exe file: that is how `endpoint_file()` finds `endpoint.txt` next to the program.
 
-- The demo payload is in the program as hex text, as in the source (`loader.py:55`), not as the raw bytes.
-- The names of the Windows functions the script uses are text in the built program: expected, not observed.
-- It is a console program: one window with the lines.
-- It is unsigned.
+What was read from the file on 2026-12-17, without running it:
 
-**The program is not built yet.** PyInstaller has not run. Its size, its start time and its behaviour are unknown. It is expected to need Windows 10 or later, because Python 3.14 needs it: expected, not tested. In the built program, `--version` is expected to say `Kalkylator.exe 0.2.0`.
+| Property | Value |
+| --- | --- |
+| Built | On GitHub, by the workflow `build-exe.yml`: run `50016209004`, on commit `4178437c78`, on `windows-2025`, 09:02 to 09:03 UTC. The build took eleven seconds |
+| Format | `PE32+ executable (console) x86-64, for MS Windows`, subsystem Windows CUI: a console program |
+| Size | 13 194 016 bytes |
+| SHA-256 | `9ed9db79a5ce0403960c10134b477a28a12337beb3c477ab3d30d3f4c6f97652` |
+| Digital signature | None: the program is not signed |
+| Plain text | PyInstaller packs the Python code compressed, so the source is not plain text in the file. A search with `strings -n 6` finds `calc.exe` 0, the first bytes of the demo payload as hex text 0, `python-requests` 0, `NorthDetect` 0, `VirtualAlloc` 0, `VirtualProtect` 1 and `CreateThread` 1. Where the two names come from was not examined |
+| Started | Never. It is expected to need Windows 10 or later, because Python 3.14 needs it: not tested |
+
+- The demo payload is in the program as hex text (`loader.py:55`) inside the packed code, not as the raw bytes: a signature for the raw bytes cannot match it. That follows from the code; no scanner has been run on the file.
+- In the built program, `--version` is expected to say `Kalkylator.exe 0.2.0`: not observed.
+- PyInstaller builds a different file each time: the same source gives the same program with another hash. Not measured: the program was built once.
 
 ## Trust boundaries
 
@@ -195,4 +206,4 @@ PyInstaller puts into `Kalkylator.exe` the Python runtime, `requests`, `loader.p
 | The way to the endpoint | The request and the answer | Whoever can change the traffic | `http://` gives no protection. `https://` with a certificate the computer trusts is the only protection; one the computer does not trust ends the loader |
 | Proxy settings of the environment | The route of the request | Whoever sets `HTTP_PROXY`, `HTTPS_PROXY` and `NO_PROXY` | `requests` reads them. Not tested with a proxy |
 | `--payload <file>` | The payload the endpoint serves | The one who starts the loader | Nothing: the bytes of the file are served unchanged. For the isolated lab only |
-| The build machine | Python, `requests`, PyInstaller | Whoever supplies them | The program is unsigned and not built yet. Nothing checks what is packed into it |
+| The build | Python, `requests`, PyInstaller, on a runner of GitHub or on the owner's machine | Whoever supplies them | The program is not signed. Whoever holds the file can check it against `SHA256SUMS` |

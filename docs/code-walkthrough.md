@@ -2,7 +2,7 @@
 
 A walk through the code of the Python loader, for the owner who shall explain it to the teacher. Read it next to `loader.py`, one section at a time. Line numbers were measured on 2026-12-17 and name the line where a function or a statement starts.
 
-What has run and what has not: the endpoint inside the loader, the fetch, the command line and the failure lines were observed on Linux on 2026-12-17. `run()` has never executed anywhere, because it needs 64-bit Windows. Everything about it is what the code says, not a result. The results are in [test-results.md](test-results.md), and each test in [test-matrix.md](test-matrix.md).
+What has run and what has not: the endpoint inside the loader, the fetch, the command line and the failure lines were observed on Linux on 2026-12-17. `run()` needs 64-bit Windows, and it ran there on the same day, on the GitHub Windows runner: it executed six harmless bytes, `mov eax, 42; ret`, and gave the exit code 42. The demo payload has never run through the Python loader, and `Kalkylator.exe` has never been started: everything about that is what the code says, not a result. The results are in [test-results.md](test-results.md), and each test in [test-matrix.md](test-matrix.md).
 
 ## 1. The picture in whole
 
@@ -50,7 +50,7 @@ Observed on Linux on 2026-12-17, with no argument and no `endpoint.txt`, the sam
 [FAIL ] The loader runs on 64-bit Windows only.
 ```
 
-The five lines in their order: the endpoint's line, the request, the endpoint's line for the request, the payload, and on Linux the refusal of `run()`. On Windows the last line is expected to be `[ OK  ] The payload thread has ended with code <n>`, and Calculator open: not observed.
+The five lines in their order: the endpoint's line, the request, the endpoint's line for the request, the payload, and on Linux the refusal of `run()`. On Windows the last line is expected to be `[ OK  ] The payload thread has ended with code <n>`, and Calculator open: not observed, because `Kalkylator.exe` has never been started.
 
 The loader starts **no program of its own**. `loader.py` has no `subprocess`, no `startfile`, and the text `calc.exe` occurs once, in the comment above the demo payload: no code starts a program. Its imports are `argparse`, `base64`, `binascii`, `ctypes`, `hashlib`, `http.server`, `json`, `sys`, `threading`, `pathlib`, `requests` and `identity`. Calculator comes from the shellcode.
 
@@ -125,7 +125,7 @@ The file is optional: nothing ships it. Whoever wants another endpoint creates i
 
 An `endpoint.txt` that exists and is empty is an error: `[FAIL ] endpoint.txt is empty: write the address on one line`. The function does not check whether the address is valid. `fetch()` does, and refuses an address without `http://` or `https://`.
 
-The lookup next to a real exe file has not run: the exe file is not built.
+The lookup next to a real exe file has not run: `Kalkylator.exe` has never been started.
 
 ### `fetch()`: where `requests` is
 
@@ -178,7 +178,7 @@ Say it like this: "`requests.get` at line 147 sends one `GET`, also when the end
 
 ### `run()`: the five memory steps
 
-**Not verified.** `run()` (`loader.py:176`) needs 64-bit Windows, and there was none for the tests of 2026-12-17. Everything in this section is what the code says.
+**Verified with six harmless bytes.** `run()` (`loader.py:176`) needs 64-bit Windows. On the GitHub Windows runner, on 2026-12-17, it executed six bytes, `mov eax, 42; ret`, in memory and gave the exit code 42: the five memory steps work. The demo payload has never run through this function, so what happens with it is what the code says, not a result.
 
 The function starts with a guard. On any other system, or with a 32-bit Python, it raises `The loader runs on 64-bit Windows only.` (observed on Linux). Then `ctypes.WinDLL("kernel32")` gives the loader Windows' `kernel32.dll`, where the functions of the five steps live.
 
@@ -203,7 +203,7 @@ After that comes `CloseHandle(thread)`, and the function returns the exit code o
 
 **Why `finally`.** The memory is released on every way out after step 1. When `VirtualProtect` or `CreateThread` fails, the loader raises the error of Windows, and `finally` still runs `VirtualFree` (`loader.py:216`). No memory stays allocated. And because the loader waits for the thread first, the memory is never released under a running payload.
 
-The errors of Windows are `OSError`s. That is why `main()` catches `(LoaderError, OSError)`: a failed `VirtualAlloc` would also give one `[FAIL ]` line and exit code 1. Not observed: no Windows here.
+The errors of Windows are `OSError`s. That is why `main()` catches `(LoaderError, OSError)`: a failed `VirtualAlloc` would also give one `[FAIL ]` line and exit code 1. Not observed: no step has failed in any run.
 
 Say it like this: "Allocate, copy, change the protection, run in a thread of its own, wait, free. The payload ends its own thread. The loader waits for that, reads the exit code and frees the memory, also when a step fails."
 
@@ -270,7 +270,7 @@ In a terminal on Linux the rose is dark green, LOADER and the version turquoise,
 - It runs `python -m PyInstaller --onefile --clean --noconfirm --name Kalkylator loader.py`. The program comes to `dist/Kalkylator.exe`; the intermediate files go to `dist/build`.
 - When PyInstaller fails, the last fifteen lines of its output are shown with `[FAIL ]`.
 
-The program is a console program: one window with the banner and the lines. **It is not built**: PyInstaller has not run, and its size, its start time and its behaviour are unknown.
+The program is a console program: one window with the banner and the lines. It was built on 2026-12-17 by the workflow `.github/workflows/build-exe.yml`, on a GitHub Windows runner, in eleven seconds: 13 194 016 bytes, not signed. **It has never been started**, so its start time and its behaviour are unknown.
 
 ### `make_release.py`: the package
 
@@ -281,7 +281,9 @@ The program is a console program: one window with the banner and the lines. **It
 - `python3 make_release.py` writes `windows/SHA256SUMS`, with LF line ends, in the form `sha256sum -c` reads, and makes `dist/northdetect-loader-0.2.0-win64.zip` with `Kalkylator.exe`, `Readme.txt` and `SHA256SUMS`.
 - Without the program: `[FAIL ] Missing in windows: Kalkylator.exe. Build the program on 64-bit Windows first: python build_exe.py`, exit code 1 (observed on Linux).
 
-The order is therefore: `python build_exe.py` on Windows, copy the program into `windows/`, then `python make_release.py`. The folder `windows/` of the repository is what the ZIP under **Code → Download ZIP** on GitHub holds. The teacher downloads that ZIP, opens `windows/` and double-clicks `Kalkylator.exe`: one program, one window. **The package does not exist yet.**
+There are two ways to build the program, with the same `build_exe.py`: on GitHub by hand, with `build-exe.yml` (the exe file comes back as an artifact), or on a 64-bit Windows machine with the two commands above. PyInstaller builds a different file each time: the same source gives the same program with another hash.
+
+The package `northdetect-loader-0.2.0-win64.zip`, made with `make_release.py`, has been on the release `v0.2.0` since 2026-12-17. It holds `Kalkylator.exe`, `Readme.txt` and `SHA256SUMS`, and the folder `windows/` of the repository holds the same three files. The teacher downloads the ZIP under **Code → Download ZIP** or the package, and double-clicks `Kalkylator.exe`: one program, one window.
 
 ## 4. Questions the teacher may ask
 

@@ -14,23 +14,23 @@ How it came here:
 - **2026-12-15 to 2026-12-16:** the C programs of 0.2.0 with reference programs, an interface test, three skins and an endpoint program that fetched with WinHTTP. They were published in release `v0.2.0`.
 - **2026-12-16:** the owner decided on one loader in Python with `requests`. The C programs were removed from the repository. That day the release was prepared with two programs, `Kalkylator.exe` and `Endpoint.exe`, and an `endpoint.txt` next to the loader.
 - **2026-12-17:** the two-program shape of that day was replaced by one program. The endpoint sits inside the loader: `endpoint_server.py` is removed, its code is in `loader.py`, and no `endpoint.txt` is shipped.
-- The release `v0.2.0` on GitHub still holds the C package and the reference package until the owner approves the push; then the package is replaced.
-
-Nothing of this version is published yet. Everything is prepared locally, and the owner tests it in the Windows VM first.
+- **2026-12-17, published**, with the owner's approval: the source, the tests and the documents on the branch `main`; the program `Kalkylator.exe` in the folder `windows/`; and the package `northdetect-loader-0.2.0-win64.zip` on the release `v0.2.0`. The C package and the reference package were removed from the release; the release `v0.1.0` stays as it is. The owner tests the download from GitHub.
 
 ### Added
 
 - `loader.py`, the whole program: the loader with the endpoint and the demo payload inside. The endpoint serves the payload as JSON on `127.0.0.1:8000`, in a thread of the program. `fetch()` sends one `GET` with `requests`: five seconds for the connection, ten for the answer. It wants status 200 and a JSON document `{"payload": "<shellcode in base64>"}`. `run()` executes the bytes through `ctypes` and `kernel32.dll` in five memory steps: `VirtualAlloc`, copy, `VirtualProtect`, `CreateThread`, `VirtualFree`. The address is the argument, else the first line of `endpoint.txt` next to the program if that file exists, else the endpoint inside the program. `--payload <file>` makes the endpoint inside serve a file of one's own, for the isolated lab only. Every failure gives one line `[FAIL ] <reason>` and exit code 1. The loader starts no program of its own: it has no `subprocess` and no `startfile`, and the text `calc.exe` occurs once, in a comment above the demo payload.
 - `identity.py`: the visual identity in the terminal (alternative E, the compass rose): the banner, the colours, the lines `[INFO ]`, `[ OK  ]`, `[FAIL ]`, and `VERSION`.
 - `build_exe.py`: builds `Kalkylator.exe` on 64-bit Windows with PyInstaller, so that the teacher needs no Python.
+- `.github/workflows/build-exe.yml`: builds the program by hand on a GitHub Windows runner. Run `50016209004` built `Kalkylator.exe` on 2026-12-17 in eleven seconds, with Python 3.14.11, PyInstaller 6.22.3 and requests 2.34.2.
+- `windows/Kalkylator.exe` and `windows/SHA256SUMS`: the program built on GitHub, 13 194 016 bytes, a console program, not signed.
 - `make_release.py`: writes `windows/SHA256SUMS` and the package `dist/northdetect-loader-0.2.0-win64.zip` from the files of `windows/`.
 - `windows/Readme.txt`: the text for the one who downloads the package.
-- Automated tests in four files: 33 test functions, 42 tests. On Linux on 2026-12-17: `41 passed, 1 skipped`.
-- `.github/workflows/tests.yml`: `python -m pytest -q -rA` on `ubuntu-2025` and `windows-2025`, on a push to `main` and by hand. Not run yet.
+- Automated tests in four files: 33 test functions, 42 tests. On Linux on 2026-12-17: `41 passed, 1 skipped`. On Windows, on the GitHub runner: `39 passed, 3 skipped`.
+- `.github/workflows/tests.yml`: `python -m pytest -q -rA` on a Linux and a Windows runner, on a push of code and by hand. Its Windows job passed on 2026-12-17 in run `50016128126`; the four tests that run six harmless bytes in memory passed there. Its Linux job of that run was cancelled in GitHub's queue.
 
 ### Changed
 
-- The release holds one Windows program built with PyInstaller, `Kalkylator.exe`, in the place of the C programs. The package holds `Kalkylator.exe`, `Readme.txt` and `SHA256SUMS`. Neither is made yet: the owner builds the program on Windows with `python build_exe.py`, copies it into `windows/` and runs `python make_release.py`.
+- The release holds one Windows program built with PyInstaller, `Kalkylator.exe`, in the place of the C programs. It was built on GitHub by the workflow `build-exe.yml`. The package holds `Kalkylator.exe`, `Readme.txt` and `SHA256SUMS`.
 - The loader has no window of its own and no language option; every text is English. The Calculator that opens is the shellcode's: Windows' own Calculator, started by the shellcode the loader runs.
 - The command line is `python loader.py [address]`, with `--payload <file>`, `--version` and `--help`. There is no builder's window.
 
@@ -41,14 +41,14 @@ Nothing of this version is published yet. Everything is prepared locally, and th
 
 ### Known limitations
 
-- `run()` on Windows is not verified: the five memory steps through `ctypes` have never executed anywhere, so it is not verified that the loader opens Calculator. The owner's test of 2026-12-15 with the two C demonstration programs, which both opened Calculator, is an argument for the payload and for the five calls, not a test of `run()`.
-- `Kalkylator.exe` is not built. PyInstaller has not run, and the size, the start time and the behaviour of the program are unknown.
-- Defender has not been run on the Python loader or on the exe file, which holds the demo payload as hex text. The only Defender observation of the project is from the C programs: `Trojan:Win64/Meterpreter.E`, on 2026-12-06.
+- `Kalkylator.exe` has never been started: that it opens Calculator is not verified. The five memory steps through `ctypes` are verified on Windows only with six harmless bytes: `run()` gave the exit code 42 on the GitHub Windows runner on 2026-12-17. The demo payload has never run through the Python loader anywhere; it ran on Windows only from the C programs, on 2026-12-15.
+- The start time and the behaviour of `Kalkylator.exe` are unknown, because it has never been started. It is not signed, and it is expected to need Windows 10 or later, because Python 3.14 needs it: not tested.
+- Defender has not been run on the Python loader, on `Kalkylator.exe` or on the package. The only Defender observation of the project is from the C programs: `Trojan:Win64/Meterpreter.E`, on 2026-12-06.
 - The loader has no window of its own and does not look like another program. That requirement of the assignment is not fulfilled, by the owner's decision, and must be discussed with the teacher.
 - Nothing enters the computer of the person who clicked: that part of the assignment's example is not built, on purpose.
 - The endpoint decides what runs. By default it is the endpoint inside the program, which serves the demo payload; an address given leads to another endpoint, and then that endpoint decides. The loader executes the bytes it gets, at every start, and checks nothing but their form. When another program already listens on `127.0.0.1:8000`, the loader asks whatever answers there. A certificate the computer does not trust fails, and there is no option that ignores certificate errors. Whoever can write in the program's folder can point the loader at another endpoint through `endpoint.txt`.
-- Not tested: `https`, an endpoint on another machine, a proxy, and the colours of the banner in Windows Terminal, PowerShell and cmd. The workflow `.github/workflows/tests.yml` has not run.
-- The scripts need Python 3.10 or later and were verified with 3.14.10 only. The exe file is expected to need Windows 10 or later, because Python 3.14 needs it: not tested.
+- Not tested: `https`, an endpoint on another machine, a proxy, the colours of the banner in Windows Terminal, PowerShell and cmd, and Windows 10 or 11 on a real machine. The Linux job of the workflow on GitHub was cancelled in the queue and has no result.
+- The scripts need Python 3.10 or later. They ran with 3.14.10 on Linux, and the program was built with 3.14.11; no older version was tried.
 - No licence has been chosen. Until one is, all rights are reserved.
 
 ## [0.1.0] - 2026-12-06

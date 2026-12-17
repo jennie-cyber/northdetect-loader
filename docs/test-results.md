@@ -2,23 +2,103 @@
 
 Every result below comes from the command named next to it, run on the day that is stated. "Not verified" means exactly that: nobody has run it. Nothing is marked as passed unless it was run.
 
-## 2026-12-17: the Python loader with the endpoint inside
+- [2026-12-17 on GitHub: the program, the package and the Windows job](#2026-12-17-on-github-the-program-the-package-and-the-windows-job)
+- [2026-12-17 on the Work-VM: the loader from the source](#2026-12-17-on-the-work-vm-the-loader-from-the-source)
+- [History: the C programs](#history-the-c-programs)
+
+## 2026-12-17 on GitHub: the program, the package and the Windows job
+
+### The build
+
+| Item | Value |
+| --- | --- |
+| Workflow | `.github/workflows/build-exe.yml`, started by hand. It runs `build_exe.py`, which runs PyInstaller |
+| Run | `50016209004`, on commit `4178437c78`, 2026-12-17, 09:02 to 09:03 UTC |
+| Runner | GitHub Windows runner, `windows-2025` |
+| Tools | Python 3.14.11, PyInstaller 6.22.3, requests 2.34.2 |
+| Result | Success. The build took eleven seconds. The program was **not started** on the runner |
+
+### The program
+
+| Property | Value |
+| --- | --- |
+| File | `Kalkylator.exe`, in the folder `windows/` of the repository |
+| Size | 13 194 016 bytes |
+| SHA-256 | `9ed9db79a5ce0403960c10134b477a28a12337beb3c477ab3d30d3f4c6f97652`. The same value was computed on the runner (`Get-FileHash`) and on the Work-VM after the download |
+| Format | `PE32+ executable (console) x86-64, for MS Windows`, subsystem Windows CUI: a console program |
+| Signature | None: the file is not signed |
+| Windows version | Expected to need Windows 10 or later, because Python 3.14 needs it: expected, not tested |
+| Plain text of six characters or more in the file (`strings -n 6`) | `calc.exe` 0, the first bytes of the demo payload as hex text 0, `python-requests` 0, `NorthDetect` 0, `VirtualAlloc` 0, `VirtualProtect` 1, `CreateThread` 1. PyInstaller packs the Python code compressed, so the source is not plain text in the file. Where the two names of the kernel functions come from was not examined |
+
+PyInstaller builds a different file each time: the same source gives the same program with another hash. Not measured here, because the program was built once.
+
+### The package
+
+| Item | Value |
+| --- | --- |
+| Package | `dist/northdetect-loader-0.2.0-win64.zip`, made with `make_release.py` on the Work-VM on 2026-12-17 |
+| Size | 12 977 253 bytes |
+| SHA-256 | `63b2dea5f2c06c744956a9545866010626a2b67aa7a90399909ef9236f538542` |
+| `Kalkylator.exe` | 13 194 016 B |
+| `Readme.txt` | 1 700 B, SHA-256 `a45618864a445b070578e37231f73e78affc72086091baf68186462f2780989b` |
+| `SHA256SUMS` | 158 B |
+| Check | The package was unpacked and checked: `sha256sum -c SHA256SUMS` gives `Kalkylator.exe: OK` and `Readme.txt: OK` |
+| Where it is | The release `v0.2.0` holds the package. The folder `windows/` of the repository holds the same three files, so the ZIP under **Code → Download ZIP** holds them too |
+
+### The tests: the Windows job
+
+| Item | Value |
+| --- | --- |
+| Workflow | `.github/workflows/tests.yml`, started by the push of `4178437c78` |
+| Run | `50016128126` |
+| Windows job | `windows-2025`, job `154177587805`, pytest 9.1.1, requests 2.34.2: **passed**, every step green, `39 passed, 3 skipped in 10.26s`: exactly the expected numbers |
+| Skipped on Windows | `test_main_refuses_other_systems_than_64_bit_windows`, `test_run_refuses_other_systems_than_windows` and `test_main_serves_and_fetches_on_its_own_then_says_what_stops_it` (it would run the demo payload) |
+| Linux job | `ubuntu-2025`: stayed in GitHub's queue for fourteen minutes and was cancelled. There is no Linux result from GitHub for that run |
+| Defender | Not read by this workflow |
+
+The four tests that run six harmless bytes in memory, `mov eax, 42; ret`, passed on Windows:
+
+| Test | What it shows |
+| --- | --- |
+| `test_run_executes_bytes_in_memory_on_windows` | `run()` gave the thread's exit code 42: **the five memory steps through `ctypes` work on Windows** |
+| `test_main_serves_a_payload_of_ones_own` | `main()` with `--payload` serves the file on its own endpoint, fetches it and runs the bytes: exit code 0 and `The payload thread has ended with code 42` |
+| `test_main_asks_the_address_it_is_given` | `main()` with an address asks that one and runs the bytes it gets: exit code 0 and the same line |
+| `test_the_script_runs_from_any_folder` | `loader.py`, started as a script from another folder: exit code 0 and the same line |
+
+So this is verified on Windows, on the GitHub runner (Windows Server 2025), from the source: the loader serves a payload on its own endpoint, fetches it with `requests`, and `run()` executes six harmless bytes in its own memory and returns the exit code of the thread; `main()` with `--payload`, with an address, and as a script from another folder; 39 tests passed, 3 skipped.
+
+The workflow now uses `ubuntu-latest`, and it starts nothing on a push that changes documents only; the next run starts with the next push of code. The Linux numbers are those of the Work-VM, below.
+
+### Not verified
+
+- **`Kalkylator.exe` has never been started.** That it opens Calculator is not verified. The owner tests the download from GitHub next.
+- **The demo payload has never run through the Python loader anywhere.** It ran on Windows only from the C programs, on 2026-12-15. The bytes that went through `run()` are six harmless bytes, `mov eax, 42; ret`.
+- **Defender**: not tested on the Python loader, on `Kalkylator.exe` or on the package. The only observation is `Trojan:Win64/Meterpreter.E` on the C programs, 2026-12-06. The exclusion commands of the project's instructions were not re-verified.
+- Colours of the banner on Windows: not seen. `https`, an endpoint on another machine, a proxy: not tested.
+- Windows 10 or 11 on a real machine: not tested. The Windows results are from GitHub's runner, Windows Server 2025.
+- The suite on Linux from GitHub: no result, because the Linux job of the run was cancelled.
+- When another program already listens on `127.0.0.1:8000`, the loader asks whatever answers there: the refusal of `start_endpoint()` is tested, the fetch from another program there is not.
+- The lookup of `endpoint.txt` next to a real exe file has never run, because the exe file has never been started.
+
+The manual tests that remain are in the [Windows checklist](test-matrix.md#windows-checklist) of test-matrix.md.
+
+## 2026-12-17 on the Work-VM: the loader from the source
 
 ### Environment
 
 | Item | Value |
 | --- | --- |
 | Linux | Kali Work-VM, kernel `7.2.15+kali-amd64`, x86_64 |
-| Python | 3.14.10. The code needs Python 3.10 or later; no other version was tried |
+| Python | 3.14.10. The code needs Python 3.10 or later; no older version was tried |
 | requests | 2.34.2 |
 | pytest | 9.1.1 |
-| Windows | Nothing was run on Windows |
+| Windows | Nothing was run on Windows here. The Windows results are from the GitHub runner, above |
 
 ### The automated tests
 
 Command, run in the project folder: `python3 -m pytest -q`
 
-Result: **41 passed, 1 skipped in 8.86 s** (42 tests). The skipped test is `test_run_executes_bytes_in_memory_on_windows`: it needs Windows. What each test checks is in [test-matrix.md](test-matrix.md).
+Result: **41 passed, 1 skipped in 8.86 s** (42 tests). The skipped test is `test_run_executes_bytes_in_memory_on_windows`: it needs Windows, and it passed there on the GitHub runner. What each test checks is in [test-matrix.md](test-matrix.md).
 
 | File | Tests | Result |
 | --- | --- | --- |
@@ -33,7 +113,7 @@ What the suite shows, all on Linux:
 - **The endpoint inside the loader and the fetch, which the teacher's addition is about.** The demo payload in `loader.py` is the approved one: 296 bytes with the SHA-256 `8aa47dcf594680ceb9f7e68d8468065109f4b75388d884949a1568675a9b72b2`. The loader fetches it from the endpoint of `loader.py` and gets the same bytes; the endpoint logged `python-requests/`, so the request came from `requests`. The endpoint answers JSON, 404 elsewhere, and logs every request with the User-Agent. Eight answers without a payload and three addresses are refused with their own line.
 - **The address and the endpoint inside the program.** The address is the argument, or the first line of `endpoint.txt` (with Notepad's mark and Windows line ends), and falls back to the endpoint inside the program when there is no `endpoint.txt`. An empty file is reported. `endpoint.txt` is looked up next to the exe file when the loader is built (`sys.frozen` is set in the test). `start_endpoint()` serves a payload on a free port and gives up when the address is taken.
 - **`main()`.** With nothing it serves and fetches on its own and prints the five lines in their order. With `--payload` it serves that file and fetches it. With an address it asks that one and not the endpoint inside. A payload file that cannot be read gives its line. The script runs from any folder and prints its lines.
-- **Bytes that run in memory.** Always the six harmless bytes `mov eax, 42; ret`. On Windows four tests run them: `test_run_executes_bytes_in_memory_on_windows`, `test_main_serves_a_payload_of_ones_own`, `test_main_asks_the_address_it_is_given` and `test_the_script_runs_from_any_folder`. None of the four has run: no Windows here, and on Linux `run()` stops before the memory steps. The demo payload is never run by a test: it is fetched over HTTP on the loopback address and compared as bytes.
+- **Bytes that run in memory.** Always the six harmless bytes `mov eax, 42; ret`. On Windows four tests run them: `test_run_executes_bytes_in_memory_on_windows`, `test_main_serves_a_payload_of_ones_own`, `test_main_asks_the_address_it_is_given` and `test_the_script_runs_from_any_folder`. On Linux `run()` stops before the memory steps. The four passed on the GitHub Windows runner on 2026-12-17. The demo payload is never run by a test: it is fetched over HTTP on the loopback address and compared as bytes.
 - **The rest.** The banner is the approved art, one line in a narrow terminal, coloured only in a terminal that allows it. The package holds the program and its checksums, and names the program that is missing. The build script shows the end of PyInstaller's output when it fails and refuses other systems than 64-bit Windows.
 
 ### The runs by hand on Linux
@@ -46,7 +126,7 @@ What the suite shows, all on Linux:
 | `python3 loader.py --version` | `loader.py 0.2.0`. In the built program the name is expected to be `Kalkylator.exe 0.2.0`, because argparse takes the name of the program: not observed | 0 |
 | `python3 loader.py --help` | The help menu below | 0 |
 | `python3 build_exe.py` | `[FAIL ] Run this on 64-bit Windows: PyInstaller builds only for the system it runs on.` | 1 |
-| `python3 make_release.py`, without the program in `windows/` | `[FAIL ] Missing in windows: Kalkylator.exe. Build the program on 64-bit Windows first: python build_exe.py` | 1 |
+| `python3 make_release.py`, before the program was in `windows/` | `[FAIL ] Missing in windows: Kalkylator.exe. Build the program on 64-bit Windows first: python build_exe.py` | 1 |
 
 The banner is printed at every start: 13 lines of art, with no empty line after them, so the next line comes directly after `v0.2.0 | (c) 2026 ...`. In a terminal on Linux the rose is dark green, LOADER and the version turquoise, NORTHDETECT white and the tagline grey-blue. Colours were not seen on Windows.
 
@@ -60,7 +140,7 @@ With no argument and no `endpoint.txt`, both runs:
 [FAIL ] The loader runs on 64-bit Windows only.
 ```
 
-The five lines in their order: the endpoint's line, the request, the endpoint's line for the request, the payload, and on Linux the refusal of `run()`. On Windows the last line is expected to be (not observed):
+The five lines in their order: the endpoint's line, the request, the endpoint's line for the request, the payload, and on Linux the refusal of `run()`. On Windows the last line is expected to be (not observed, because `Kalkylator.exe` has never been started):
 
 ```
 [ OK  ] The payload thread has ended with code 0
@@ -158,23 +238,11 @@ All observed on Linux. `[INFO ]` goes to standard output, `[FAIL ]` to the error
 
 There is no failure for "no argument and no `endpoint.txt`": that is the normal case, and the endpoint inside the program is asked.
 
-### Not verified
-
-- **`run()` on Windows**: the five memory steps through `ctypes` have never executed anywhere. That the loader opens Calculator is therefore not verified.
-- **`Kalkylator.exe`**: not built. PyInstaller has not run. Its size, its start time and its behaviour are unknown. The lookup of `endpoint.txt` next to a real exe file has therefore never run either.
-- **Defender**: not tested on the Python loader or on the exe file, which holds the demo payload as hex text. The only Defender observation of the project is from the C programs: `Trojan:Win64/Meterpreter.E`, on 2026-12-06 on `loader.exe` and the release of 0.1.0. That says nothing about the Python loader. The exclusion commands of the project's instructions were not re-verified.
-- Colours of the banner in Windows Terminal, PowerShell and cmd: not seen.
-- `https`, an endpoint on another machine, and a proxy: not tested.
-- When another program already listens on `127.0.0.1:8000`, the loader asks whatever answers there. That is by the code: the refusal of `start_endpoint()` is tested, the fetch from another program there is not.
-- The suite on Windows: `39 passed, 3 skipped` is expected there, because three tests skip themselves on Windows. Expected, not measured.
-- The Windows version: the exe file is expected to need Windows 10 or later, because Python 3.14 needs it. Expected, not tested.
-- `.github/workflows/tests.yml`: not run. It runs when the owner pushes.
-
-The manual tests that remain are in the [Windows checklist](test-matrix.md#windows-checklist) of test-matrix.md.
+What is not verified is in the [list above](#not-verified).
 
 ## History: the C programs
 
 The results of the C programs of 2026-12-06 to 2026-12-16 are in the git history: `docs/test-results.md` at commit `830290c`. Two facts of them still matter:
 
-- **2026-12-15, the owner's test.** The owner started the two C demonstration programs on a Windows machine, and both opened Calculator. The demo payload is the same 296 bytes as today, so the payload works on Windows, and the five memory steps work in C. The `ctypes` calls of the Python loader are the same five calls with the same constants. That is an argument, not a test of `run()`.
+- **2026-12-15, the owner's test.** The owner started the two C demonstration programs on a Windows machine, and both opened Calculator. The demo payload is the same 296 bytes as today, so the payload works on Windows, and the five memory steps work in C. The `ctypes` calls of the Python loader are the same five calls with the same constants. That is an argument, not a test of the demo payload through the Python loader.
 - **2026-12-06, Defender.** Defender found `Trojan:Win64/Meterpreter.E` on `loader.exe` and the release of 0.1.0, both C programs. That says nothing about the Python loader.

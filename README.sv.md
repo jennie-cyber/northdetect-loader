@@ -24,7 +24,7 @@ Språk: [English](README.md) | **Svenska**
 > [!WARNING]
 > **Endast i en isolerad labbmiljö.** NorthDetect Loader kör shellcode i sitt eget minne. Det är tekniken en trojan använder. Kör det bara på system du äger, eller på system där du har skriftligt tillstånd. Att lura någon att köra en payload är obehörigt åtkomst till en dator, oavsett avsikten.
 >
-> Demopayloaden är ofarlig: den öppnar bara Räknaren. **Loadern kör det som endpointen svarar och kontrollerar inte vad byteen gör: endpointen inuti programmet som standard, eller den som svarar på adressen i `endpoint.txt`.** Det här verktyget försöker inte komma förbi ett antivirusprogram, och det är inte byggt för det.
+> Demopayloaden är ofarlig: den öppnar bara Räknaren. **Loadern kör det som endpointen svarar och kontrollerar inte vad byteen gör: endpointen inuti programmet som standard, eller den som svarar på adressen i `endpoint.txt`.** **`Kalkylator.exe` har aldrig startats när detta skrivs: att den öppnar Räknaren är inte verifierat.** Det här verktyget försöker inte komma förbi ett antivirusprogram, och det är inte byggt för det.
 
 ## Innehåll
 
@@ -43,7 +43,7 @@ NorthDetect Loader är en loader för utbildning, säkerhetsforskning och labbte
 
 Loadern startar inget program själv. `loader.py` har ingen `subprocess` och ingen `startfile`; texten `calc.exe` finns en gång, i en kommentar ovanför demopayloaden. Räknaren kommer från shellcoden.
 
-Ägaren bestämde sig för en loader i Python den 2026-12-16 och för endpointen inuti den den 2026-12-17. C-byggaren och dess fönsterprogram har tagits bort ur filförvaret; de finns kvar i githistoriken (commit `830290c` och tidigare). **Inget är publicerat än**: ägaren testar i Windows-VM:n först och godkänner sedan pushen.
+Ägaren bestämde sig för en loader i Python den 2026-12-16 och för endpointen inuti den den 2026-12-17. C-byggaren och dess fönsterprogram har tagits bort ur filförvaret; de finns kvar i githistoriken (commit `830290c` och tidigare). **Projektet är publicerat**: källkoden på grenen `main` och releasen `v0.2.0` med paketet `northdetect-loader-0.2.0-win64.zip`.
 
 ### Komponenter och filer
 
@@ -54,13 +54,15 @@ Loadern startar inget program själv. `loader.py` har ingen `subprocess` och ing
 | `build_exe.py` | 73 | Bygger `Kalkylator.exe` på Windows med PyInstaller |
 | `make_release.py` | 58 | Skriver `windows/SHA256SUMS` och paketet `dist/northdetect-loader-0.2.0-win64.zip` |
 | `windows/Readme.txt` | | Engelsk text för den som laddar ner paketet |
-| `windows/Kalkylator.exe`, `windows/SHA256SUMS` | | **Finns inte än.** Ägaren bygger programmet på Windows och kopierar det till `windows/`; `make_release.py` skriver kontrollsumman |
+| `windows/Kalkylator.exe` | | Loadern, byggd med PyInstaller på GitHub den 2026-12-17 av arbetsflödet `build-exe.yml`: 13 194 016 byte. **Aldrig startad** |
+| `windows/SHA256SUMS` | | SHA-256 för de två andra filerna, skriven av `make_release.py` |
 | `tests/test_loader.py` | | 22 testfunktioner; 31 tester |
 | `tests/test_identity.py` | | 4 tester av bannern och färgerna |
 | `tests/test_make_release.py` | | 4 tester av paketet |
 | `tests/test_build_exe.py` | | 3 tester av byggnadsskriptet |
 | `pytest.ini` | 4 | `testpaths = tests` |
-| `.github/workflows/tests.yml` | 34 | Kör testen på `ubuntu-2025` och `windows-2025`. Inte körd än |
+| `.github/workflows/tests.yml` | | Kör testen på `ubuntu-latest` och `windows-2025`. Windows-jobbet gick igenom den 2026-12-17: `39 passed, 3 skipped`. Linux-jobbet i den körningen avbröts efter fjorton minuter i GitHubs kö |
+| `.github/workflows/build-exe.yml` | | Bygger `Kalkylator.exe` på en Windows-runner, startat för hand. Körningen `50016209004` byggde releasens program |
 | `handover/` | | Dokument från den pausade Toolkit-integrationen. De beskriver C-byggaren från 2026-12-08 och lämnas som de är |
 
 ### Varför det byggdes
@@ -99,8 +101,8 @@ På engelska: the first assignment is the `requests` library for interacting wit
 | --- | --- | --- |
 | Biblioteket `requests` | `fetch()` gör en `requests.get(address, timeout=(5, 10))` vid `loader.py:147` | Observerat på Linux |
 | Valfri adress, så länge JSON kommer från den | Adressen är argumentet, eller första raden i `endpoint.txt` bredvid programmet när filen finns; utan båda endpointen inuti programmet. Svaret måste vara JSON med fältet `payload` i base64 | Observerat på Linux |
-| Shellcode som är en räknare, inte ett program som loadern startar | `run()` kör byteen i minnet: `VirtualAlloc` vid `loader.py:201`, `CreateThread` vid `loader.py:209`. `loader.py` har ingen `subprocess`, ingen `startfile` och `calc.exe` bara i en kommentar | **Inte verifierat på Windows.** Payloaden hämtades på Linux; minnesstegen har aldrig körts |
-| Läraren ska bara klicka | `Kalkylator.exe`: ett program med endpointen och demopayloaden inuti, byggt med PyInstaller | **Inte byggt än.** |
+| Shellcode som är en räknare, inte ett program som loadern startar | `run()` kör byteen i minnet: `VirtualAlloc` vid `loader.py:201`, `CreateThread` vid `loader.py:209`. `loader.py` har ingen `subprocess`, ingen `startfile` och `calc.exe` bara i en kommentar | `run()` är verifierat på Windows med sex ofarliga byte, inte med demopayloaden. **Räknaren är inte verifierad: `Kalkylator.exe` har aldrig startats** |
+| Läraren ska bara klicka | `Kalkylator.exe`: ett program med endpointen och demopayloaden inuti, byggt med PyInstaller | Byggt och publicerat i releasen `v0.2.0`. **Det har aldrig startats**, så Räknaren är inte verifierad |
 
 ## Hur loaderdemonstrationen fungerar
 
@@ -252,7 +254,7 @@ Utan argument och utan `endpoint.txt` misslyckas ingenting: det är det normala 
 
 ### 1. För läraren: ladda ner och testa
 
-**`Kalkylator.exe` är inte byggt när detta skrivs.** Det byggs på 64-bitars Windows med `build_exe.py`; vägen finns i exempel 3. Tills ägaren har byggt det och godkänt pushen innehåller nedladdningen på GitHub den tidigare C-versionen.
+**`Kalkylator.exe` har aldrig startats när detta skrivs.** Stegen nedan visar vad den är byggd för att göra; raderna och Räknaren är väntade, inte observerade.
 
 1. Klicka på den gröna knappen **Code** och sedan **Download ZIP** på filförvarets sida. ZIP-filen innehåller en mapp, `northdetect-loader-main`.
 2. **Innan du packar upp den**, lägg till ett undantag för mappen i Microsoft Defender, i PowerShell som administratör. Demopayloaden är samma som i C-programmen, som Defender upptäckte; om Defender reagerar på Pythonloadern är inte testat.
@@ -262,7 +264,7 @@ Utan argument och utan `endpoint.txt` misslyckas ingenting: det är det normala 
    ```
 
 3. Packa upp ZIP-filen och öppna mappen `windows` i den.
-4. **Dubbelklicka på `Kalkylator.exe`.** Ett program, ett fönster. Efter bannern visar fönstret, i den här ordningen: endpointens rad, begäran, endpointens rad för begäran, payloaden, och sedan öppnas Räknaren. Det är shellcoden, hämtad från endpointen inuti programmet och körd i loaderns minne. **Väntat, inte observerat:** raderna står under [Kommandoradsgränssnitt](#kommandoradsgränssnitt); körningen är det första ägaren testar i Windows-VM:n.
+4. **Dubbelklicka på `Kalkylator.exe`.** Ett program, ett fönster. Efter bannern visar fönstret, i den här ordningen: endpointens rad, begäran, endpointens rad för begäran, payloaden, och sedan öppnas Räknaren. Det är shellcoden, hämtad från endpointen inuti programmet och körd i loaderns minne. **Väntat, inte observerat:** raderna står under [Kommandoradsgränssnitt](#kommandoradsgränssnitt); ägaren testar nedladdningen från GitHub näst.
 5. Stäng fönstret. **Ta bort Defender-undantaget** när du är klar, i PowerShell som administratör:
 
    ```powershell
@@ -270,6 +272,15 @@ Utan argument och utan `endpoint.txt` misslyckas ingenting: det är det normala 
    ```
 
 **En annan endpoint.** Ingen `endpoint.txt` följer med. Filen är valfri: för att fråga en annan endpoint skapar du `endpoint.txt` bredvid programmet och skriver adressen på första raden. Ingen ny byggnation behövs. En endpoint på en annan maskin och `https` är inte testade.
+
+**Den andra vägen: sidan för releasen.** Releasen `v0.2.0` innehåller samma tre filer som paketet `northdetect-loader-0.2.0-win64.zip`: 12 977 253 byte, SHA-256 `63b2dea5f2c06c744956a9545866010626a2b67aa7a90399909ef9236f538542`. På Linux:
+
+```bash
+wget https://github.com/jennie-cyber/northdetect-loader/releases/download/v0.2.0/northdetect-loader-0.2.0-win64.zip
+sha256sum northdetect-loader-0.2.0-win64.zip
+```
+
+Värdet måste vara det på sidan för releasen, det ovan. Packa upp paketet och kontrollera filerna: `sha256sum -c SHA256SUMS` ger `Kalkylator.exe: OK` och `Readme.txt: OK` (kontrollerat på Work-VM:n).
 
 ### 2. Kör från källkoden
 
@@ -293,7 +304,11 @@ En fil som inte kan läsas ger `[FAIL ] The payload file can not be read: <path>
 
 ### 3. Bygg programmet och paketet
 
-Bara på 64-bitars Windows, med PyInstaller och requests installerade:
+Två vägar, med samma `build_exe.py`.
+
+**På GitHub, för hand.** Arbetsflödet `build-exe.yml` bygger programmet på en Windows-runner; exe-filen kommer tillbaka som körningens artefakt `kalkylator` (`gh run download <run> -n kalkylator`). Så byggdes releasens program: körningen `50016209004`, den 2026-12-17, med PyInstaller 6.22.3. Bygget tog elva sekunder; programmet startades inte på runnern.
+
+**På den egna 64-bitars Windows-maskinen**, med PyInstaller och requests installerade:
 
 ```bash
 python -m pip install pyinstaller requests
@@ -302,7 +317,7 @@ python build_exe.py
 
 `build_exe.py` kör `python -m PyInstaller --onefile --clean --noconfirm --name Kalkylator loader.py`; programmet hamnar i `dist/Kalkylator.exe`, mellanstadierna i `dist/build`. Kopiera `dist/Kalkylator.exe` till `windows/`; `python3 make_release.py` skriver `windows/SHA256SUMS` och paketet `dist/northdetect-loader-0.2.0-win64.zip` med `Kalkylator.exe`, `Readme.txt` och `SHA256SUMS`. Utan programmet avslutas det med `[FAIL ] Missing in windows: Kalkylator.exe. Build the program on 64-bit Windows first: python build_exe.py`.
 
-Paketet finns inte än, så dess storlek och exe-filens storlek är okända.
+PyInstaller ger en annan hash varje gång: samma källkod ger samma program med en annan hash. Inte mätt här; programmet byggdes en gång.
 
 ## Testning
 
@@ -315,6 +330,8 @@ python3 -m pytest -q
 | Vad | Status den 2026-12-17 |
 | --- | --- |
 | Testsviten på Linux (Kali Work-VM, Python 3.14.10, requests 2.34.2, pytest 9.1.1) | Observerat: `41 passed, 1 skipped in 8.86 s` (42 tester) |
+| Windows-jobbet på GitHub (`windows-2025`, körning `50016128126`, 2026-12-17) | Observerat: `39 passed, 3 skipped in 10.26s` |
+| Linux-jobbet på GitHub i den körningen | Avbröts efter fjorton minuter i GitHubs kö; inget Linux-resultat från GitHub för den körningen |
 | Loadern hämtar demopayloaden från endpointen i `loader.py`, och endpointen loggar `python-requests/` | Observerat i testen |
 | `main()` utan något serverar och hämtar själv och skriver de fem raderna i sin ordning; med `--payload` serverar den filen; med en adress frågar den den och inte endpointen inuti | Observerat i testen |
 | Adressen faller tillbaka på endpointen inuti programmet när det inte finns någon `endpoint.txt` | Observerat i testen |
@@ -322,14 +339,13 @@ python3 -m pytest -q
 | `start_endpoint()` serverar en payload på en ledig port och ger upp när adressen är upptagen | Observerat i testen |
 | Demopayloaden i `loader.py` är 296 byte med SHA-256 nedan; endpointen svarar JSON, 404 på andra ställen, och loggar varje begäran | Observerat i testen |
 | Banner, färger och hjälpmeny | Observerat på Linux; färgerna inte sedda på Windows |
-| `run()` på Windows: de fem minnesstegen genom `ctypes` | **Inte verifierat.** På Windows kör fyra tester de sex ofarliga byteen `mov eax, 42; ret`; ingen av de fyra har körts, och minnesstegen har aldrig körts någonstans |
-| Att loadern öppnar Räknaren | **Inte verifierat.** Demopayloaden öppnade Räknaren från C-programmen den 2026-12-15; det är ett argument, inte ett test av `run()` |
-| `Kalkylator.exe` | **Inte byggt.** PyInstaller har inte körts; storlek, starttid och beteende är okända |
-| Paketet `northdetect-loader-0.2.0-win64.zip` | Inte gjort än |
-| Defenders reaktion på Pythonloadern och exe-filen | **Inte testat** |
+| `run()` på Windows: de fem minnesstegen genom `ctypes` | **Verifierat på GitHub-runnern, med sex ofarliga byte** (`mov eax, 42; ret`): `test_run_executes_bytes_in_memory_on_windows` gav trådens slutkod 42. Verifierat från källkoden, inte med demopayloaden |
+| Att loadern öppnar Räknaren | **Inte verifierat.** Demopayloaden har aldrig körts genom Pythonloadern någonstans; den kördes på Windows bara från C-programmen, den 2026-12-15 |
+| `Kalkylator.exe` | Byggt på GitHub den 2026-12-17: 13 194 016 byte, SHA-256 `9ed9db79a5ce0403960c10134b477a28a12337beb3c477ab3d30d3f4c6f97652`. Ett konsolprogram, inte signerat. **Aldrig startad** |
+| Paketet `northdetect-loader-0.2.0-win64.zip` | 12 977 253 byte, SHA-256 `63b2dea5f2c06c744956a9545866010626a2b67aa7a90399909ef9236f538542`. Uppackat och kontrollerat: `Kalkylator.exe: OK`, `Readme.txt: OK` |
+| Defenders reaktion på Pythonloadern, `Kalkylator.exe` och paketet | **Inte testat** |
 | `https`, en endpoint på en annan maskin, en proxy | Inte testat |
-| Arbetsflödet `.github/workflows/tests.yml` | Inte kört än; det startar vid en push till `main` |
-| Sviten på Windows | Väntas ge 39 passed och 3 skipped; inte mätt |
+| Windows 10 eller 11 på en riktig maskin | Inte testat |
 
 ## Säkerhetsöverväganden
 
@@ -345,9 +361,9 @@ python3 -m pytest -q
 
 ## Begränsningar
 
-- `run()` på Windows har aldrig körts någonstans. Att loadern öppnar Räknaren är inte verifierat.
-- `Kalkylator.exe` är inte byggt, och paketet finns inte.
-- Inget är publicerat än: ägaren testar i Windows-VM:n först och godkänner sedan pushen.
+- `run()` är verifierat på Windows med sex ofarliga byte, från källkoden. Den har aldrig kört demopayloaden.
+- `Kalkylator.exe` är byggt och publicerat i releasen `v0.2.0`, men det har aldrig startats. Att det öppnar Räknaren är inte verifierat.
+- Defender är inte testat på Pythonloadern, på `Kalkylator.exe` eller på paketet.
 - Ingen fallback: utan ett svar avslutas loadern med en rad.
 - Loadern körs bara på 64-bitars Windows.
 - Bannerns färger har inte setts på Windows.
@@ -355,7 +371,7 @@ python3 -m pytest -q
 - Loadern har inget eget fönster. Lockbeteget i uppgiftens exempel, ett program som ser ut som något annat, ingår inte i den här versionen.
 - Lärarens ord är kända bara så som ägaren återgav dem.
 - Ingen licens har valts för filförvaret. Tills en valts är alla rättigheter förbehållna.
-- Exe-filen förväntas behöva 64-bitars Windows 10 eller senare, eftersom Python 3.14 gör det; inte testat.
+- Windows 10 eller 11 på en riktig maskin är inte testat. Exe-filen är inte signerad och förväntas behöva Windows 10 eller senare, eftersom Python 3.14 gör det.
 
 ## Dokumentation
 

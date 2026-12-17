@@ -5,8 +5,9 @@
 # bytes are "mov eax, 42; ret": they open nothing and touch nothing. The demo
 # payload is never run here. It is fetched over HTTP on the loopback address
 # and compared as bytes.
-# Nothing is built with PyInstaller here. The two programs of the release are
-# built on the owner's Windows machine, with build_exe.py.
+# Nothing is built with PyInstaller here. Kalkylator.exe is built by hand, by
+# the workflow build-exe.yml on a Windows runner, or by the owner on a Windows
+# machine with build_exe.py.
 #
 # The actions are pinned to the commits that their version tags pointed to on
 # 2026-12-07. Update them together, to the commit of a tag and not to the tag
@@ -16,6 +17,7 @@ name: Tests
 on:
   push:
     branches: [main]
+    paths-ignore: ["**.md", "docs/**"]  # a push that changes documents only starts nothing
   workflow_dispatch:
 
 permissions:
@@ -25,7 +27,7 @@ jobs:
   tests:
     strategy:
       matrix:
-        os: [ubuntu-2025, windows-2025]
+        os: [ubuntu-latest, windows-2025]
     runs-on: ${{ matrix.os }}
     timeout-minutes: 20
     steps:

@@ -1,8 +1,6 @@
 # Repository texts and release notes
 
-Prepared for version 0.2.0. The state of the project described here is that of 2026-12-17, after the owner's decisions of 2026-12-16 and 2026-12-17: one loader in Python, with the endpoint inside the program. English is the main language of the project on GitHub, so the repository description and the release notes are written in English. Each text comes with the command that applies it.
-
-**Nothing of this is applied.** Everything waits for the owner's approval: the owner tests the program in the Windows VM first and approves the push after that. **The program, `Kalkylator.exe`, is not built yet, and the package does not exist yet.** The release text describes the package as it will be when it is made, as described in the [release process](user-guide.md#11-release-process). Until then the release `v0.2.0` on GitHub holds the C package and the reference package of 2026-12-15.
+Prepared and applied for version 0.2.0 on 2026-12-17, after the owner's decisions of 2026-12-16 and 2026-12-17: one loader in Python, with the endpoint inside the program. English is the main language of the project on GitHub, so the repository description and the release notes are written in English. The commands at the end are the record of what was run.
 
 - [Release notes for v0.2.0](#release-notes-for-v020)
 - [Repository description](#repository-description)
@@ -11,22 +9,22 @@ Prepared for version 0.2.0. The state of the project described here is that of 2
 
 ## Release notes for v0.2.0
 
-The text of the release `v0.2.0`, to be used as it is with `--notes-file`. After the test in the Windows VM, the section **Verification status** and the lines the window is said to show must be brought up to date with what was observed, before the text is published.
+The text of the release `v0.2.0` on GitHub, applied on 2026-12-17 with `--notes-file`. It is kept here as it was published; a next version changes it here first.
 
 ````markdown
 Version 0.2.0 holds **one program, written in Python: `Kalkylator.exe`.** It serves the demo payload on an endpoint inside the program, fetches it from there with the library `requests`, and runs the bytes in its own memory on 64-bit Windows. The demo payload opens Windows' own Calculator and nothing else. **This release replaces the C programs published on 2026-12-15.** They were written in C and had a window of their own. The Python loader has no window and **no fallback**: the payload comes only from the endpoint that is asked, and without an answer the loader writes one line with the reason and ends.
 
 ## The package
 
-`northdetect-loader-0.2.0-win64.zip` holds three files:
+`northdetect-loader-0.2.0-win64.zip` (12 977 253 bytes, SHA-256 `63b2dea5f2c06c744956a9545866010626a2b67aa7a90399909ef9236f538542`) holds three files:
 
-| File | What it is |
-| --- | --- |
-| `Kalkylator.exe` | The loader, with the endpoint and the demo payload inside |
-| `Readme.txt` | English text for the one who downloads the package |
-| `SHA256SUMS` | The checksums of the other two files |
+| File | Size | SHA-256 |
+| --- | --- | --- |
+| `Kalkylator.exe` | 13 194 016 B | `9ed9db79a5ce0403960c10134b477a28a12337beb3c477ab3d30d3f4c6f97652` |
+| `Readme.txt` | 1 700 B | `a45618864a445b070578e37231f73e78affc72086091baf68186462f2780989b` |
+| `SHA256SUMS` | 158 B | the checksums of the other two files |
 
-You need no Python: the program carries what it needs. Check the files against `SHA256SUMS` before you run them.
+You need no Python: the program carries what it needs. Check the files against `SHA256SUMS` before you run them. The program is not signed.
 
 ## Test it in three steps
 
@@ -77,19 +75,18 @@ Isolated lab environment only, or systems you have written permission to test. T
 
 ## Verification status
 
-- Observed on Linux on 2026-12-17: the tests give `41 passed, 1 skipped`; the program serves the demo payload on its own endpoint, fetches it (296 bytes) and ends before the memory steps.
-- Expected, not observed: that the program opens Calculator on Windows. The memory steps have never executed on Windows.
-- Not tested: Defender on the Python loader and on the program; a fetch from another program that has taken `127.0.0.1:8000`; `https`; an endpoint on another machine; a proxy.
-- Licence: none has been chosen for the repository. Until one is, all rights are reserved.
+- Observed on Linux, on the Work-VM, on 2026-12-17: the tests give `41 passed, 1 skipped` (42 tests); the program serves the demo payload on its own endpoint, fetches it (296 bytes) and ends before the memory steps, which need Windows.
+- Observed on a GitHub Windows runner (Windows Server 2025), on 2026-12-17, from the source: `39 passed, 3 skipped`. The four tests that run six harmless bytes in memory passed, so the memory steps work on Windows: `run()` executes bytes in the loader's own memory and returns the exit code of the thread. The six bytes are harmless bytes, not the demo payload.
+- Not verified: that `Kalkylator.exe` starts and opens Calculator. Defender has not been tested on the Python loader, on the program or on the package. `https` and an endpoint on another machine are not tested.
 ````
 
 ## Repository description
 
-What GitHub shows under **About**. It replaces the description of the C version and stays under GitHub's limit of 350 characters (260 characters):
+What GitHub shows under **About**. It replaced the description of the C version on 2026-12-17 and stays under GitHub's limit of 350 characters (260 characters):
 
 > Educational loader for an isolated lab: a Python loader (Kalkylator.exe) serves a demo payload on an endpoint inside the program, fetches it with the requests library and runs it in its own memory on 64-bit Windows. The demo payload opens Calculator. Lab only.
 
-The command that sets it is under [Commands for the owner](#commands-for-the-owner).
+The command that set it is under [Commands for the owner](#commands-for-the-owner).
 
 ## Topics
 
@@ -97,9 +94,7 @@ Suggested topics for the repository: `security`, `education`, `red-team`, `malwa
 
 ## Commands for the owner
 
-To run after the push, in the project folder, each one with the owner's approval. The program is not built yet; the steps before these commands are in the [release process](user-guide.md#11-release-process).
-
-The release `v0.2.0` holds the C package and the reference package. The upload replaces the first, `northdetect-loader-0.2.0-win64.zip`, because the new package has the same name. The second command deletes the other, `northdetect-loader-0.2.0-reference-win64.zip`.
+These commands did it on 2026-12-17, in the project folder, after the push of the source (commit `4178437c78`), the build of the program on GitHub (run `50016209004`) and the package:
 
 ```bash
 gh release upload v0.2.0 dist/northdetect-loader-0.2.0-win64.zip --clobber
@@ -107,3 +102,5 @@ gh release delete-asset v0.2.0 northdetect-loader-0.2.0-reference-win64.zip -y
 gh release edit v0.2.0 --notes-file <file with the text above>
 gh repo edit jennie-cyber/northdetect-loader --description "Educational loader for an isolated lab: a Python loader (Kalkylator.exe) serves a demo payload on an endpoint inside the program, fetches it with the requests library and runs it in its own memory on 64-bit Windows. The demo payload opens Calculator. Lab only."
 ```
+
+The upload replaced the C package, `northdetect-loader-0.2.0-win64.zip`, with the new one, which has the same name. The second command removed the reference package of the C version, `northdetect-loader-0.2.0-reference-win64.zip`. The release `v0.1.0` of 2026-12-06 stays as it is: three C programs of the first version.

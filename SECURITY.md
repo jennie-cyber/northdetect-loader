@@ -2,9 +2,9 @@
 
 ## Scope and intended use
 
-**NorthDetect Loader** is an educational tool for an isolated lab. It is **one program, written in Python** (`loader.py`), that serves the demo payload on an endpoint inside the program, fetches shellcode from there, or from any endpoint whose address is given, with the library `requests`, and runs the bytes in its own memory on 64-bit Windows. For the release it is built with PyInstaller into one Windows program, `Kalkylator.exe`. The included demo payload only opens Calculator.
+**NorthDetect Loader** is an educational tool for an isolated lab. It is **one program, written in Python** (`loader.py`), that serves the demo payload on an endpoint inside the program, fetches shellcode from there, or from any endpoint whose address is given, with the library `requests`, and runs the bytes in its own memory on 64-bit Windows. It is built with PyInstaller into one Windows program, `Kalkylator.exe`. The included demo payload only opens Calculator.
 
-**The program is not built yet, and nothing is published yet.** The owner tests it in the Windows VM first and approves the push after that. This policy describes the code as it is on 2026-12-17: `run()`, the part that runs the payload, has never executed anywhere, and Defender has not been run on the Python loader.
+**The program is published, not signed, and has never been started.** `Kalkylator.exe` was built on a GitHub Windows runner from the published source (commit `4178437c78`) on 2026-12-17, and is in the release `v0.2.0`. Whoever holds the file can check it against `SHA256SUMS` in the package. This policy describes the state of 2026-12-17: that the program starts and opens Calculator is not verified. `run()` is verified on Windows only from the source, with six harmless bytes, not the demo payload, and the demo payload has never run through the Python loader. Defender has not been run on the Python loader, on the program or on the package.
 
 The tool demonstrates the technique that trojans use. It is built to be studied, detected and cleaned up, not to be deployed.
 
@@ -37,8 +37,8 @@ The tool demonstrates the technique that trojans use. It is built to be studied,
 
 | Version | Supported |
 | --- | --- |
-| `0.2.x` | Yes. Version 0.2.0 is being rebuilt as the Python loader; the C programs were removed from the repository on 2026-12-16 |
-| `0.1.x` | No. The C programs remain in the git history (commit `830290c` and earlier) |
+| `0.2.x` | Yes. Version 0.2.0 is the Python loader, published on 2026-12-17; the C programs were removed from the repository on 2026-12-16 |
+| `0.1.x` | No. The C programs remain in the git history (commit `830290c` and earlier) and in the release `v0.1.0` |
 
 ## Trust boundaries
 
@@ -54,12 +54,12 @@ Everything the loader takes from outside goes through these points. **The answer
 | The way to the endpoint | The network between the two | `http://` gives no protection on the way. `https://` with a certificate the computer trusts is the only protection. One the computer does not trust ends the loader with `[FAIL ] The certificate of <address> is not trusted by this computer`; the loader has no option to accept it | `https` is not tested |
 | Proxy settings of the environment | Whoever sets `HTTP_PROXY`, `HTTPS_PROXY` and `NO_PROXY` | `requests` reads them | Not tested with a proxy |
 | `--payload <file>` | The one who starts the loader | The raw bytes of the file are served by the endpoint inside the program, unchanged, and run by the loader byte for byte | For the isolated lab only. Nothing checks the file |
-| Python, `requests`, PyInstaller | The build machine | Packed into the program by PyInstaller | The program is unsigned and not built yet. Nothing checks what is packed into it |
-| Test bytes | The tests | Six bytes, `mov eax, 42; ret`. The demo payload is never run by a test | None |
+| The build | Python, `requests`, PyInstaller, on a runner of GitHub or on the owner's machine | Packed into the program by PyInstaller (`build-exe.yml`, or `build_exe.py`) | The program is not signed. Whoever holds the file can check it against `SHA256SUMS`: the SHA-256 of `Kalkylator.exe` is `9ed9db79a5ce0403960c10134b477a28a12337beb3c477ab3d30d3f4c6f97652`. That shows that the file is the one built from commit `4178437c78`, not who built it |
+| Test bytes | The tests | Six harmless bytes, `mov eax, 42; ret`. The demo payload is never run by a test | None |
 
 ## Known security detections
 
-Microsoft Defender's **only observation in this project** is from the C programs: **`Trojan:Win64/Meterpreter.E`**, on 2026-12-06, on `loader.exe` and on the release of 0.1.0. They hold the demo payload as plain bytes. **That says nothing about the Python loader: Defender has not been run on `loader.py` or on `Kalkylator.exe`.**
+Microsoft Defender's **only observation in this project** is from the C programs: **`Trojan:Win64/Meterpreter.E`**, on 2026-12-06, on `loader.exe` and on the release of 0.1.0. They hold the demo payload as plain bytes. **That says nothing about the Python loader: Defender has not been run on `loader.py`, on `Kalkylator.exe` or on the package.**
 
 The detection of the C programs is expected and correct: the file contained shellcode from Metasploit and used the loader technique. It is not a bug and it will not be "fixed". The project does not attempt to evade Defender or any other security product.
 
@@ -67,9 +67,11 @@ Treat every file built with this tool as a detection: keep it in the lab, remove
 
 The full analysis, with what is observed and what is not verified, is in [docs/detection-analysis.md](docs/detection-analysis.md).
 
-## GitHub Actions workflow
+## GitHub Actions workflows
 
-`.github/workflows/tests.yml` runs `python -m pytest -q -rA` on `ubuntu-2025` and `windows-2025`. It starts on a push to `main` and by hand, and it has not run yet: it runs when the owner pushes. Nothing is built with PyInstaller there. Four tests run bytes in memory on Windows, always six harmless bytes, `mov eax, 42; ret`. The demo payload is never run by a test. On Windows three tests skip themselves; one of them would run the demo payload there.
+`.github/workflows/tests.yml` runs `python -m pytest -q -rA` on `ubuntu-latest` and `windows-2025`. It starts on a push of code to `main` and by hand; a push that changes documents only starts nothing. On 2026-12-17 its Windows job passed, `39 passed, 3 skipped`, with the four tests that run six harmless bytes in memory, `mov eax, 42; ret`. The Linux job of that run was cancelled in GitHub's queue, so the Linux numbers are those of the Work-VM. The demo payload is never run by a test: on Windows one test skips itself for that reason. Defender on the runner is not read by this workflow.
+
+`.github/workflows/build-exe.yml` builds `Kalkylator.exe` on `windows-2025`, only by hand. It runs `build_exe.py`; the program is not started on the runner. What leaves the runner is the exe file, as the artifact `kalkylator`, and the run log. Both workflows use no secret and may only read the repository.
 
 ## What this project will not do
 
@@ -86,7 +88,7 @@ No licence has been chosen for the repository. Until one is, all rights are rese
 
 ## Handling and cleanup
 
-- Build the program on a Windows machine that is not the lab machine; test in an isolated virtual machine on an isolated network, with a snapshot.
+- Build on GitHub, or on a Windows machine that is not the lab machine; test in an isolated virtual machine on an isolated network, with a snapshot.
 - Before you start the loader without an address, know what listens on `127.0.0.1:8000` in the lab machine: whatever is there is what it runs.
 - Keep the folder of the loader closed to others: whoever can write `endpoint.txt` there chooses the endpoint.
 - Run only an endpoint you run yourself, and keep it on the lab machine. The loader runs what the endpoint answers without checking it.
