@@ -55,7 +55,7 @@ cd northdetect-loader
 python3 -m pytest -q
 ```
 
-Measured on the Work-VM on 2026-12-17: `41 passed, 1 skipped in 8.86 s`. The suite holds 33 test functions, 42 tests. The skipped test is `test_run_executes_bytes_in_memory_on_windows`: it needs Windows. On a GitHub Windows runner, on 2026-12-17 (run `50016128126`): `39 passed, 3 skipped in 10.26s`. On Windows three tests skip themselves, one of them because it would run the demo payload there. Four tests run bytes in memory on Windows, always the six harmless bytes `mov eax, 42; ret`, not the demo payload: `test_run_executes_bytes_in_memory_on_windows`, `test_main_serves_a_payload_of_ones_own`, `test_main_asks_the_address_it_is_given` and `test_the_script_runs_from_any_folder`. All four passed, so the five memory steps work on Windows. The demo payload is never run by a test.
+Measured on the Work-VM on 2026-12-17: `41 passed, 1 skipped in 8.86 s`. The suite holds 33 test functions, 42 tests. The skipped test is `test_run_executes_bytes_in_memory_on_windows`: it needs Windows. On GitHub, on 2026-12-17 (run `50021005106`): Linux `41 passed, 1 skipped in 8.53s`, Windows `39 passed, 3 skipped in 12.06s`. On Windows three tests skip themselves, one of them because it would run the demo payload there. Four tests run bytes in memory on Windows, always the six harmless bytes `mov eax, 42; ret`, not the demo payload: `test_run_executes_bytes_in_memory_on_windows`, `test_main_serves_a_payload_of_ones_own`, `test_main_asks_the_address_it_is_given` and `test_the_script_runs_from_any_folder`. All four passed, so the five memory steps work on Windows. The demo payload is never run by a test.
 
 ## 3. Run from the source
 
@@ -390,7 +390,7 @@ Only the project owner publishes. This is how version 0.2.0 was published, on 20
 
 1. **Version.** `VERSION` (`identity.py:16`) is `0.2.0`, and the name of the package follows it. [CHANGELOG.md](../CHANGELOG.md) tells what changed.
 2. **Tests.** `python3 -m pytest -q` must pass. On the Work-VM, on 2026-12-17: `41 passed, 1 skipped`.
-3. **Push the source, the tests and the documents** to `main`: commit `4178437c78`. The push started the workflow `tests.yml` (run `50016128126`). Its Windows job passed with `39 passed, 3 skipped in 10.26s`. Its Linux job stayed in GitHub's queue for fourteen minutes and was cancelled, so there is no Linux result from GitHub for that run; the Linux numbers are those of the Work-VM. The workflow now uses `ubuntu-latest`, and it starts nothing on a push that changes documents only.
+3. **Push the source, the tests and the documents** to `main`: commit `4178437c78`. The push started the workflow `tests.yml` (run `50016128126`). Its Windows job passed with `39 passed, 3 skipped in 10.26s`. Its Linux job stayed in GitHub's queue for fourteen minutes and was cancelled. The workflow then got `ubuntu-latest` instead of `ubuntu-2025`, and it starts nothing on a push that changes documents only.
 4. **Build the program on GitHub, by hand** ([section 4](#4-build-the-program)): run `50016209004`, on commit `4178437c78`.
 5. **Fetch the program and copy it into `windows/`**, next to `Readme.txt`:
    ```bash
@@ -403,8 +403,8 @@ Only the project owner publishes. This is how version 0.2.0 was published, on 20
    git commit -m "NorthDetect Loader <version>"
    git push
    ```
-   The next run of the tests starts with the next push of code.
-8. **Replace the package on the release `v0.2.0`**, remove the reference package of the C version, and replace the release text and the description under **About**. The commands are in [release-notes.md](release-notes.md#release-notes-for-v020). Done on 2026-12-17.
+   This push started run `50021005106` of the tests, on commit `e3c78b813e`: both jobs passed, Linux with `41 passed, 1 skipped in 8.53s` and Windows with `39 passed, 3 skipped in 12.06s`.
+8. **Replace the package on the release `v0.2.0`**, remove the reference package of the C version, and replace the release text and the description under **About**. The commands are in [release-notes.md](release-notes.md#release-notes-for-v020). Done on 2026-12-17. Then the ZIP under **Code → Download ZIP** and the package of the release were downloaded without an account and checked: the ZIP holds `windows/` with the three files, `sha256sum -c SHA256SUMS` gave two times `OK`, and the package gave its SHA-256.
 9. **The test of the download.** The owner downloads from GitHub and tests, as in [section 7](#7-test-safely-in-the-lab). Until that is done, that `Kalkylator.exe` starts and opens Calculator is not verified.
 
 ## Licence

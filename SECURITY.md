@@ -69,7 +69,7 @@ The full analysis, with what is observed and what is not verified, is in [docs/d
 
 ## GitHub Actions workflows
 
-`.github/workflows/tests.yml` runs `python -m pytest -q -rA` on `ubuntu-latest` and `windows-2025`. It starts on a push of code to `main` and by hand; a push that changes documents only starts nothing. On 2026-12-17 its Windows job passed, `39 passed, 3 skipped`, with the four tests that run six harmless bytes in memory, `mov eax, 42; ret`. The Linux job of that run was cancelled in GitHub's queue, so the Linux numbers are those of the Work-VM. The demo payload is never run by a test: on Windows one test skips itself for that reason. Defender on the runner is not read by this workflow.
+`.github/workflows/tests.yml` runs `python -m pytest -q -rA` on `ubuntu-latest` and `windows-2025`. It starts on a push of code to `main` and by hand; a push that changes documents only starts nothing. On 2026-12-17, run `50021005106`, both jobs passed: Linux `41 passed, 1 skipped`, Windows `39 passed, 3 skipped`, with the four tests that run six harmless bytes in memory, `mov eax, 42; ret`. The demo payload is never run by a test: on Windows one test skips itself for that reason. Defender on the runner is not read by this workflow.
 
 `.github/workflows/build-exe.yml` builds `Kalkylator.exe` on `windows-2025`, only by hand. It runs `build_exe.py`; the program is not started on the runner. What leaves the runner is the exe file, as the artifact `kalkylator`, and the run log. Both workflows use no secret and may only read the repository.
 

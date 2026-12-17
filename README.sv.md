@@ -61,7 +61,7 @@ Loadern startar inget program själv. `loader.py` har ingen `subprocess` och ing
 | `tests/test_make_release.py` | | 4 tester av paketet |
 | `tests/test_build_exe.py` | | 3 tester av byggnadsskriptet |
 | `pytest.ini` | 4 | `testpaths = tests` |
-| `.github/workflows/tests.yml` | | Kör testen på `ubuntu-latest` och `windows-2025`. Windows-jobbet gick igenom den 2026-12-17: `39 passed, 3 skipped`. Linux-jobbet i den körningen avbröts efter fjorton minuter i GitHubs kö |
+| `.github/workflows/tests.yml` | | Kör testen på `ubuntu-latest` och `windows-2025`. Körning `50021005106` den 2026-12-17 gick igenom på båda: Linux `41 passed, 1 skipped`, Windows `39 passed, 3 skipped` |
 | `.github/workflows/build-exe.yml` | | Bygger `Kalkylator.exe` på en Windows-runner, startat för hand. Körningen `50016209004` byggde releasens program |
 | `handover/` | | Dokument från den pausade Toolkit-integrationen. De beskriver C-byggaren från 2026-12-08 och lämnas som de är |
 
@@ -330,8 +330,7 @@ python3 -m pytest -q
 | Vad | Status den 2026-12-17 |
 | --- | --- |
 | Testsviten på Linux (Kali Work-VM, Python 3.14.10, requests 2.34.2, pytest 9.1.1) | Observerat: `41 passed, 1 skipped in 8.86 s` (42 tester) |
-| Windows-jobbet på GitHub (`windows-2025`, körning `50016128126`, 2026-12-17) | Observerat: `39 passed, 3 skipped in 10.26s` |
-| Linux-jobbet på GitHub i den körningen | Avbröts efter fjorton minuter i GitHubs kö; inget Linux-resultat från GitHub för den körningen |
+| Jobben på GitHub, körning `50021005106` på commit `e3c78b813e`, 2026-12-17 | Observerat: Linux (`ubuntu-latest`) `41 passed, 1 skipped in 8.53s`; Windows (`windows-2025`) `39 passed, 3 skipped in 12.06s`. De fyra testen med sex ofarliga bytes gick igenom på båda |
 | Loadern hämtar demopayloaden från endpointen i `loader.py`, och endpointen loggar `python-requests/` | Observerat i testen |
 | `main()` utan något serverar och hämtar själv och skriver de fem raderna i sin ordning; med `--payload` serverar den filen; med en adress frågar den den och inte endpointen inuti | Observerat i testen |
 | Adressen faller tillbaka på endpointen inuti programmet när det inte finns någon `endpoint.txt` | Observerat i testen |
@@ -343,6 +342,7 @@ python3 -m pytest -q
 | Att loadern öppnar Räknaren | **Inte verifierat.** Demopayloaden har aldrig körts genom Pythonloadern någonstans; den kördes på Windows bara från C-programmen, den 2026-12-15 |
 | `Kalkylator.exe` | Byggt på GitHub den 2026-12-17: 13 194 016 byte, SHA-256 `9ed9db79a5ce0403960c10134b477a28a12337beb3c477ab3d30d3f4c6f97652`. Ett konsolprogram, inte signerat. **Aldrig startad** |
 | Paketet `northdetect-loader-0.2.0-win64.zip` | 12 977 253 byte, SHA-256 `63b2dea5f2c06c744956a9545866010626a2b67aa7a90399909ef9236f538542`. Uppackat och kontrollerat: `Kalkylator.exe: OK`, `Readme.txt: OK` |
+| ZIP-filen under **Code → Download ZIP** och paketet på releasen, nedladdade utan konto den 2026-12-17 | Observerat: ZIP-filen håller `windows/` med de tre filerna, `sha256sum -c SHA256SUMS` ger 2 gånger `OK`; paketet ger sin SHA-256 |
 | Defenders reaktion på Pythonloadern, `Kalkylator.exe` och paketet | **Inte testat** |
 | `https`, en endpoint på en annan maskin, en proxy | Inte testat |
 | Windows 10 eller 11 på en riktig maskin | Inte testat |

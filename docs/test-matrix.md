@@ -10,7 +10,7 @@ Every check of the project: the automated tests, where each one runs, and the te
 
 "pytest" is `python3 -m pytest -q`, run in the project folder. **Runs on** tells where the test is not skipped. **Bytes in memory** tells whether the test makes the loader execute bytes: on Windows four tests do, all with six harmless bytes, `mov eax, 42; ret`. They ran and passed on the GitHub Windows runner on 2026-12-17. The demo payload is never run by a test: it is fetched over HTTP on the loopback address and compared as bytes.
 
-Results of 2026-12-17: on Linux, on the Work-VM, every test in the table passed except the one marked Windows only, which was skipped. On Windows, in run `50016128126`, the four tests that run bytes in memory passed, and the three marked Linux were skipped. Details are in [test-results.md](test-results.md).
+Results of 2026-12-17: on Linux, on the Work-VM, every test in the table passed except the one marked Windows only, which was skipped. On Windows, in run `50021005106`, the four tests that run bytes in memory passed, and the three marked Linux were skipped. Details are in [test-results.md](test-results.md).
 
 | File | Test | What it checks | Runs on | Bytes in memory |
 | --- | --- | --- | --- | --- |
@@ -52,16 +52,16 @@ Counting: 33 test functions. The two parametrized ones have 8 and 3 cases, so th
 
 In `tests/test_loader.py` an automatic fixture moves the endpoint inside the loader to a free port, so that the tests never take port 8000.
 
-On Windows the three tests marked Linux skip themselves, and the one marked Windows runs instead. That gives exactly `39 passed, 3 skipped`: measured on the GitHub Windows runner (`windows-2025`) on 2026-12-17, in run `50016128126`.
+On Windows the three tests marked Linux skip themselves, and the one marked Windows runs instead. That gives exactly `39 passed, 3 skipped`: measured on the GitHub Windows runner (`windows-2025`) on 2026-12-17, in runs `50016128126` and `50021005106`.
 
 ## GitHub Actions workflow
 
 | Workflow | Starts | Run of 2026-12-17 | Result |
 | --- | --- | --- | --- |
 | `.github/workflows/build-exe.yml` | By hand. It runs `build_exe.py`, which runs PyInstaller, on a GitHub Windows runner (`windows-2025`) | `50016209004`, on commit `4178437c78` | Success. `Kalkylator.exe` was built in eleven seconds, with Python 3.14.11, PyInstaller 6.22.3 and requests 2.34.2. The program was not started on the runner. It comes back as an artifact: `gh run download <run> -n kalkylator` |
-| `.github/workflows/tests.yml` | On a push of code and by hand; nothing on a push that changes documents only. It runs `python -m pytest -q -rA` on `ubuntu-latest` and on `windows-2025` | `50016128126`, started by the push of `4178437c78` | **The Windows job passed**: every step green, `39 passed, 3 skipped in 10.26s`. The Linux job (`ubuntu-2025`) stayed in GitHub's queue for fourteen minutes and was cancelled, so there is no Linux result from GitHub for that run. The next run starts with the next push of code |
+| `.github/workflows/tests.yml` | On a push of code and by hand; nothing on a push that changes documents only. It runs `python -m pytest -q -rA` on `ubuntu-latest` and on `windows-2025` | `50021005106`, started by the push of `e3c78b813e` | **Both jobs passed**: Linux (`ubuntu-latest`) `41 passed, 1 skipped in 8.53s`; Windows (`windows-2025`) `39 passed, 3 skipped in 12.06s`. A first run, `50016128126` on `4178437c78`, passed on Windows with `39 passed, 3 skipped in 10.26s`; its Linux job (`ubuntu-2025`) stayed in GitHub's queue for fourteen minutes and was cancelled |
 
-The Linux numbers are those of the Work-VM. No test runs the demo payload, so the workflow runs six harmless bytes on the Windows runner at most. Defender on the runner is not read by this workflow.
+The Linux job on GitHub gave the same numbers as the Work-VM. No test runs the demo payload, so the workflow runs six harmless bytes on the Windows runner at most. Defender on the runner is not read by this workflow.
 
 ## Windows checklist
 

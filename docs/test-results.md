@@ -44,16 +44,17 @@ PyInstaller builds a different file each time: the same source gives the same pr
 | `SHA256SUMS` | 158 B |
 | Check | The package was unpacked and checked: `sha256sum -c SHA256SUMS` gives `Kalkylator.exe: OK` and `Readme.txt: OK` |
 | Where it is | The release `v0.2.0` holds the package. The folder `windows/` of the repository holds the same three files, so the ZIP under **Code → Download ZIP** holds them too |
+| Checked from outside | On 2026-12-17 the ZIP under **Code → Download ZIP** (13 094 351 bytes) and the package of the release were downloaded without an account. The ZIP holds `windows/` with the three files, and `sha256sum -c SHA256SUMS` gave two times `OK`. The package gave its SHA-256, and `sha256sum -c SHA256SUMS` two times `OK` |
 
 ### The tests: the Windows job
 
 | Item | Value |
 | --- | --- |
-| Workflow | `.github/workflows/tests.yml`, started by the push of `4178437c78` |
-| Run | `50016128126` |
-| Windows job | `windows-2025`, job `154177587805`, pytest 9.1.1, requests 2.34.2: **passed**, every step green, `39 passed, 3 skipped in 10.26s`: exactly the expected numbers |
+| Workflow | `.github/workflows/tests.yml`, started twice by a push on 2026-12-17 |
+| Runs | `50016128126`, started by the push of `4178437c78`, and `50021005106`, started by the push of `e3c78b813e` |
+| Windows job | `windows-2025`: **passed** in both runs, every step green: `39 passed, 3 skipped in 10.26s` (run `50016128126`, job `154177587805`, pytest 9.1.1, requests 2.34.2) and `39 passed, 3 skipped in 12.06s` (run `50021005106`): exactly the expected numbers |
 | Skipped on Windows | `test_main_refuses_other_systems_than_64_bit_windows`, `test_run_refuses_other_systems_than_windows` and `test_main_serves_and_fetches_on_its_own_then_says_what_stops_it` (it would run the demo payload) |
-| Linux job | `ubuntu-2025`: stayed in GitHub's queue for fourteen minutes and was cancelled. There is no Linux result from GitHub for that run |
+| Linux job | `ubuntu-2025` in the first run: stayed in GitHub's queue for fourteen minutes and was cancelled. `ubuntu-latest` in the second: **passed**, `41 passed, 1 skipped in 8.53s`, the same numbers as on the Work-VM |
 | Defender | Not read by this workflow |
 
 The four tests that run six harmless bytes in memory, `mov eax, 42; ret`, passed on Windows:
@@ -67,7 +68,7 @@ The four tests that run six harmless bytes in memory, `mov eax, 42; ret`, passed
 
 So this is verified on Windows, on the GitHub runner (Windows Server 2025), from the source: the loader serves a payload on its own endpoint, fetches it with `requests`, and `run()` executes six harmless bytes in its own memory and returns the exit code of the thread; `main()` with `--payload`, with an address, and as a script from another folder; 39 tests passed, 3 skipped.
 
-The workflow now uses `ubuntu-latest`, and it starts nothing on a push that changes documents only; the next run starts with the next push of code. The Linux numbers are those of the Work-VM, below.
+After the first run the workflow got `ubuntu-latest`, and it starts nothing on a push that changes documents only. The second run, `50021005106`, passed on both systems, and its four tests with the six bytes passed on Linux too.
 
 ### Not verified
 

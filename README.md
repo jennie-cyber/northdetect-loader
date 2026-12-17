@@ -61,7 +61,7 @@ The owner decided on one loader in Python on 2026-12-16 and on the endpoint insi
 | `tests/test_make_release.py` | | 4 tests of the package |
 | `tests/test_build_exe.py` | | 3 tests of the build script |
 | `pytest.ini` | 4 | `testpaths = tests` |
-| `.github/workflows/tests.yml` | | Runs the tests on `ubuntu-latest` and `windows-2025`. The Windows job passed on 2026-12-17: `39 passed, 3 skipped`. The Linux job of that run was cancelled after fourteen minutes in GitHub's queue |
+| `.github/workflows/tests.yml` | | Runs the tests on `ubuntu-latest` and `windows-2025`. Run `50021005106` on 2026-12-17 passed on both: Linux `41 passed, 1 skipped`, Windows `39 passed, 3 skipped` |
 | `.github/workflows/build-exe.yml` | | Builds `Kalkylator.exe` on a Windows runner, started by hand. Run `50016209004` built the program of the release |
 | `handover/` | | Documents of the paused Toolkit integration. They describe the C builder of 2026-12-08 and are left as they are |
 
@@ -330,8 +330,7 @@ python3 -m pytest -q
 | What | Status on 2026-12-17 |
 | --- | --- |
 | The test suite on Linux (Kali Work-VM, Python 3.14.10, requests 2.34.2, pytest 9.1.1) | Observed: `41 passed, 1 skipped in 8.86 s` (42 tests) |
-| The Windows job on GitHub (`windows-2025`, run `50016128126`, 2026-12-17) | Observed: `39 passed, 3 skipped in 10.26s` |
-| The Linux job on GitHub in that run | Cancelled after fourteen minutes in GitHub's queue; no Linux result from GitHub for that run |
+| The jobs on GitHub, run `50021005106` on commit `e3c78b813e`, 2026-12-17 | Observed: Linux (`ubuntu-latest`) `41 passed, 1 skipped in 8.53s`; Windows (`windows-2025`) `39 passed, 3 skipped in 12.06s`. The four tests with six harmless bytes passed on both |
 | The loader fetches the demo payload from the endpoint of `loader.py`, and the endpoint logs `python-requests/` | Observed in the tests |
 | `main()` with nothing serves and fetches on its own and prints the five lines in their order; with `--payload` it serves that file; with an address it asks that one and not the endpoint inside | Observed in the tests |
 | The address falls back to the endpoint inside the program when there is no `endpoint.txt` | Observed in the tests |
@@ -343,6 +342,7 @@ python3 -m pytest -q
 | That the loader opens Calculator | **Not verified.** The demo payload has never run through the Python loader anywhere; it ran on Windows only from the C programs, on 2026-12-15 |
 | `Kalkylator.exe` | Built on GitHub on 2026-12-17: 13 194 016 bytes, SHA-256 `9ed9db79a5ce0403960c10134b477a28a12337beb3c477ab3d30d3f4c6f97652`. A console program, not signed. **Never started** |
 | The package `northdetect-loader-0.2.0-win64.zip` | 12 977 253 bytes, SHA-256 `63b2dea5f2c06c744956a9545866010626a2b67aa7a90399909ef9236f538542`. Unpacked and checked: `Kalkylator.exe: OK`, `Readme.txt: OK` |
+| The ZIP under **Code → Download ZIP** and the package of the release, downloaded without an account on 2026-12-17 | Observed: the ZIP holds `windows/` with the three files, `sha256sum -c SHA256SUMS` gives 2 times `OK`; the package gives its SHA-256 |
 | Defender's reaction to the Python loader, `Kalkylator.exe` and the package | **Not tested** |
 | `https`, an endpoint on another machine, a proxy | Not tested |
 | Windows 10 or 11 on a real machine | Not tested |

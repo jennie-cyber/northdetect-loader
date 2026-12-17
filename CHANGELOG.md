@@ -26,7 +26,7 @@ How it came here:
 - `make_release.py`: writes `windows/SHA256SUMS` and the package `dist/northdetect-loader-0.2.0-win64.zip` from the files of `windows/`.
 - `windows/Readme.txt`: the text for the one who downloads the package.
 - Automated tests in four files: 33 test functions, 42 tests. On Linux on 2026-12-17: `41 passed, 1 skipped`. On Windows, on the GitHub runner: `39 passed, 3 skipped`.
-- `.github/workflows/tests.yml`: `python -m pytest -q -rA` on a Linux and a Windows runner, on a push of code and by hand. Its Windows job passed on 2026-12-17 in run `50016128126`; the four tests that run six harmless bytes in memory passed there. Its Linux job of that run was cancelled in GitHub's queue.
+- `.github/workflows/tests.yml`: `python -m pytest -q -rA` on a Linux and a Windows runner, on a push of code and by hand. On 2026-12-17, run `50021005106`, both jobs passed: Linux `41 passed, 1 skipped`, Windows `39 passed, 3 skipped`; the four tests that run six harmless bytes in memory passed on both.
 
 ### Changed
 
