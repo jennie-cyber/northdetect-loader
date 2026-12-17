@@ -1,17 +1,16 @@
 #!/usr/bin/env python3
-"""Bygger releasens två program på Windows med PyInstaller.
+"""Bygger releasens program på Windows med PyInstaller.
 
     python build_exe.py     # loader.py -> dist/Kalkylator.exe
-                            # endpoint_server.py -> dist/Endpoint.exe
 
-Kalkylator.exe är loadern och Endpoint.exe referensendpointen: samma program som
-skripten, med Python och requests i filen, så att den som kör dem inte behöver
-Python. PyInstaller bygger bara för det system det körs på, så skriptet körs på
+Kalkylator.exe är loadern, med endpointen inuti: samma program som skriptet,
+med Python och requests i filen, så att den som kör det inte behöver Python.
+PyInstaller bygger bara för det system det körs på, så skriptet körs på
 Windows och behöver PyInstaller och requests:
 
     python -m pip install pyinstaller requests
 
-Mellanfilerna läggs i dist/build. När båda programmen är byggda kopieras de till
+Mellanfilerna läggs i dist/build. När programmet är byggt kopieras det till
 mappen windows/, och make_release.py gör paketet därifrån.
 """
 
@@ -25,7 +24,7 @@ from pathlib import Path
 from identity import report
 
 ROOT = Path(__file__).resolve().parent
-PROGRAMS = {"Kalkylator": "loader.py", "Endpoint": "endpoint_server.py"}
+PROGRAMS = {"Kalkylator": "loader.py"}
 
 
 class BuildError(Exception):
@@ -66,7 +65,7 @@ def main() -> int:
             return 1
         report("ok", f"Built {program}")
         print(f"{'Size':<9}{program.stat().st_size} bytes")
-    print("Copy the two programs into the folder windows/, then run: python make_release.py")
+    print("Copy the program into the folder windows/, then run: python make_release.py")
     return 0
 
 

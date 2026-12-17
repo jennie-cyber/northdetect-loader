@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Bygger release-paketet: Kalkylator.exe, Endpoint.exe, endpoint.txt, Readme.txt och SHA256SUMS i en ZIP.
+"""Bygger release-paketet: Kalkylator.exe, Readme.txt och SHA256SUMS i en ZIP.
 
 python3 make_release.py     # windows/ -> windows/SHA256SUMS och dist/northdetect-loader-<version>-win64.zip
 """
@@ -14,7 +14,7 @@ from pathlib import Path
 from identity import VERSION, report
 
 ROOT = Path(__file__).resolve().parent
-FILES = ("Kalkylator.exe", "Endpoint.exe", "endpoint.txt", "Readme.txt")
+FILES = ("Kalkylator.exe", "Readme.txt")
 
 
 class ReleaseError(Exception):
@@ -29,7 +29,7 @@ def release(source: Path, target_dir: Path) -> Path:
     """Skriver checksummorna i source och paketet i target_dir. Returnerar sökvägen till ZIP-filen."""
     missing = [name for name in FILES if not (source / name).is_file()]
     if missing:
-        raise ReleaseError(f"Missing in {source}: {', '.join(missing)}. Build the two programs on "
+        raise ReleaseError(f"Missing in {source}: {', '.join(missing)}. Build the program on "
                            "64-bit Windows first: python build_exe.py")
     # Radsluten är alltid LF, så att sha256sum -c läser filen på Linux och på Windows.
     (source / "SHA256SUMS").write_text(

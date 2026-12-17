@@ -15,15 +15,13 @@ import make_release  # noqa: E402
 
 
 def programs(folder: Path) -> None:
-    """Mappen windows/ med de fyra filerna: exe-filerna är bara bytes här."""
+    """Mappen windows/ med de två filerna: exe-filen är bara bytes här."""
     folder.mkdir(parents=True)
     (folder / "Kalkylator.exe").write_bytes(b"MZ" + bytes(100))
-    (folder / "Endpoint.exe").write_bytes(b"MZ" + bytes(50))
-    (folder / "endpoint.txt").write_text("http://127.0.0.1:8000/payload\n", encoding="ascii")
     (folder / "Readme.txt").write_text("text\n", encoding="ascii")
 
 
-def test_release_holds_the_four_files_and_their_checksums(tmp_path):
+def test_release_holds_the_program_and_its_checksums(tmp_path):
     source, target = tmp_path / "windows", tmp_path / "dist"
     programs(source)
     archive = make_release.release(source, target)
@@ -38,8 +36,8 @@ def test_release_holds_the_four_files_and_their_checksums(tmp_path):
         assert hashlib.sha256((source / name).read_bytes()).hexdigest() == value
 
 
-@pytest.mark.parametrize("missing", ["Kalkylator.exe", "Endpoint.exe"])
-def test_release_names_the_programs_that_are_missing(tmp_path, missing):
+def test_release_names_the_program_that_is_missing(tmp_path):
+    missing = "Kalkylator.exe"
     source, target = tmp_path / "windows", tmp_path / "dist"
     programs(source)
     (source / missing).unlink()
@@ -48,18 +46,12 @@ def test_release_names_the_programs_that_are_missing(tmp_path, missing):
     assert not (source / "SHA256SUMS").exists() and not target.exists()
 
 
-def test_the_address_file_of_the_source_is_the_one_of_the_package():
-    # python loader.py reads endpoint.txt next to loader.py; the package holds windows/endpoint.txt
-    assert (ROOT / "endpoint.txt").read_bytes() == (ROOT / "windows" / "endpoint.txt").read_bytes()
-    assert (ROOT / "endpoint.txt").read_text(encoding="ascii") == "http://127.0.0.1:8000/payload\n"
-
-
-def test_main_without_the_programs_says_what_to_do(tmp_path, monkeypatch, capsys):
+def test_main_without_the_program_says_what_to_do(tmp_path, monkeypatch, capsys):
     monkeypatch.setattr(make_release, "ROOT", tmp_path)
     (tmp_path / "windows").mkdir()
     assert make_release.main() == 1
     err = capsys.readouterr().err
-    assert "[FAIL ] Missing in" in err and "Kalkylator.exe, Endpoint.exe" in err
+    assert "[FAIL ] Missing in" in err and "Kalkylator.exe" in err and "python build_exe.py" in err
 
 
 def test_main_makes_the_package_from_windows(tmp_path, monkeypatch, capsys):
